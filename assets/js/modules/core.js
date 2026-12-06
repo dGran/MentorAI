@@ -9,6 +9,7 @@
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
   const THEME_KEY = "academia-theme";
+  const BACKGROUND_TOKEN = "--bg";
   const SAVE_EVERY_MS = 600;
 
   MentorAI.basePath = () => (window.location.pathname.includes("/tutorials/") ? "../" : "./");
@@ -40,11 +41,22 @@
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
+  function syncBrowserBarColor(root) {
+    const background = getComputedStyle(root).getPropertyValue(BACKGROUND_TOKEN).trim();
+
+    if (!background) return;
+
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+      meta.content = background;
+    });
+  }
+
   function applyTheme(theme) {
     const root = document.documentElement;
 
     root.classList.add("theme-switching");
     root.setAttribute("data-theme", theme);
+    syncBrowserBarColor(root);
 
     try {
       localStorage.setItem(THEME_KEY, theme);
