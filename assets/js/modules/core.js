@@ -1,5 +1,5 @@
 /* ============================================================
-   MentorAI — Núcleo: tema, progreso de lectura, scrollspy, copiar, año
+   MentorAI — Núcleo: progreso de lectura, scrollspy, copiar, año
    Sin dependencias. Funciona por file://. Parte de window.MentorAI.
    ============================================================ */
 
@@ -8,8 +8,6 @@
 
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
-  const THEME_KEY = "academia-theme";
-  const BACKGROUND_TOKEN = "--bg";
   const SAVE_EVERY_MS = 600;
 
   MentorAI.basePath = () => (window.location.pathname.includes("/tutorials/") ? "../" : "./");
@@ -20,63 +18,6 @@
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>';
   const CLOSE_NAV_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>';
-  const MOON_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-  const SUN_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>';
-
-  /* ---------- Tema claro / oscuro ----------
-     El <head> de cada página ya aplica el tema antes de pintar para evitar
-     el parpadeo; aquí se reaplica y se cablea el interruptor. */
-
-  function preferredTheme() {
-    try {
-      const stored = localStorage.getItem(THEME_KEY);
-
-      if (stored) return stored;
-    } catch {
-      /* modo privado: caemos a la preferencia del sistema */
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  }
-
-  function syncBrowserBarColor(root) {
-    const background = getComputedStyle(root).getPropertyValue(BACKGROUND_TOKEN).trim();
-
-    if (!background) return;
-
-    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-      meta.content = background;
-    });
-  }
-
-  function applyTheme(theme) {
-    const root = document.documentElement;
-
-    root.classList.add("theme-switching");
-    root.setAttribute("data-theme", theme);
-    syncBrowserBarColor(root);
-
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* el tema no se recordará, pero la página funciona */
-    }
-
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => root.classList.remove("theme-switching"))
-    );
-  }
-
-  const currentTheme = () => document.documentElement.getAttribute("data-theme");
-  const toggleTheme = () => applyTheme(currentTheme() === "dark" ? "light" : "dark");
-
-  function initTheme() {
-    applyTheme(preferredTheme());
-    document.querySelector(".theme-toggle")?.addEventListener("click", toggleTheme);
-  }
-
   /* ---------- Barra de progreso de lectura ---------- */
 
   function initReadingProgress() {
@@ -219,8 +160,6 @@
     { id: "offline", label: "Sin conexión" },
   ];
 
-  const drawerThemeIcon = () => (currentTheme() === "dark" ? SUN_SVG : MOON_SVG);
-
   const DRAWER_ID = "nav-drawer";
 
   function initMobileNav() {
@@ -262,7 +201,7 @@
     drawer.innerHTML = `<div class="nav-drawer__head">
         <span class="nav-drawer__title">MentorAI</span>
         <div class="nav-drawer__head-actions">
-          <button class="icon-btn nav-drawer__theme-toggle" aria-label="Cambiar tema">${drawerThemeIcon()}</button>
+          <button class="icon-btn nav-drawer__theme-toggle"></button>
           <button class="icon-btn nav-drawer__close" aria-label="Cerrar">${CLOSE_NAV_SVG}</button>
         </div>
       </div>
@@ -322,10 +261,8 @@
 
     const themeToggle = drawer.querySelector(".nav-drawer__theme-toggle");
 
-    themeToggle.addEventListener("click", () => {
-      toggleTheme();
-      themeToggle.innerHTML = drawerThemeIcon();
-    });
+    MentorAI.Theme.renderToggle(themeToggle);
+    themeToggle.addEventListener("click", MentorAI.Theme.cycle);
   }
 
   /* ---------- Saltar al contenido ----------
@@ -352,7 +289,6 @@
   /* ---------- API pública ---------- */
 
   Object.assign(MentorAI, {
-    initTheme,
     initReadingProgress,
     initScrollSpy,
     initCopyButtons,
@@ -360,6 +296,4 @@
     initMobileNav,
     initSkipLink,
   });
-
-  applyTheme(preferredTheme());
 })();

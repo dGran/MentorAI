@@ -33,7 +33,7 @@ Excepciones (lo que la arquitectura de abajo resuelve de otra forma):
 
 **js-ts, JS-04**: los datos en `localStorage` se leen y escriben con `MentorAI.readJson`,
 `MentorAI.writeJson` (devuelve si pudo escribir) y `MentorAI.removeKey`, de `storage.js`, que envuelven
-cada acceso en `try/catch` (#31). Quedan fuera, con su propio `try/catch`, el tema (`core.js`, string,
+cada acceso en `try/catch` (#31). Quedan fuera, con su propio `try/catch`, el tema (`theme.js`, string,
 no JSON), el recorrido de claves del export (`perfil.js`) y el script del tema en línea de cada página.
 
 **G-03** (sin comentarios) aplica. Los comentarios que ya hay, cabeceras de sección
@@ -80,8 +80,10 @@ el diff crece). No se limpian en bloque fuera de un issue propio.
   bonito opcional en `CATEGORY_LABELS` (`assets/js/modules/catalog.js`).
 - **Todo en design tokens.** Colores, espacios y radios son variables CSS en
   `:root` / `[data-theme]`. Cambiar marca o paleta es tocar tokens, no recorrer
-  el CSS. Tema claro/oscuro con `data-theme` en `<html>`, persistido en
-  `localStorage` y aplicado antes del render para evitar parpadeo.
+  el CSS. Tema claro, oscuro o del sistema (`theme.js`): `data-theme` en `<html>` lleva el tema
+  resuelto, aplicado antes del render para evitar parpadeo. Solo una elección explícita se guarda en
+  `localStorage`; sin clave se sigue al sistema, que es lo que ya entiende el script del tema en línea
+  de cada página. Las metas `theme-color` (barra de la PWA) toman el `--bg` del tema activo.
 - **Resaltado de sintaxis propio y offline** (`SyntaxHighlighter`,
   `assets/js/modules/syntax.js`):
   una pasada con regex combinado por lenguaje (`php`/`bash`/`ini`). Dentro de los
@@ -132,7 +134,7 @@ el diff crece). No se limpian en bloque fuera de un issue propio.
 
 - El JS está partido en un fichero por responsabilidad dentro de
   `assets/js/modules/`, cada uno su propio IIFE sin dependencias que cuelga lo
-  suyo de `window.MentorAI`: `core.js` (tema, progreso, scrollspy, copiar, año, `basePath`),
+  suyo de `window.MentorAI`: `core.js` (progreso, scrollspy, copiar, año, `basePath`), `theme.js` (`Theme`, tema y barra de la PWA),
   `storage.js` (`readJson`/`writeJson`/`removeKey`, `Bookmarks`/`Progress`/`Reading`), `catalog.js` (`Catalog`),
   `courses.js` (`Courses`), `paths.js` (`Paths`, rutas de aprendizaje),
   `home.js` (dashboard + buscador del index),

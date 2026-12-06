@@ -12,7 +12,7 @@
    navegadores que ya lo tienen cacheado se traigan lo nuevo.
    ============================================================ */
 
-var VERSION = "v105";
+var VERSION = "v106";
 var SHELL = "academia-shell-" + VERSION;
 var CACHE_PREFIX = "academia-";
 var CONTENT = "academia-content";
@@ -40,6 +40,7 @@ var SHELL_PATHS = [
   "assets/fonts/jetbrains-mono-500-latin.woff2",
   "assets/fonts/jetbrains-mono-600-latin.woff2",
   "assets/js/modules/core.js",
+  "assets/js/modules/theme.js",
   "assets/js/modules/storage.js",
   "assets/js/modules/ui-text.js",
   "assets/js/modules/data-loader.js",
