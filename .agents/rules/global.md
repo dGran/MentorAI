@@ -175,10 +175,10 @@ el diff crece). No se limpian en bloque fuera de un issue propio.
   completo) y carga las skills indicadas aunque el usuario no use comandos slash. Commits y
   descripciones de PR, con la skill `git-commits`. Una petición de explicación no inicia el flujo.
 
-## Flujo de trabajo (GitHub)
+## Flujo de trabajo
 
-- **Repo**: `dGran/MentorAI` · **Tablero**: [Project 6 de dGran](https://github.com/users/dGran/projects/6)
-  (enlazado al repo). Las tareas son **issues** de este repo.
+- **Tablero**: nexo MEN (issues `MEN-N` en el tablero de Nexo; GitHub Projects retirado, los `#N` antiguos se siguen con «Issue original»)
+- **Repo**: `dGran/MentorAI` (código y PRs). Las tareas son **issues** del tablero de Nexo.
 
 ### El estado vive en el tablero; los labels dicen el tipo
 
