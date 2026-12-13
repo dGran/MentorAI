@@ -179,3 +179,24 @@ test("a query with ñ only finds ñ, and one without ñ finds both n and ñ", ()
   assert.deepEqual(search({ tutorials }, "diseno").tutorials, ["diseno"]);
   assert.deepEqual(search({ tutorials }, "espanol").tutorials, ["diseno"]);
 });
+
+test("a search limited to titles ignores the keys, the description, the contents and the body", () => {
+  const tutorials = [
+    tutorial("en-titulo", { title: "Replicación de datos" }),
+    tutorial("en-descripcion", { description: "La replicación explicada" }),
+    tutorial("en-etiquetas", { tags: ["Replicación"] }),
+    tutorial("en-cuerpo"),
+  ];
+  const courses = [
+    { slug: "con-leccion", title: "Datos", summary: "Replicación", modules: [{ title: "Replicación", summary: "", lessons: ["en-titulo"] }] },
+    { slug: "replicacion", title: "Replicación a fondo", summary: "", lessons: [] },
+  ];
+  const index = { "en-cuerpo": "aquí se habla de replicación entre nodos" };
+  const sandbox = loadSearchWith({ tutorials, courses, index });
+
+  const limited = searchIn(sandbox, "replicacion", { isLimitedToTitles: true });
+
+  assert.deepEqual(limited.tutorials, ["en-titulo"]);
+  assert.deepEqual(limited.courses, ["replicacion"]);
+  assert.equal(sandbox.MentorAI.SearchEngine.search("replicacion", { isLimitedToTitles: true }).isBodySearched, false);
+});
