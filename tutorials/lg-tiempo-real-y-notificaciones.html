@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tiempo real y notificaciones: avisar al panel y al cliente — MentorAI</title>
+    <meta name="description" content="Emite eventos al navegador con Reverb y canales privados, envía correo, SMS y Slack con mailables y notificaciones, y pruébalo todo sin red. El aviso de pedido nuevo de la tienda, de punta a punta." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Tiempo real y notificaciones: avisar al panel y al cliente</h1>
+        <p class="tutorial-hero__lead">
+          Un pedido nuevo tiene que verse en el panel de admin sin recargar, y el cliente tiene que recibir su confirmación por correo y, si dejó el móvil, por SMS. Son dos problemas distintos con piezas distintas, y Laravel Go las encadena a partir de un único evento.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            41 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#mapa">Dos audiencias, tres mecanismos</a></li>
+            <li><a href="#evento">Un evento que también se emite</a></li>
+            <li><a href="#canales">Canales privados: quién puede escuchar</a></li>
+            <li><a href="#reverb">Reverb: el servidor WebSocket</a></li>
+            <li><a href="#mail">Correo: mailables y vistas</a></li>
+            <li><a href="#notificaciones">Notificaciones: un aviso, varios canales</a></li>
+            <li><a href="#probar">Probarlo sin red</a></li>
+            <li><a href="#errores">Trampas habituales</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-colas-eventos-y-tareas.html">colas, eventos y tareas</a> despachaste eventos y jobs, y en <a href="lg-workflows-y-concurrencia.html">workflows</a> el pedido aprendió a cobrarse y reservar stock. Falta contarlo: que el panel de admin vea el pedido en cuanto entra y que el cliente reciba su confirmación. Aquí conectas las dos cosas a un único evento, <code>OrderPlaced</code>.</p>
+
+<h2 id="mapa">
+            Dos audiencias, tres mecanismos
+            <a href="#mapa" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Antes de escribir código conviene separar quién escucha y cuándo, porque cada caso pide una pieza distinta:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Quién se entera</th><th>Pieza</th><th>Cuándo llega</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Un admin con el panel abierto</td><td><strong>Broadcasting</strong>: el evento viaja por WebSocket a través de Reverb</td><td>Al momento, solo si la página está abierta</td></tr>
+      <tr><td>El cliente, esté donde esté</td><td><strong>Mail</strong> o <strong>SMS</strong> directos</td><td>Cuando el proveedor lo entrega</td></tr>
+      <tr><td>Alguien por varios canales a la vez</td><td><strong>Notificaciones</strong>: un aviso que construye un mensaje por canal</td><td>Un job por destinatario y canal</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Un broadcast no es una notificación: si el admin cierra la pestaña, el evento se pierde y no pasa nada, porque el panel volverá a cargar la lista al abrirse. La confirmación del cliente sí tiene que llegar aunque no esté mirando, así que va por un canal que persiste y reintenta.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>orders.Store</b><small>crea el pedido en una transacción</small></span>
+    </div>
+    <div class="flow__arrow" data-label="event.Dispatch"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>OrderPlaced</b><small>se emite y avisa a sus listeners tras el commit</small></span>
+    </div>
+    <div class="flow__arrow" data-label="cola"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Reverb</b><small>reparte el evento al canal admin.orders</small></span>
+    </div>
+    <div class="flow__arrow" data-label="listener"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>OrderConfirmed</b><small>notificación: mail y SMS como jobs</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Un solo evento alimenta el panel en tiempo real y la notificación al cliente.</p>
+</div>
+
+<h2 id="evento">
+            Un evento que también se emite
+            <a href="#evento" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En Laravel Go un evento se emite al navegador si tiene un método <code>BroadcastOn</code>. No hay interfaz que declarar ni registro aparte: el mismo struct que ya despachabas con <code>event.Dispatch</code> pasa a viajar por WebSocket. Respecto al <code>OrderPlaced</code> de <a href="lg-colas-eventos-y-tareas.html">colas, eventos y tareas</a>, gana dos cosas: el campo <code>CustomerName</code>, porque el panel enseña quién compra, y etiquetas <code>json</code> en cada campo.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · events/order_placed.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package events
+
+import "go.laravel.com/broadcast"
+
+type OrderPlaced struct {
+	OrderID      int64  `json:"order_id"`
+	UserID       int64  `json:"-"`
+	CustomerName string `json:"customer"`
+	TotalCents   int64  `json:"total_cents"`
+}
+
+func (e OrderPlaced) BroadcastOn() []broadcast.Channel {
+	return []broadcast.Channel{broadcast.Private("admin.orders")}
+}
+
+func (e OrderPlaced) BroadcastAs() string {
+	return "order.placed"
+}</code></pre>
+</div>
+<p>Tres decisiones de este fichero importan más de lo que parece:</p>
+<ul>
+  <li><strong>El payload es la codificación JSON del struct.</strong> Lo que lleva etiqueta <code>json</code> llega al navegador; <code>json:"-"</code> y los campos sin exportar no salen. <code>UserID</code> lo necesita el listener, pero el panel no, así que se queda en el servidor.</li>
+  <li><strong>El nombre es el del tipo</strong> (<code>OrderPlaced</code>) salvo que lo cambies con <code>BroadcastAs</code>. Aquí se llama <code>order.placed</code>, y eso tiene una consecuencia en el navegador que verás más abajo.</li>
+  <li><strong>Todos los suscriptores reciben el mismo payload.</strong> Si un dato solo lo puede ver cierto rol, no lo metas en un evento de un canal compartido.</li>
+</ul>
+<p>El handler que crea el pedido es el <code>orders.Store</code> de siempre: lee el carrito de la sesión, crea el pedido con sus líneas en <code>placeOrder</code> y, dentro de la misma transacción, encola la cancelación por impago, arranca el workflow y despacha el evento, que ahora lleva el nombre del cliente:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/orders.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Store(r *web.Request) *web.Response {
+	cart, _ := r.Session().Value[map[string]int]("cart")
+	if len(cart) == 0 {
+		return web.Invalid("cart", "Tu carrito está vacío.")
+	}
+
+	customer := r.User[models.User]()
+
+	order, err := db.TransactionValue(r, func(ctx context.Context) (models.Order, error) {
+		orderID, err := placeOrder(ctx, customer.ID, cart)
+		if err != nil {
+			return models.Order{}, err
+		}
+
+		order, err := model.Find[models.Order](ctx, orderID)
+		if err != nil {
+			return order, err
+		}
+
+		if _, err := queue.Delay(30*time.Minute).Dispatch(ctx, jobs.CancelUnpaidOrder{Order: order}); err != nil {
+			return order, err
+		}
+
+		if _, err := workflow.Start(ctx, workflows.FulfillOrder{OrderID: order.ID}); err != nil {
+			return order, err
+		}
+
+		return order, event.Dispatch(ctx, events.OrderPlaced{
+			OrderID:      order.ID,
+			UserID:       customer.ID,
+			CustomerName: customer.Name,
+			TotalCents:   order.TotalCents,
+		})
+	})
+	if errors.Is(err, errUnknownProduct) {
+		return web.Invalid("cart", "Algún producto ya no está en el catálogo.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Forget("cart")
+
+	return web.RedirectRoute("orders.show", "order", order.ID)
+}</code></pre>
+</div>
+<p>Despacharlo dentro de <code>db.TransactionValue</code> no es un descuido: el broadcast espera al commit de la transacción más externa, y un rollback lo descarta. Lo mismo hacen los listeners registrados con <code>laravel.Listen</code>. Así el panel nunca ve un pedido que luego no existe. El arranque del workflow de <a href="lg-workflows-y-concurrencia.html">la lección anterior</a> sigue la misma regla.</p>
+<p>Por defecto la entrega va <strong>por la cola</strong>: <code>event.Dispatch</code> encola un job que publica en Reverb, así que sin worker no se emite nada. Si Reverb no responde, el job reintenta; si lo rechaza (por ejemplo, con un secreto inválido), falla sin reintentar. El orden también está definido: Laravel emite antes de ejecutar los listeners, un broadcast fallido no los detiene, y <code>event.Dispatch</code> devuelve el error del broadcast unido al de cualquier listener que corra en ese momento. Dentro de una transacción, como aquí, los listeners esperan al commit y su error no vuelve en el retorno de <code>Dispatch</code>: llega como <code>*db.AfterCommitError</code>, igual que en colas, eventos y tareas.</p>
+
+<h2 id="canales">
+            Canales privados: quién puede escuchar
+            <a href="#canales" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El canal <code>admin.orders</code> es privado: el navegador pide permiso a tu app con un <code>POST /broadcasting/auth</code> antes de suscribirse, y tu app decide. Las reglas viven en <code>routes/channels.go</code>, que <code>bootstrap/app.go</code> ya registra como <code>Routes.Channels</code> en el starter:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/channels.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package routes
+
+import (
+	"go.laravel.com/auth"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/models"
+	"app/policies"
+)
+
+func Channels(channel *routing.Channels) {
+	channel.Private("admin.orders", func(r *web.Request, user *models.User) (bool, error) {
+		return auth.Allows(r, user, policies.ViewAdminPanel())
+	})
+}</code></pre>
+</div>
+<p>El callback recibe el usuario ya tipado. Los invitados se rechazan con <code>403</code> antes de llegar a él, así que <code>user</code> nunca es <code>nil</code>. La regla es la ability <code>ViewAdminPanel</code> que ya protege el grupo <code>/admin</code> desde <a href="lg-autorizacion.html">autorización</a>: <code>auth.Allows</code> la evalúa y devuelve el <code>bool</code> que espera el canal, así que el panel y su canal responden a la misma regla.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: la firma del callback cambió en v0.2.0</p>
+    <p>Escrito contra <strong>v0.3.0</strong>. El post de lanzamiento (2026-12-02) muestra <code>func order(r *web.Request) (bool, error)</code> leyendo el usuario a mano: es la forma anterior a v0.2.0 y ya no compila con <code>channel.Private</code>. Si un canal no conoce tu tipo de usuario (un paquete reutilizable, un token firmado), usa <code>channel.PrivateRequest</code>, que conserva la firma antigua y te deja a ti la comprobación de invitados.</p>
+  </div>
+</div>
+<p>Lo que devuelve la app cuando dice que sí es una firma: <code>clave:HMAC-SHA256(secreto, socket_id:canal)</code>. Esta es la respuesta real del laboratorio para un admin, y lo que pasa con un invitado y con la conexión <code>discard</code> que usan los tests:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · test exploratorio con go test -v (POST /broadcasting/auth)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    explore_test.go:17: reverb: 200 {"auth":"tienda-key:997e7932909d9bf7309203d520dfea97c46981dcceea95ffe656105fd18615ea"}
+    time=2026-12-13T03:50:03.144Z level=WARN msg="broadcast subscription refused" channel=private-admin.orders reason="broadcast: the connection \"discard\" can't authorize subscriptions: only a Reverb connection can" request_id=5250a0cbf73084eac45be45b6337b8a6
+    explore_test.go:21: discard: 403
+    time=2026-12-13T03:50:03.174Z level=INFO msg="broadcast subscription refused" channel=private-admin.orders reason="the visitor isn't signed in" request_id=83979dd7502430e5f4e990d42fdcc156
+    explore_test.go:24: guest: 403</code></pre>
+</div>
+<p>Fíjate en el segundo caso: con <code>BROADCAST_CONNECTION=log</code> o <code>discard</code>, toda suscripción privada se rechaza aunque tu callback la permita, porque solo Reverb sabe firmar. Si en local el panel no recibe nada y el log dice <em>can't authorize subscriptions</em>, no es tu regla: es la conexión.</p>
+<p>Los nombres de canal admiten letras, dígitos y <code>_ - = @ , . ;</code>, con las partes separadas por puntos (<code>orders.42</code>). Un patrón como <code>orders.{order}</code> casa con un solo segmento, que lees con <code>r.PathValue</code> o <code>model.FromRoute</code>.</p>
+
+<h2 id="reverb">
+            Reverb: el servidor WebSocket
+            <a href="#reverb" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Reverb es el servidor WebSocket que trae el propio binario. Habla el protocolo de Pusher, así que Laravel Echo, <code>pusher-js</code> o cualquier cliente compatible conectan sin adaptadores. No toca tu base de datos ni tus sesiones: la app firma con <code>REVERB_APP_SECRET</code> tanto las autorizaciones como las publicaciones, y Reverb solo comprueba firmas y reparte mensajes.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · .env</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=tienda
+REVERB_APP_KEY=tienda-key
+REVERB_APP_SECRET=tienda-secret
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http</code></pre>
+</div>
+<p><code>REVERB_HOST</code> y <code>REVERB_PORT</code> dicen adónde conectan la app y los navegadores; dónde escucha el servidor lo fijan <code>REVERB_SERVER_HOST</code> y <code>REVERB_SERVER_PORT</code> (por defecto <code>0.0.0.0:8080</code>). En local lo arrancas en otra terminal junto a <code>laravel dev</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · terminal</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">laravel reverb:start --debug</code></pre>
+</div>
+<p>Para comprobar el circuito completo sin montar el frontend, el laboratorio arranca Reverb, conecta un cliente WebSocket mínimo que hace de panel y despacha un pedido con un comando de consola. El cliente firma la suscripción él mismo, que es exactamente lo que hace <code>/broadcasting/auth</code>; sirve para diagnosticar, y deja claro por qué el secreto no puede salir del servidor: quien lo tiene se suscribe a cualquier canal.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · ws/panel.mjs (Node 22+, WebSocket nativo)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { createHmac } from 'node:crypto';
+
+const key = 'tienda-key';
+const secret = 'tienda-secret';
+const channel = 'private-admin.orders';
+
+const socket = new WebSocket(`ws://127.0.0.1:8080/app/${key}?protocol=7`);
+
+socket.onmessage = ({ data }) =&gt; {
+    const message = JSON.parse(data);
+    console.log('panel &lt;-', message.event, message.data ?? '');
+
+    if (message.event === 'pusher:connection_established') {
+        const socketId = JSON.parse(message.data).socket_id;
+        const signature = createHmac('sha256', secret).update(`${socketId}:${channel}`).digest('hex');
+        socket.send(JSON.stringify({
+            event: 'pusher:subscribe',
+            data: { channel, auth: `${key}:${signature}` },
+        }));
+    }
+};</code></pre>
+</div>
+<p>Salida real de una ejecución, con <code>QUEUE_CONNECTION=sync</code> para no necesitar worker en la prueba (<code>orders:demo</code> es un comando de consola del laboratorio que crea un pedido y despacha <code>OrderPlaced</code>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · reverb:start --debug, panel.mjs y orders:demo (misma ejecución)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">== reverb
+Reverb running at `ws://[::]:8080`. Press Ctrl+C to stop.
+Connection `737349100.1` opened.
+Connection `737349100.1` subscribed to `private-admin.orders`.
+Event `order.placed` published on `private-admin.orders` to 1 connection.
+== panel
+panel &lt;- pusher:connection_established {"socket_id":"737349100.1","activity_timeout":30}
+panel &lt;- pusher_internal:subscription_succeeded {}
+panel &lt;- order.placed {"order_id":1,"customer":"Ana","total_cents":2500}</code></pre>
+</div>
+<p>El payload trae <code>order_id</code>, <code>customer</code> y <code>total_cents</code>, y no trae <code>UserID</code>: la etiqueta <code>json:"-"</code> hizo su trabajo.</p>
+<p>En el panel de React, Echo hace todo lo anterior por ti. Tras <code>npm install @laravel/echo-react laravel-echo pusher-js</code> (el starter no los trae), se configura una vez y cada componente se suscribe con un hook:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">tsx · resources/js/pages/admin/Orders.tsx</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">import { useState } from 'react';
+import { configureEcho, useEcho } from '@laravel/echo-react';
+
+configureEcho({ broadcaster: 'reverb', namespace: false });
+
+type OrderPlaced = { order_id: number; customer: string; total_cents: number };
+
+export default function Orders({ orders }: { orders: OrderPlaced[] }) {
+    const [list, setList] = useState(orders);
+
+    useEcho&lt;OrderPlaced&gt;('admin.orders', '.order.placed', (event) =&gt; {
+        setList((current) =&gt; [event, ...current]);
+    });
+
+    // ...
+}</code></pre>
+</div>
+<p><code>useEcho</code> se suscribe a canales privados por defecto, así que el nombre va sin el prefijo <code>private-</code>. Y el punto inicial de <code>'.order.placed'</code> no es una errata: Echo convierte los puntos del nombre en barras invertidas aunque pongas <code>namespace: false</code>, así que un nombre con puntos se escucha prefijado con punto. Con el nombre por defecto (<code>OrderPlaced</code>) no haría falta.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: Reverb en producción</p>
+    <p>Escrito contra <strong>v0.3.0</strong>. La documentación presenta <code>reverb:start</code> como servidor de <strong>desarrollo local</strong>: un único proceso con el estado en memoria, que no escala entre servidores. Para producción solo documenta el Reverb gestionado de Laravel Cloud, que se activa cambiando variables de entorno. Si despliegas en otro sitio, tendrás que buscar un servidor compatible con Pusher; no hay guía oficial para eso todavía.</p>
+  </div>
+</div>
+
+<h2 id="mail">
+            Correo: mailables y vistas
+            <a href="#mail" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada tipo de correo es un <em>mailable</em>: un struct con un método <code>Build() mail.Message</code>. El cuerpo es una vista de <code>html/template</code> dentro de <code>resources/views</code>, que el starter ya embebe en el binario. El de la confirmación ya lo escribiste en <a href="lg-colas-eventos-y-tareas.html">colas, eventos y tareas</a>; aquí gana un campo, <code>Total</code>, con el importe ya formateado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · mails/order_confirmation.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package mails
+
+import (
+	"fmt"
+
+	"go.laravel.com/mail"
+
+	"app/models"
+)
+
+type OrderConfirmation struct {
+	Order    models.Order
+	Customer string
+	Total    string
+}
+
+func (m OrderConfirmation) Build() mail.Message {
+	return mail.Message{
+		Subject: fmt.Sprintf("Pedido #%d confirmado", m.Order.ID),
+		View:    "mails.order-confirmation",
+		Data:    m,
+	}
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · resources/views/mails/order-confirmation.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">{{template "mail::layout" .}}
+
+{{define "content"}}
+&lt;h1&gt;Gracias, {{.Customer}}&lt;/h1&gt;
+&lt;p&gt;Hemos recibido tu pedido #{{.Order.ID}} por {{.Total}}.&lt;/p&gt;
+
+{{template "mail::button" (dict
+    "Label" "Ver el pedido"
+    "URL" (route "orders.show" "order" .Order.ID)
+)}}
+{{end}}</code></pre>
+</div>
+<p><code>Build</code> no recibe contexto, y eso marca el diseño: no puede consultar la base de datos ni conocer la petición. Todo lo que el correo necesita viaja en el struct, ya calculado (el total formateado, el nombre). Las URLs se construyen en la vista con <code>route</code> y <code>url</code>, que usan <code>APP_URL</code> porque el correo se renderiza sin petición; por eso <code>old</code>, <code>csrfField</code> o <code>session</code> hacen fallar el render.</p>
+<p>La versión de texto plano no la escribes: Laravel renderiza la vista otra vez y convierte el HTML a texto. Si una parte no tiene sentido en texto (una imagen decorativa), la envuelves en <code>{{if not isText}}</code>.</p>
+<p>Elegir cómo se envía es la decisión que más consecuencias tiene:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Forma</th><th>Qué hace</th><th>Úsala para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>mail.To(u).Queue(ctx, m)</code></td><td>Renderiza ya, cifra el correo con la app key y lo encola. El worker lo intenta 3 veces (10 s y luego 1 min entre intentos). Dentro de una transacción espera al commit</td><td>Casi todo: confirmaciones, avisos</td></tr>
+      <tr><td><code>mail.To(u).Send(ctx, m)</code></td><td>Entrega ya y espera al proveedor; no reintenta. Dentro de una transacción no espera al commit</td><td>Jobs propios que ya reintentan</td></tr>
+      <tr><td><code>r.Background(...)</code> con <code>Send</code></td><td>Envía sin bloquear la respuesta ni necesitar worker, pero no persiste: un reinicio pierde el correo</td><td>Correos que puedes perder</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Hay un matiz de <code>Queue</code> que sorprende: el correo se renderiza <strong>al encolar</strong>. Uno retrasado diez minutos muestra los datos de hace diez minutos. Si tienen que ser los del momento del envío, crea un job que cargue los datos y llame a <code>Send</code>.</p>
+<p>Por defecto <code>MAIL_MAILER=log</code>: una app nueva no envía nada, escribe el correo en el log. En producción eliges <code>resend</code> (con <code>RESEND_API_KEY</code>) o <code>ses</code>, y puedes encadenar varios con <code>cfg.Mail.Failover</code>.</p>
+
+<h2 id="notificaciones">
+            Notificaciones: un aviso, varios canales
+            <a href="#notificaciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Para la confirmación del pedido quieres correo siempre y SMS si el cliente dejó su móvil. En vez de dos envíos sueltos, escribes una <strong>notificación</strong>: describe el aviso una vez y construye un mensaje por canal. Sustituye al listener <code>QueueOrderConfirmation</code> y a su job <code>SendOrderConfirmation</code> de <a href="lg-colas-eventos-y-tareas.html">colas, eventos y tareas</a>: retíralos de <code>listeners.All</code> al añadirla, o Ana recibiría dos correos de confirmación por cada pedido.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · notifications/order_confirmed.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package notifications
+
+import (
+	"fmt"
+
+	"go.laravel.com/notification"
+	"go.laravel.com/sms"
+
+	"app/mails"
+	"app/models"
+)
+
+type OrderConfirmed struct {
+	Order models.Order
+	Total string
+}
+
+func (n OrderConfirmed) Messages(user *models.User) (notification.Messages, error) {
+	messages := notification.Messages{
+		Mail: mails.OrderConfirmation{Order: n.Order, Customer: user.Name, Total: n.Total},
+	}
+
+	if user.SMSNumber() != "" {
+		messages.Channels = append(messages.Channels, sms.Text{
+			Body: fmt.Sprintf("Tienda: pedido #%d confirmado (%s).", n.Order.ID, n.Total),
+		})
+	}
+
+	return messages, nil
+}</code></pre>
+</div>
+<p>El tipo del argumento de <code>Messages</code> decide a quién puede ir: esta notificación solo acepta <code>*models.User</code>, y mandarla a otra cosa no compila. Como <code>Build</code>, <code>Messages</code> tampoco recibe contexto: carga lo que necesites antes y pásalo en campos. Elegir canales es tan simple como rellenar o no <code>Channels</code>, que es también como se implementa que un usuario desactive los SMS.</p>
+<p>El destinatario de cada canal lo da el propio usuario, con un método por canal. El de correo, <code>MailAddress</code>, ya lo añadiste en <a href="lg-autenticacion.html">autenticación</a>; el del SMS lee un campo nuevo, <code>Phone *string</code>, con su columna <code>phone</code> nullable en una migración:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · models/user.go (añadido)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func (u User) SMSNumber() string {
+	if u.Phone == nil {
+		return ""
+	}
+
+	return *u.Phone
+}</code></pre>
+</div>
+<p>Si el método devuelve el valor cero (un móvil vacío), Laravel se salta ese canal sin error. Si el método <strong>no existe</strong> y la notificación construye un mensaje para ese canal, hay <em>panic</em> con el nombre de la interfaz que falta (<code>sms.Notifiable</code>). La notificación se encola desde un listener de <code>OrderPlaced</code>, que es donde ya tienes el contexto para cargar al cliente:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · listeners/orders.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package listeners
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+	"go.laravel.com/notification"
+	"go.laravel.com/number"
+	"go.laravel.com/slack"
+	"go.laravel.com/urls"
+
+	"app/events"
+	"app/models"
+	"app/notifications"
+	"app/services"
+)
+
+func ConfirmOrder(ctx context.Context, e events.OrderPlaced) error {
+	customer, err := model.Find[models.User](ctx, e.UserID)
+	if err != nil {
+		return err
+	}
+
+	order, err := model.Find[models.Order](ctx, e.OrderID)
+	if err != nil {
+		return err
+	}
+
+	confirmed := notifications.OrderConfirmed{
+		Order: order,
+		Total: number.Cents(e.TotalCents, "EUR"),
+	}
+
+	return notification.Queue(ctx, confirmed, &amp;customer)
+}</code></pre>
+</div>
+<p><code>notification.Queue</code> construye y renderiza todos los mensajes en el momento (un error de plantilla no encola nada) y despacha <strong>un job por destinatario y canal</strong>: si el SMS falla, solo se reintenta el SMS. Esta es la salida real del worker en el laboratorio, con los transportes <code>log</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · orders:demo con QUEUE_CONNECTION=sync, MAIL_MAILER=log y SMS_SENDER=log</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Pedido #1 creado
+time=2026-12-13T09:33:19.428Z level=INFO msg="order placed" order=1 total_cents=2500 command=orders:demo
+time=2026-12-13T09:33:19.436Z level=INFO msg="mail logged" id=01a26ebf-e4c6-7aaf-acb5-1022202170ce from="\"Tienda\" &lt;hello@example.com&gt;" to="\"Ana\" &lt;ana@example.com&gt;" cc="" bcc="" subject="Pedido #1 confirmado" attachments=0 text="Tienda: http://localhost:8000\n\nGracias, Ana\n============\n\nHemos recibido tu pedido #1 por €25.00.\n\nVer el pedido: http://localhost:8000/orders/1\n\n© Tienda. All rights reserved." command=orders:demo job=laravel.mail.deliver job_id=01a26ebf-e4c7-7e85-abc7-b3a2cc77800c
+time=2026-12-13T09:33:19.436Z level=INFO msg="SMS logged" id=01a26ebf-e4c7-7aa3-a27a-97d3d053a992 from="" to=+34600111222 command=orders:demo job=laravel.notification.deliver job_id=01a26ebf-e4cc-7aa6-b08f-70e14e149f36</code></pre>
+</div>
+<p>Es la misma ejecución que alimentó el panel. La línea <code>order placed</code> es <code>LogOrderPlaced</code>, que sigue en <code>listeners.All</code>; después, el listener nuevo encoló la notificación y la cola síncrona la procesó al momento. Dos jobs, uno por canal (<code>laravel.mail.deliver</code> y <code>laravel.notification.deliver</code>), y el texto plano generado a partir de la vista. Los SMS salen por Telnyx en producción (<code>SMS_SENDER=telnyx</code>, <code>TELNYX_KEY</code>, <code>SMS_FROM</code>); los números tienen que ir en formato E.164 (<code>+34...</code>), y un número nacional sin prefijo falla antes de enviarse.</p>
+<h3>Slack para operaciones, sin modelo de por medio</h3>
+<p>Los pedidos grandes avisan además al canal de operaciones de Slack. No hay ningún usuario al que notificar, así que se usa una notificación bajo demanda: <code>notification.Routes</code> hace de destinatario.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · notifications/big_order.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package notifications
+
+import (
+	"go.laravel.com/notification"
+	"go.laravel.com/slack"
+)
+
+type BigOrder struct {
+	OrderID  int64
+	Customer string
+	Total    string
+	URL      string
+}
+
+func (n BigOrder) Messages(_ notification.Routes) (notification.Messages, error) {
+	return notification.Messages{
+		Channels: []any{slack.Message{
+			Text: slack.Markdownf("Pedido grande #%d de %s", n.OrderID, n.Customer),
+			Blocks: []slack.Block{
+				slack.Section{
+					Text:   slack.Markdownf("Pedido *#%d* de %s", n.OrderID, n.Customer),
+					Fields: []slack.Field{{Label: "Total", Value: slack.Markdownf("%s", n.Total)}},
+				},
+				slack.Actions{Elements: []slack.Element{
+					slack.Button{Label: "Abrir en el panel", URL: n.URL},
+				}},
+			},
+		}},
+	}, nil
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · listeners/orders.go (continuación)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func AlertOpsAboutBigOrder(ctx context.Context, e events.OrderPlaced) error {
+	app := services.From(ctx)
+	if app.OpsSlackChannel == "" || e.TotalCents &lt; app.BigOrderFromCents {
+		return nil
+	}
+
+	link, err := urls.Route(ctx, "orders.show", "order", e.OrderID)
+	if err != nil {
+		return err
+	}
+
+	ops := notification.Routes{"slack": slack.Route{Channel: app.OpsSlackChannel}}
+
+	return notification.Queue(ctx, notifications.BigOrder{
+		OrderID:  e.OrderID,
+		Customer: e.CustomerName,
+		Total:    number.Cents(e.TotalCents, "EUR"),
+		URL:      link,
+	}, ops)
+}</code></pre>
+</div>
+<p>El canal y el umbral del pedido grande salen del entorno, como dos campos más de los servicios:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · services/services.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package services
+
+import (
+	"context"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+
+	"app/payments"
+	"app/shipping"
+)
+
+type Services struct {
+	ShippingRates     *shipping.Rates
+	Payments          payments.Gateway
+	OpsSlackChannel   string
+	BigOrderFromCents int64
+}
+
+func New(env *config.Env, app *laravel.App) Services {
+	return Services{
+		ShippingRates: shipping.NewRates(
+			int64(env.Int("SHIPPING_FLAT_RATE_CENTS", 495)),
+			int64(env.Int("SHIPPING_FREE_FROM_CENTS", 5000)),
+		),
+		Payments:          payments.Gateway{},
+		OpsSlackChannel:   env.String("SLACK_ORDERS_CHANNEL", ""),
+		BigOrderFromCents: int64(env.Int("BIG_ORDER_FROM_CENTS", 50000)),
+	}
+}
+
+func From(ctx context.Context) *Services {
+	return laravel.ServicesOf[*Services](ctx)
+}</code></pre>
+</div>
+<p>Los dos listeners nuevos se registran en <code>listeners.All</code> con <code>laravel.Listen</code>, en lugar del <code>laravel.ListenQueued(QueueOrderConfirmation)</code> de la lección de colas. Con él se van <code>listeners/send_order_confirmation.go</code> y sus dos tests (<code>TestPlacingAnOrderQueuesTheConfirmation</code> y <code>TestTheConfirmationJobSendsTheEmail</code>): la notificación tiene los suyos más abajo.</p>
+<p>Los campos de texto de Slack son de tipo <code>slack.Markdown</code>, y Go no deja asignar un <code>string</code> variable a ese tipo. Es una protección: el nombre de un cliente puede contener <code>*</code> o <code>&lt;</code>, y <code>slack.Markdownf</code> escapa los argumentos. Nunca conviertas texto de usuario con <code>slack.Markdown(nombre)</code>, que lo marcaría como markdown de confianza. Hace falta una Slack app con token <code>xoxb-</code> en <code>SLACK_BOT_TOKEN</code> y el scope <code>chat:write</code>; el canal se indica mejor por ID (<code>C0123ABCDEF</code>) que por nombre.</p>
+
+<h2 id="probar">
+            Probarlo sin red
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada subsistema tiene su fake, que se instala sobre el cliente del test y registra en vez de enviar. Con ellos compruebas el canal, el payload y los mensajes sin Reverb, sin proveedor de correo y sin Slack:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/orders_notify_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func cartWith(product models.Product, quantity int) map[string]any {
+	return map[string]any{"cart": map[string]int{strconv.FormatInt(product.ID, 10): quantity}}
+}
+
+func TestPlacingAnOrderTellsTheAdminPanelAndTheCustomer(t *testing.T) {
+	client := tests.New(t)
+	broadcasts := broadcasttest.New(client)
+	sent := notificationtest.New(client)
+	workflowtest.New(client)
+
+	phone := "+34600111222"
+	customer := client.Create(factories.User, func(u *models.User) {
+		u.Name = "Ana"
+		u.Phone = &amp;phone
+	})
+	mug := client.Create(factories.Product, func(p *models.Product) { p.PriceCents = 1250 })
+
+	client.ActingAs(&amp;customer).WithSession(cartWith(mug, 2)).Post("/orders", nil).AssertRedirectContains("/orders/")
+
+	broadcasts.AssertBroadcasted(func(e events.OrderPlaced, b broadcasttest.Broadcast) bool {
+		return b.Name == "order.placed" &amp;&amp;
+			b.Channels[0] == broadcast.Private("admin.orders") &amp;&amp;
+			b.Payload()["total_cents"] == 2500.0 &amp;&amp;
+			b.Payload()["UserID"] == nil
+	})
+
+	sent.AssertSentTo(&amp;customer, func(n notificationtest.Sent[notifications.OrderConfirmed]) bool {
+		text, hasSMS := n.Message[sms.Text]()
+		return n.Queued &amp;&amp; n.Mail != nil &amp;&amp;
+			strings.HasPrefix(n.Mail.Subject, "Pedido #") &amp;&amp;
+			hasSMS &amp;&amp; strings.Contains(text.Body, "€25.00")
+	})
+}</code></pre>
+</div>
+<p><code>WithSession</code> deja el carrito en la sesión del cliente de test, como si Ana hubiera pasado antes por <code>POST /cart</code>; <code>cartWith</code>, el helper de arriba, construye ese mapa (<code>{"cart": {"&lt;id&gt;": cantidad}}</code>). <code>workflowtest.New(client)</code> está ahí para que el workflow del pedido quede registrado sin ejecutarse: este test no va de cobros. El fake de notificaciones sigue construyendo y renderizando cada mensaje, así que una plantilla rota hace fallar el test igual que fallaría en producción. Cuando una aserción no casa, te enseña lo que sí se envió; este es el fallo real de una primera versión del test de Slack que buscaba el total en el texto en lugar de en los campos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · go test (fallo)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">--- FAIL: TestBigOrdersPingTheOpsChannel (0.01s)
+    orders_ops_test.go:31: no matching notifications.BigOrder was sent
+        recorded notifications:
+        	notifications.OrderConfirmed (queued) by mail to "Antonette Larsen" &lt;kaitlyn.schulist@example.net&gt;: "Pedido #1 confirmado"
+        	notifications.BigOrder (queued) by slack to C0123ABCDEF: {Text:Pedido grande #1 de Antonette Larsen Blocks:[{Text:Pedido *#1* de Antonette Larsen Fields:[{Label:Total Value:€450.00}] Accessory:&lt;nil&gt;} {Elements:[{Label:Abrir en el panel URL:http://example.com/orders/1 Action:&lt;nil&gt; Style: Confirm:&lt;nil&gt;}]}] Thread: ReplyBroadcast:false Username: IconEmoji: IconURL: HideLinkPreviews:false HideMediaPreviews:false}
+FAIL</code></pre>
+</div>
+<p>Con el fake de notificaciones activo, los mensajes de una notificación no llegan a los fakes de mail ni de SMS; sin él, sí. Elige uno según lo que quieras comprobar. La suite completa de la tienda, con estos tests y los del resto del curso, la montas en <a href="lg-testing.html">testing</a>.</p>
+
+<h2 id="errores">
+            Trampas habituales
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que rompe el aviso en silencio</p>
+    <p><strong>Sin worker no hay broadcast.</strong> La entrega va por la cola; si en local no arrancaste <code>laravel dev</code> (que levanta el worker) o tu <code>QUEUE_CONNECTION</code> no tiene quien la consuma, el panel no recibe nada y nadie se queja. <code>BroadcastNow</code> publica sin cola, a costa de que un fallo de Reverb llegue al handler.</p>
+    <p><strong>Datos sensibles en el payload.</strong> Todo campo con etiqueta <code>json</code> llega a cada suscriptor. Una nota interna sin <code>json:"-"</code> acaba en el navegador.</p>
+    <p><strong>El nombre con puntos en Echo.</strong> Con <code>BroadcastAs</code> devolviendo <code>order.placed</code>, el componente tiene que escuchar <code>'.order.placed'</code>. Sin el punto, no salta y no hay error.</p>
+    <p><strong>Un notifiable sin su método.</strong> Añadir SMS a una notificación que va a un tipo sin <code>SMSNumber()</code> compila, y hace <em>panic</em> al enviar. Cúbrelo con un test que pase por ese canal.</p>
+    <p><strong>Correos con datos viejos.</strong> <code>Queue</code> renderiza al encolar; un correo retrasado no ve los cambios posteriores.</p>
+  </div>
+</div>
+<p>Si dudas entre WebSockets y otras formas de empujar datos al navegador, <a href="pr-elegir-transporte.html">elegir transporte</a> compara WebSockets, SSE y polling, y <a href="pr-escalar-tiempo-real.html">escalar el tiempo real</a> cuenta qué cambia cuando hay varias instancias detrás de un balanceador.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Encaja cuando…</h4>
+    <ul>
+      <li>Una pantalla abierta tiene que reflejar cambios que hacen otros (panel de pedidos, estado de un envío): broadcasting por canal privado</li>
+      <li>El mismo hecho se cuenta por correo, SMS o Slack según el destinatario: una notificación con un mensaje por canal</li>
+      <li>Un correo con diseño propio y adjuntos (factura, recibo): un mailable enviado directamente</li>
+      <li>Avisos a un equipo o a una dirección sin modelo detrás: notificación bajo demanda con <code>notification.Routes</code></li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No lo uses para…</h4>
+    <ul>
+      <li>Entregar algo que no se puede perder: un broadcast no persiste; si importa, guárdalo y que la página lo cargue</li>
+      <li>Datos distintos por usuario en un canal compartido: todos reciben el mismo payload</li>
+      <li>Consultas desde <code>Build</code> o <code>Messages</code>: no tienen contexto; carga antes y pasa campos</li>
+      <li>Producción con <code>reverb:start</code> fuera de Laravel Cloud sin un plan propio: v0.3.0 no lo documenta</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un evento con <code>BroadcastOn</code> viaja al navegador; su payload es su JSON, así que <code>json:"-"</code> decide qué no sale. Despachado en una transacción, espera al commit.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los canales privados se autorizan en <code>routes/channels.go</code> con callbacks tipados al usuario; los invitados reciben <code>403</code> y las conexiones <code>log</code> o <code>discard</code> no firman suscripciones.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Reverb habla el protocolo de Pusher y firma con <code>REVERB_APP_SECRET</code>, que nunca sale del servidor. En v0.3.0, <code>reverb:start</code> es para local; en producción, el Reverb de Laravel Cloud.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un mailable es un struct con <code>Build()</code> sin contexto y una vista; <code>Queue</code> renderiza al encolar, cifra y reintenta, <code>Send</code> entrega ya.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una notificación construye un mensaje por canal para un tipo de destinatario concreto y genera un job por destinatario y canal; Slack exige <code>slack.Markdown</code> para que el texto de usuario se escape.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>broadcasttest</code>, <code>notificationtest</code> y compañía registran en vez de enviar y siguen renderizando, así que los tests detectan plantillas rotas.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-workflows-y-concurrencia.html">
+              <small>← Anterior</small>
+              <b>Workflows y concurrencia: el pedido de principio a fin</b>
+            </a>
+            <a href="lg-utilidades.html" class="next">
+              <small>Siguiente →</small>
+              <b>Utilidades: caché, ficheros, HTTP, procesos y compañía</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

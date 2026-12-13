@@ -1110,4 +1110,67 @@ window.MENTORAI_COURSES = [
       },
     ],
   },
+  {
+    slug: "laravel-go",
+    title: "Laravel Go: el framework full-stack para Go (beta)",
+    summary:
+      "Laravel Go v0.3.0 de punta a punta mientras está en beta: qué es y qué promete, crear un proyecto y entender su ciclo de vida, rutas, validación genérica, sesión y CSRF, Inertia y vistas, query builder y modelos, autenticación sin pantallas y autorización, colas, eventos, workflows, tiempo real y notificaciones, las utilidades del día a día, tests con base de datos y llevarlo a producción en una imagen scratch de unos 36 MB. Con lo que aún no funciona como dice la documentación.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "Qué es Laravel Go",
+        summary: "De dónde sale, qué trae y qué no, el primer proyecto y el recorrido de una petición.",
+        lessons: [
+          "lg-que-es-laravel-go",
+          "lg-primer-proyecto",
+          "lg-ciclo-de-vida",
+        ],
+      },
+      {
+        title: "HTTP",
+        summary: "Rutas, handlers y middleware, validación con genéricos, sesión, cookies y CSRF, y el frontend con Inertia.",
+        lessons: [
+          "lg-rutas-handlers-middleware",
+          "lg-peticiones-y-validacion",
+          "lg-sesion-cookies-csrf",
+          "lg-frontend",
+        ],
+      },
+      {
+        title: "Datos",
+        summary: "Conexiones, query builder, migraciones y modelos con relaciones y factories.",
+        lessons: [
+          "lg-base-de-datos",
+          "lg-modelos",
+        ],
+      },
+      {
+        title: "Seguridad",
+        summary: "Construir el login que no viene de serie y decidir quién puede hacer qué.",
+        lessons: [
+          "lg-autenticacion",
+          "lg-autorizacion",
+        ],
+      },
+      {
+        title: "Trabajo en segundo plano",
+        summary: "Colas, eventos y tareas programadas, workflows con compensación, tiempo real, notificaciones y utilidades.",
+        lessons: [
+          "lg-colas-eventos-y-tareas",
+          "lg-workflows-y-concurrencia",
+          "lg-tiempo-real-y-notificaciones",
+          "lg-utilidades",
+        ],
+      },
+      {
+        title: "Calidad y producción",
+        summary: "Tests con la base de datos de verdad y el camino a producción: binario, assets, workers y actualizaciones entre versiones 0.x.",
+        lessons: [
+          "lg-testing",
+          "lg-a-produccion",
+        ],
+      },
+    ],
+  },
 ];

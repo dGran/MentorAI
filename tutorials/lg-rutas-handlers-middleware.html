@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rutas, handlers y middleware — MentorAI</title>
+    <meta name="description" content="Cómo se declaran las rutas de la tienda, cómo se busca un producto por su slug, cómo se generan URLs con nombre, cómo se agrupan rutas bajo un panel protegido y cómo escribir middleware propio o reutilizar el de net/http." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Rutas, handlers y middleware</h1>
+        <p class="tutorial-hero__lead">
+          El catálogo de la tienda necesita un listado, una ficha por producto y un panel de administración cerrado. Con eso recorres el router de Laravel Go entero, el formato de los handlers y los tres tipos de middleware que vas a usar.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            29 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#ficheros">Dónde van las rutas</a></li>
+            <li><a href="#rutas">Rutas y parámetros</a></li>
+            <li><a href="#producto">El producto, por su slug</a></li>
+            <li><a href="#nombres">Nombres y URLs</a></li>
+            <li><a href="#grupos">Grupos y recursos: el panel de administración</a></li>
+            <li><a href="#handlers">Handlers</a></li>
+            <li><a href="#middleware">Middleware propio</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-ciclo-de-vida.html">el ciclo de vida</a> viste que una petición pasa por el middleware global, el router, los grupos y la ruta antes de llegar al handler. Ahora escribes cada una de esas piezas para la tienda: las rutas del catálogo, la búsqueda de un producto por su slug, URLs generadas por nombre, un panel bajo <code>/admin</code> y middleware propio y estándar. Si ya hiciste <a href="go-http.html">servidores con net/http</a>, mucho te sonará: el router de Laravel Go se apoya en el <code>http.ServeMux</code> de la biblioteca estándar.</p>
+
+<h2 id="ficheros">
+            Dónde van las rutas
+            <a href="#ficheros" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las rutas se registran en funciones del paquete <code>routes</code> que reciben el router y la configuración, y que <code>bootstrap/app.go</code> pasa en <code>laravel.Routes</code>. Cada función tiene su grupo de middleware, y elegir fichero es elegir qué trae la ruta de serie:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero y campo</th><th>Qué trae</th><th>Para qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>routes/web.go</code> → <code>Web</code></td><td>Grupo <code>web</code>: cookies cifradas, sesión, CSRF, y en el starter el usuario de sesión e Inertia</td><td>Páginas y formularios del navegador</td></tr>
+      <tr><td><code>routes/api.go</code> → <code>API</code></td><td>Grupo <code>api</code>, vacío: sin sesión ni cookies. Prefijo <code>/api</code> automático; los errores salen siempre en JSON</td><td>Clientes JSON</td></tr>
+      <tr><td>Tu fichero → <code>Bare</code></td><td>Nada: ni sesión, ni CSRF, ni prefijo</td><td>Webhooks verificados por firma</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La función recibe <code>cfg *config.Config</code> porque corre al arrancar, antes de que exista ninguna petición: puedes registrar rutas solo en local con <code>if cfg.App.Env == config.Local</code>. El prefijo de la API se cambia con <code>APIPrefix</code> (por ejemplo, <code>/api/v1</code>).</p>
+
+<h2 id="rutas">
+            Rutas y parámetros
+            <a href="#rutas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El router tiene un método por verbo (<code>Get</code>, <code>Post</code>, <code>Put</code>, <code>Patch</code>, <code>Delete</code>, <code>Options</code>), más <code>Match</code> para varios y <code>Any</code> para todos. <code>Get</code> responde también a <code>HEAD</code>. Los parámetros van entre llaves y ocupan un segmento entero:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Patrón</th><th>Casa con</th><th>Se lee con</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>/products/{product}</code></td><td>Un segmento: <code>/products/taza-ceramica</code></td><td><code>r.PathValue("product")</code>, o <code>r.PathInt</code> si es un número</td></tr>
+      <tr><td><code>/files/{path...}</code></td><td>El resto del path, con barras; solo al final</td><td><code>r.PathValue("path")</code></td></tr>
+      <tr><td><code>/archive/{year?}/{month?}</code></td><td>Opcionales, solo al final; ausente da <code>""</code></td><td><code>r.PathValue("year")</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Cuando varias rutas casan con un path, <strong>gana la más específica, no la primera registrada</strong>: un segmento fijo gana a un parámetro, y un parámetro a un comodín. <code>/products/featured</code> y <code>/products/{product}</code> conviven sin problema. Lo que no se permite es la ambigüedad real. Este experimento registra dos rutas que casan con <code>/products/featured/reviews</code> sin que ninguna sea más específica que la otra:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · cmd/conflict/main.go (experimento, extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/products/{product}/reviews", empty)
+route.Get("/products/featured/{order}", empty)</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go run ./cmd/conflict (laravel.New devuelve este error)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">routing: 1 of the routes can't be registered:
+conflict/main.go:20: GET /products/featured/{order}: pattern "GET /products/featured/{order}" conflicts with pattern "GET /products/{product}/reviews": GET /products/featured/{order} and GET /products/{product}/reviews both match some paths, like "/products/featured/reviews". But neither is more specific than the other. GET /products/featured/{order} matches "/products/featured/order", but GET /products/{product}/reviews doesn't. GET /products/{product}/reviews matches "/products/product/reviews", but GET /products/featured/{order} doesn't.</code></pre>
+</div>
+<p>La app no arranca, el error señala fichero y línea, y el texto es el del <code>http.ServeMux</code> de Go: es la biblioteca estándar la que decide. Mejor así que descubrirlo en producción con la ruta equivocada.</p>
+<p>Para restringir lo que acepta un parámetro está <code>Where</code>, con restricciones como <code>routing.Number</code>, <code>routing.Alpha</code>, <code>routing.UUID</code>, <code>routing.In(...)</code> o <code>routing.Matches(regex)</code>. Un valor que no cumple da <code>404</code> antes de ejecutar middleware y handler. Lo usaste en <a href="lg-ciclo-de-vida.html">la lección anterior</a> para el subtotal (<code>Where("subtotal", routing.Number)</code>).</p>
+
+<h2 id="producto">
+            El producto, por su slug
+            <a href="#producto" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La ficha de un producto necesita una tabla y un modelo. Las migraciones y los modelos tienen sus propias lecciones (<a href="lg-base-de-datos.html">base de datos</a> y <a href="lg-modelos.html">modelos</a>); aquí basta con que existan. La migración la genera <code>go run . make:migration create_products_table</code>, que además la añade a <code>migrations.All</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/migrations/2026_12_12_100000_create_products_table.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createProductsTable(ctx context.Context) error {
+	return schema.Create(ctx, "products", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("slug").Unique()
+		table.Text("description").Nullable()
+		table.BigInteger("price_cents")
+		table.Integer("stock").Default(0)
+		table.Timestamps()
+	})
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · models/product.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package models
+
+import "time"
+
+type Product struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	Slug        string    `json:"slug"`
+	Description *string   `json:"description"`
+	PriceCents  int64     `json:"price_cents"`
+	Stock       int       `json:"stock"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}</code></pre>
+</div>
+<p>No hace falta declarar la tabla: por defecto es el nombre del struct en snake case y en plural (<code>Product</code> → <code>products</code>). Esa pluralización está pensada para el inglés, y es un motivo más para nombrar el código de la tienda en inglés; si un modelo tiene que leer una tabla con otro nombre, declara un método <code>TableName()</code> y no dependas de cómo pluraliza. Para tener con qué probar, un seeder propio, <code>catalog</code>, añade tres productos. Va en <code>seeders.All</code> detrás del <code>database</code> del starter, que crea el usuario de prueba, y <code>go run . migrate:fresh --seed</code> ejecuta los dos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/seeders/catalog.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package seeders
+
+import (
+	"context"
+
+	"go.laravel.com/model"
+
+	"app/models"
+)
+
+func catalog(ctx context.Context) error {
+	return model.CreateMany(ctx, []models.Product{
+		{Name: "Taza de cerámica", Slug: "taza-ceramica", PriceCents: 1250, Stock: 40},
+		{Name: "Camiseta Gopher", Slug: "camiseta-gopher", PriceCents: 2200, Stock: 15},
+		{Name: "Libreta de puntos", Slug: "libreta-puntos", PriceCents: 890, Stock: 0},
+	})
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/seeders/seeders.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">var All = []laravel.Seeder{
+	{Name: "database", Run: database, WithoutEvents: true},
+	{Name: "catalog", Run: catalog},
+}</code></pre>
+</div>
+<p>Con el modelo, la ruta puede buscar el producto directamente. El nombre de la columna va tras dos puntos en el parámetro:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/catalog/catalog.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package catalog
+
+import (
+	"go.laravel.com/model"
+	"go.laravel.com/urls"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+type card struct {
+	models.Product
+	URL string `json:"url"`
+}
+
+func Index(r *web.Request) *web.Response {
+	products, err := model.Query[models.Product]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	cards := make([]card, 0, len(products))
+	for _, product := range products {
+		link, err := urls.Route(r, "products.show", "product", &amp;product)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		cards = append(cards, card{Product: product, URL: link})
+	}
+
+	return web.JSON(cards)
+}
+
+func Show(r *web.Request) *web.Response {
+	product, err := model.FromRoute[models.Product](r, "product")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(product)
+}</code></pre>
+</div>
+<p><code>model.FromRoute</code> lee el parámetro, busca la fila por la columna de la ruta (o por <code>id</code> si no se indica) y, si no existe, devuelve un error que <code>web.Fail</code> convierte en <code>404</code>. No hay enlace implícito por el tipo del argumento como en otros frameworks: la búsqueda es una llamada explícita que puedes leer.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl -s http://127.0.0.1:8000/products/camiseta-gopher</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">{"id":2,"name":"Camiseta Gopher","slug":"camiseta-gopher","description":null,"price_cents":2200,"stock":15,"created_at":"2026-12-13T03:43:09.014387Z","updated_at":"2026-12-13T03:43:09.014387Z"}</code></pre>
+</div>
+<p>Un slug que no existe, <code>/products/no-existe</code>, responde <code>404</code> con la página de error de Inertia, porque la ruta pasó por el grupo <code>web</code>. Uno que no cumple la restricción, <code>/products/Camiseta</code> (mayúscula), responde <code>404</code> con la página de error mínima del framework, porque se rechaza antes de cualquier middleware de grupo.</p>
+
+<h2 id="nombres">
+            Nombres y URLs
+            <a href="#nombres" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un nombre (<code>.Name("products.show")</code>) desacopla los enlaces de los paths: cambias <code>/products</code> por <code>/catalog</code> en un sitio y todos los enlaces siguen bien. Las URLs se generan con <code>urls.Route(ctx, nombre, pares...)</code>, que devuelve la URL absoluta y un error si la ruta no existe o falta un parámetro. Si pasas un modelo, Laravel usa su clave de ruta: el ID, o la columna que nombra la ruta, como el slug aquí. Las redirecciones tienen su versión directa, <code>web.RedirectRoute("products.show", "product", &amp;product)</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl -s http://127.0.0.1:8000/products (primer elemento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">{"id":2,"name":"Camiseta Gopher","slug":"camiseta-gopher","description":null,"price_cents":2200,"stock":15,"created_at":"2026-12-13T03:43:09.014387Z","updated_at":"2026-12-13T03:43:09.014387Z","url":"http://127.0.0.1:8000/products/camiseta-gopher"}</code></pre>
+</div>
+<p>El esquema y el host salen de la petición. Fuera de una petición (un job que manda un correo con el enlace) salen de <code>APP_URL</code>, así que configúrala bien en producción o tus correos apuntarán a <code>http://localhost</code>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>En v0.3.0 los parámetros se pasan siempre como pares nombre/valor, también en <code>model.FromRoute(r, "product")</code>. La rama <code>0.x</code> ya anuncia que <code>model.FromRoute[Product](r)</code> inferirá el parámetro del tipo y que <code>urls.Route</code> aceptará los modelos en cualquier orden. La forma con nombre seguirá funcionando.</p>
+  </div>
+</div>
+
+<h2 id="grupos">
+            Grupos y recursos: el panel de administración
+            <a href="#grupos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>Prefix</code>, <code>Name</code>, <code>Middleware</code> y <code>Domain</code> devuelven un <strong>router nuevo</strong> con esa configuración; el original no cambia. <code>Group</code> solo sirve para indentar. El panel de la tienda cuelga de <code>/admin</code>, con nombres <code>admin.*</code>, exige sesión y pasa por un middleware propio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"app/handlers/admin"
+	"app/handlers/catalog"
+	"app/handlers/welcome"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Get("/", welcome.Show)
+
+	route.Get("/hello", func(r *web.Request) *web.Response {
+		return web.Text("Bienvenido a " + config.From(r).App.Name)
+	})
+
+	route.Get("/products", catalog.Index).Name("products.index")
+	route.Get("/products/{product:slug}", catalog.Show).
+		Name("products.show").
+		Where("product", routing.Matches(`^[a-z0-9-]+$`))
+
+	route.Prefix("/admin").Name("admin.").Middleware(auth.Authenticate{}, admin.Zone{}).Group(func(route *routing.Router) {
+		route.Get("/", admin.Panel).Name("panel")
+		route.Resource("products", routing.Resource{
+			Store:  admin.Store,
+			Update: admin.Update,
+		})
+	})
+
+	route.Handle("GET /ping", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("pong"))
+	}))
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	})
+}</code></pre>
+</div>
+<p>Los handlers del panel van en el paquete <code>handlers/admin</code>. La portada cuenta los productos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/admin/panel.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package admin
+
+import (
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+func Panel(r *web.Request) *web.Response {
+	products, err := model.Query[models.Product]().Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]int{"products": products})
+}</code></pre>
+</div>
+<p>El alta y la actualización de verdad las escribes en <a href="lg-peticiones-y-validacion.html">la siguiente lección</a>. Hasta entonces, dos handlers provisionales que responden 501 bastan para que la app compile:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/admin/products.go (provisional)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package admin
+
+import (
+	"net/http"
+
+	"go.laravel.com/web"
+)
+
+func Store(*web.Request) *web.Response {
+	return web.Abort(http.StatusNotImplemented)
+}
+
+func Update(*web.Request) *web.Response {
+	return web.Abort(http.StatusNotImplemented)
+}</code></pre>
+</div>
+<p><code>Resource</code> registra las rutas REST de un recurso a partir de un struct de handlers; un campo que omites es una ruta que no existe. El parámetro es el singular del nombre (<code>{product}</code>), y los nombres llevan el prefijo del grupo:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Campo</th><th>Método y path</th><th>Nombre</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Index</code></td><td>GET <code>/products</code></td><td><code>products.index</code></td></tr>
+      <tr><td><code>Create</code></td><td>GET <code>/products/create</code></td><td><code>products.create</code></td></tr>
+      <tr><td><code>Store</code></td><td>POST <code>/products</code></td><td><code>products.store</code></td></tr>
+      <tr><td><code>Show</code></td><td>GET <code>/products/{product}</code></td><td><code>products.show</code></td></tr>
+      <tr><td><code>Edit</code></td><td>GET <code>/products/{product}/edit</code></td><td><code>products.edit</code></td></tr>
+      <tr><td><code>Update</code></td><td>PUT o PATCH <code>/products/{product}</code></td><td><code>products.update</code></td></tr>
+      <tr><td><code>Destroy</code></td><td>DELETE <code>/products/{product}</code></td><td><code>products.destroy</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Si el diseño de esos paths te genera dudas, <a href="rest-diseno-de-urls.html">diseño de URLs REST</a> las resuelve. La documentación solo lo deja entrever (pide registrar el recurso en un grupo), pero la firma lo confirma: <code>Resource</code> no devuelve nada, así que no puedes encadenarle <code>.Name</code> ni <code>.Middleware</code>; esas cosas van en el router sobre el que lo llamas. Así queda el panel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go run . route:list --path=admin</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Method     URI                        Name                   Handler
+GET|HEAD   /admin                     admin.panel            admin.Panel
+POST       /admin/products            admin.products.store   admin.Store
+PUT|PATCH  /admin/products/{product}  admin.products.update  admin.Update</code></pre>
+</div>
+<p>El panel responde <code>/admin</code> y no <code>/admin/</code>, porque el kernel quita la barra final. Y como todavía no hay pantalla de login (llega en <a href="lg-autenticacion.html">autenticación</a>), <code>auth.Authenticate</code> responde <code>401</code> en vez de redirigir: solo redirige a la ruta llamada <code>login</code> cuando existe.</p>
+
+<h2 id="handlers">
+            Handlers
+            <a href="#handlers" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un handler es una función <code>func(r *web.Request) *web.Response</code>, y los de un recurso viven juntos en un paquete bajo <code>handlers/</code>: <code>catalog.Index</code>, <code>catalog.Show</code>. Sin controladores-clase ni inyección por parámetros: lo que necesita, lo pide a la petición. Las llamadas más habituales:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Llamada</th><th>Devuelve</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>model.FromRoute[models.Product](r, "product")</code></td><td>El modelo, o un error que da <code>404</code></td></tr>
+      <tr><td><code>r.User[models.User]()</code></td><td>El usuario autenticado, o <code>nil</code> si es invitado</td></tr>
+      <tr><td><code>r.Validate[CreateProduct]()</code></td><td>El body validado en tu struct</td></tr>
+      <tr><td><code>r.Query[Filters]()</code></td><td>La query string parseada en tu struct</td></tr>
+      <tr><td><code>r.PathValue("product")</code></td><td>El parámetro como string</td></tr>
+      <tr><td><code>r.Session()</code></td><td>La sesión, en rutas del grupo <code>web</code></td></tr>
+      <tr><td><code>services.From(r)</code></td><td>Tus servicios</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Cuando el handler es estándar (un exportador de métricas, un proxy, código que ya tienes), se registra con <code>route.Handle</code>. Acepta el patrón de <code>http.ServeMux</code> con método (<code>"GET /ping"</code>) o sin él, para todos los métodos. Sigue pasando por el middleware, pero no lee el body: así el handler estándar puede leerlo él.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl -i http://127.0.0.1:8000/ping (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">HTTP/1.1 200 OK
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Content-Type: text/plain; charset=utf-8
+
+pong</code></pre>
+</div>
+
+<h2 id="middleware">
+            Middleware propio
+            <a href="#middleware" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un middleware es un tipo con un método <code>Handle(r *web.Request, next web.Next) *web.Response</code>. Lo que va antes de <code>next(r)</code> corre antes del handler; lo que va después, con la respuesta ya construida. Si no llamas a <code>next</code>, cortas la cadena. Y <code>next</code> <strong>siempre</strong> devuelve una respuesta, incluso si el handler falla: el error ya es una página <code>404</code> o <code>500</code> cuando vuelve a ti.</p>
+<p>El panel usa uno que etiqueta todos sus logs con <code>zone=admin</code> y pide a los buscadores que no lo indexen:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/admin/zone.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package admin
+
+import (
+	"go.laravel.com/log"
+	"go.laravel.com/web"
+)
+
+type Zone struct{}
+
+func (Zone) Handle(r *web.Request, next web.Next) *web.Response {
+	res := next(r.WithContext(log.With(r, "zone", "admin")))
+
+	return res.WithHeader("X-Robots-Tag", "noindex")
+}</code></pre>
+</div>
+<p>Para pasar valores al handler, el middleware no toca variables: crea un contexto nuevo y llama a <code>next</code> con <code>r.WithContext(ctx)</code>. Los ajustes de un middleware van en campos del struct (<code>billing.Plan{Name: "team"}</code>), no en strings como <code>'plan:team'</code>. Si solo necesitas una función, <code>web.MiddlewareFunc(fn)</code> la convierte.</p>
+<p>Un middleware de la biblioteca estándar, con la forma <code>func(http.Handler) http.Handler</code>, se reutiliza envolviéndolo con <code>web.WrapMiddleware</code>. La tienda añade una política de permisos a todas las respuestas, como middleware global:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · security/headers.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package security
+
+import "net/http"
+
+func PermissionsPolicy(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		next.ServeHTTP(w, r)
+	})
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · bootstrap/app.go (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+	m.Global.Append(web.WrapMiddleware(security.PermissionsPolicy))
+
+	m.Web.Append(auth.Session[models.User]{})
+
+	m.Web.Append(inertia.Middleware{
+		Share:     share,
+		ErrorPage: "Error",
+	})
+},</code></pre>
+</div>
+<p>Así se registra cada tipo:</p>
+<ul>
+  <li><strong>Global</strong>, con <code>m.Global.Append</code> o <code>Prepend</code>: corre en todas las peticiones, incluso sin ruta, y antes de la sesión, así que no puede leer la ruta, la sesión ni el usuario.</li>
+  <li><strong>De grupo de Laravel</strong>, con <code>m.Web.Append</code> o <code>m.API.Append</code>: si lo añades a <code>web</code>, hazlo después de la línea de <code>auth.Session</code>.</li>
+  <li><strong>De ruta o de tus grupos</strong>, con <code>.Middleware(...)</code>, en el orden en que los listas.</li>
+</ul>
+<p>El orden completo de una ruta del panel lo enseña <code>route:list --middleware</code> (sin los globales, que corren antes de todo):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go run . route:list --middleware --path=admin (primera ruta)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Method     URI                        Name                   Handler
+GET|HEAD   /admin                     admin.panel            admin.Panel
+                                                             ⇂ middleware.EncryptCookies
+                                                             ⇂ middleware.StartSession
+                                                             ⇂ middleware.ValidateCSRFToken
+                                                             ⇂ auth.Session[models.User]
+                                                             ⇂ inertia.Middleware
+                                                             ⇂ auth.Authenticate
+                                                             ⇂ admin.Zone</code></pre>
+</div>
+<p>Los globales por defecto son, en orden, <code>SecurityHeaders</code>, <code>TrustHosts</code>, <code>HandleCORS</code>, <code>SpoofMethods</code>, <code>TrimStrings</code> y <code>ConvertEmptyStrings</code>; el grupo <code>web</code> añade <code>EncryptCookies</code>, <code>StartSession</code> y <code>ValidateCSRFToken</code>, y el <code>api</code> viene vacío. <code>m.Replace(...)</code> sustituye uno en su sitio y <code>m.Remove(...)</code> lo quita. Para excluir un middleware de una ruta concreta está <code>.Without(...)</code>, que compara por tipo: <code>route.Prefix("/webhooks").Without(middleware.ValidateCSRFToken{})</code> saca el CSRF de los webhooks. <code>Without</code> no puede quitar un global, porque el global ya ha corrido cuando el router sabe qué ruta es.</p>
+<p>Y el test del panel, que comprueba a la vez el <code>auth.Authenticate</code> y el middleware propio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/catalog_test.go (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestTheAdminPanelNeedsASessionAndIsNotIndexed(t *testing.T) {
+	client := tests.New(t)
+	admin, err := factories.User.Create(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client.GetJSON("/admin").AssertStatus(401)
+	client.ActingAs(&amp;admin).GetJSON("/admin").AssertOK().AssertHeader("X-Robots-Tag", "noindex")
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test ./tests/feature -run Panel -v</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">--- PASS: TestTheAdminPanelNeedsASessionAndIsNotIndexed (0.01s)
+PASS
+ok  	app/tests/feature	0.034s</code></pre>
+</div>
+
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con rutas y middleware</p>
+    <ul>
+  <li><strong>Leer el body en un middleware global.</strong> Corre antes de que se apliquen los límites de tamaño de la ruta. Si tienes que hacerlo, que sea middleware de ruta o de grupo.</li>
+  <li><strong>Esperar que <code>Without</code> quite un global.</strong> No puede; usa <code>m.Remove</code> o <code>m.Replace</code> en <code>bootstrap/app.go</code>.</li>
+  <li><strong>Leer el usuario en un middleware sin <code>auth.Authenticate</code> delante.</strong> <code>r.User[models.User]()</code> devuelve <code>nil</code> para un invitado, y <code>user.ID</code> hace panic.</li>
+  <li><strong>Lanzar trabajo lento en el handler sin pasar <code>r</code>.</strong> El timeout de 30 s de la ruta solo cancela el contexto; si tus consultas no lo reciben, el handler sigue y el cliente ya recibió un <code>503</code>.</li>
+  <li><strong>Encadenar <code>.Name</code> tras <code>Resource</code>.</strong> No compila: <code>Resource</code> no devuelve la ruta. Pon el prefijo de nombre en el router.</li>
+  <li><strong>Un <code>POST</code> a un path que no existe.</strong> Da <code>404</code> sin pasar por middleware ni fallback (los fallback solo atienden <code>GET</code> y <code>HEAD</code>), no el <code>403</code> de CSRF que quizá esperabas.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Middleware cuando…</h4>
+    <ul>
+      <li>La regla aplica a muchas rutas por igual: sesión exigida, cabeceras, etiquetas de log</li>
+      <li>Necesitas actuar antes y después del handler, como medir tiempos</li>
+      <li>Quieres reutilizar un middleware estándar de <code>net/http</code></li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>En el handler cuando…</h4>
+    <ul>
+      <li>La comprobación depende del recurso concreto («este pedido es tuyo»): eso es autorización, con <a href="lg-autorizacion.html">policies</a></li>
+      <li>Solo afecta a una ruta y leerla en el handler es más claro</li>
+      <li>Necesitas el body validado: valida en el handler, no en un middleware</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>routes/web.go</code> trae sesión y CSRF, <code>routes/api.go</code> es sin estado con prefijo <code>/api</code>, y <code>Bare</code> no trae nada.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Gana la ruta más específica; dos rutas ambiguas impiden arrancar con el error del <code>http.ServeMux</code> de Go.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>{product:slug}</code> más <code>model.FromRoute</code> busca el modelo por esa columna y da <code>404</code> si no existe; <code>Where</code> filtra antes de cualquier middleware.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las rutas con nombre se convierten en URLs con <code>urls.Route</code> y en redirecciones con <code>web.RedirectRoute</code>, pasando modelos si quieres.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>Prefix</code>, <code>Name</code> y <code>Middleware</code> devuelven routers nuevos; <code>Resource</code> registra las rutas REST desde un struct de handlers.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un middleware es un tipo con <code>Handle(r, next)</code>; los de <code>net/http</code> se envuelven con <code>web.WrapMiddleware</code>, y <code>route:list --middleware</code> enseña el orden.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-ciclo-de-vida.html">
+              <small>← Anterior</small>
+              <b>El ciclo de vida: arranque, servicios y contexto</b>
+            </a>
+            <a href="lg-peticiones-y-validacion.html" class="next">
+              <small>Siguiente →</small>
+              <b>Peticiones, validación y respuestas</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

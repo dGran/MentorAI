@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Workflows y concurrencia: el pedido de principio a fin — MentorAI</title>
+    <meta name="description" content="Escribes el proceso del pedido (cobro, reserva de stock, envío) como un workflow durable con compensación, entiendes el replay que lo hace sobrevivir a caídas y usas el paquete task para la concurrencia dentro de una petición sin goroutines sueltas." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Workflows y concurrencia: el pedido de principio a fin</h1>
+        <p class="tutorial-hero__lead">
+          Cobrar, reservar stock y preparar el envío son tres pasos que pueden fallar por separado, y si falla el segundo hay que devolver el dinero del primero. Un job no basta para eso. Laravel Go trae workflows durables escritos como Go normal, y un paquete task para lanzar trabajo concurrente sin que un panic en una goroutine tumbe el proceso.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            36 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">Por qué no basta con jobs encadenados</a></li>
+            <li><a href="#replay">Cómo funciona: replay</a></li>
+            <li><a href="#pedido">El workflow del pedido</a></li>
+            <li><a href="#compensar">Reintentos, fallos fatales y compensación</a></li>
+            <li><a href="#reglas">Las reglas de Handle</a></li>
+            <li><a href="#paralelo">Pasos en paralelo y lotes</a></li>
+            <li><a href="#ejecutar">Verlo con un worker de verdad</a></li>
+            <li><a href="#tasks">Concurrencia dentro de una petición: el paquete task</a></li>
+            <li><a href="#probar">Probar el workflow</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-colas-eventos-y-tareas.html">colas y eventos</a> el pedido disparaba trabajo suelto: un correo, una cancelación diferida. Pero el núcleo de una tienda es un proceso con varios pasos que dependen unos de otros: cobrar, reservar el stock, crear el envío y avisar. Si el almacén se queda sin unidades después de cobrar, hay que devolver el cobro. Eso es una <a href="sd-sagas.html">saga</a>: una transacción larga hecha de pasos con su compensación. Esta lección la escribe con los workflows de Laravel Go y, al final, separa lo que es durable de lo que es solo concurrente dentro de una petición.</p>
+<h2 id="problema">
+            Por qué no basta con jobs encadenados
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Podrías encadenar tres jobs: cobrar, reservar, enviar. Funciona hasta el primer fallo raro. ¿Qué job guarda el ID del cobro para que la compensación sepa qué devolver? ¿Qué pasa si el worker muere entre el cobro y la reserva, y el reintento vuelve a cobrar? ¿Dónde miras en qué paso se quedó el pedido 1234? Acabas escribiendo a mano una máquina de estados con columnas <code>step</code> y <code>payment_id</code>.</p>
+<p>Un workflow te da eso hecho: el proceso entero se escribe como <strong>un solo método</strong> <code>Handle</code>, en Go normal, con sus <code>if</code> y sus compensaciones, y Laravel guarda el resultado de cada paso. Si el proceso se interrumpe, se retoma desde el último paso guardado, sin repetir los que ya terminaron.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>charge payment</b><small>Cobra y guarda el ID del pago</small></span>
+    </div>
+    <div class="flow__arrow" data-label="cobrado"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>reserve stock</b><small>Si no hay unidades: refund payment y el run falla</small></span>
+    </div>
+    <div class="flow__arrow" data-label="reservado"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>create shipment</b><small>Pedido enviado, con número de seguimiento</small></span>
+    </div>
+    <div class="flow__arrow" data-label="en paralelo"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>notify warehouse + email customer</b><small>Dos pasos a la vez con run.Go</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El workflow FulfillOrder de la tienda. Cada caja es un paso con nombre cuyo resultado queda guardado.</p>
+</div>
+<h2 id="replay">
+            Cómo funciona: replay
+            <a href="#replay" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La idea que lo explica todo: <code>Handle</code> se ejecuta <strong>desde el principio</strong> cada vez que el run avanza. Cada avance es un job de cola. Cuando el worker llega a un paso que ya se ejecutó, <code>run.Step</code> no llama a tu función: devuelve el resultado guardado. Cuando llega al primer paso pendiente, lo ejecuta y guarda su resultado. Si el workflow duerme (<code>run.Sleep</code>) o espera algo de fuera (<code>run.WaitFor</code>), la llamada no retorna: el job termina, se encola el siguiente avance para cuando toque, y ningún worker se queda bloqueado esperando tres días.</p>
+<p>Para que el replay funcione, la app necesita cuatro cosas, y el starter solo trae la última:</p>
+<ul>
+  <li>Las tablas: una migración con <code>workflow.CreateTables(ctx)</code> (crea <code>workflow_runs</code>, <code>workflow_steps</code> y tres más).</li>
+  <li>Registrar los tipos: un <code>workflows.All</code> con un valor de cada workflow, pasado como <code>Workflows: workflows.All</code> en <code>bootstrap/app.go</code>.</li>
+  <li>Un worker en una conexión que admita retrasos (<code>database</code>, <code>redis</code>, <code>sqs</code>; no <code>sync</code>).</li>
+  <li>En tests, <code>WORKFLOW_STORE=memory</code>, que el <code>tests/tests.go</code> del starter ya fija.</li>
+</ul>
+<h2 id="pedido">
+            El workflow del pedido
+            <a href="#pedido" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El <code>orders.Store</code> de <a href="lg-colas-eventos-y-tareas.html#despachar">la lección anterior</a> arranca el proceso dentro de su transacción, entre la cancelación diferida y el evento:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/orders.go (dentro de la transacción de Store)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">		if _, err := queue.Delay(30*time.Minute).Dispatch(ctx, jobs.CancelUnpaidOrder{Order: order}); err != nil {
+			return order, err
+		}
+
+		if _, err := workflow.Start(ctx, workflows.FulfillOrder{OrderID: order.ID}); err != nil {
+			return order, err
+		}
+
+		return order, event.Dispatch(ctx, events.OrderPlaced{OrderID: order.ID, UserID: customer.ID, TotalCents: order.TotalCents})</code></pre>
+</div>
+<p>Como en los jobs, un run iniciado con el <code>ctx</code> de la transacción espera al commit y no existe si hay rollback. Y cambia un reparto respecto a <a href="lg-base-de-datos.html#transacciones">base de datos</a>: en la lección 8, <code>placeOrder</code> descontaba el stock dentro de la transacción; ahora lo hace el workflow tras cobrar, en el paso <code>reserve stock</code>. El bucle de <code>placeOrder</code> se queda en crear las líneas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/orders.go (bucle de placeOrder)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">	var total int64
+	for _, p := range prices {
+		quantity := cart[strconv.FormatInt(p.ID, 10)]
+
+		err = db.Table("order_items").Insert(ctx, db.Values{
+			"order_id": orderID, "product_id": p.ID, "quantity": quantity,
+			"unit_price_cents": p.PriceCents, "created_at": now, "updated_at": now,
+		})
+		if err != nil {
+			return 0, err
+		}
+		total += p.PriceCents * int64(quantity)
+	}</code></pre>
+</div>
+<p>Sin el descuento, <code>errOutOfStock</code> ya no sale nunca de <code>placeOrder</code>: quita la variable y su rama de <code>Store</code>. Los dos tests de stock de la lección 8 (<code>TestAnOrderIsAllOrNothing</code> y <code>TestAnOrderTakesTheStock</code>) vigilaban ese descuento y se van con él; los sustituyen los del workflow, al final de esta lección. El workflow:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · workflows/fulfill_order.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type FulfillOrder struct {
+	OrderID int64 `json:"order_id"`
+}
+
+func (FulfillOrder) WorkflowName() string {
+	return "orders.fulfill"
+}
+
+func (w FulfillOrder) Handle(run *workflow.Run) error {
+	paymentID, err := run.Step("charge payment", w.charge)
+	if err != nil {
+		return err
+	}
+
+	if err := run.Do("reserve stock", w.reserveStock); err != nil {
+		if refundErr := run.Do("refund payment", w.refund(paymentID)); refundErr != nil {
+			return refundErr
+		}
+
+		return err
+	}
+
+	tracking, err := run.Step("create shipment", w.createShipment)
+	if err != nil {
+		return err
+	}
+
+	notified := run.Go("notify warehouse", w.notifyWarehouse(tracking))
+	emailed := run.Go("email customer", w.emailCustomer)
+
+	if _, err := notified.Wait(); err != nil {
+		return err
+	}
+
+	if _, err := emailed.Wait(); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (w FulfillOrder) Failed(ctx context.Context, err error) error {
+	_, updateErr := db.Table("orders").
+		WhereEq("id", w.OrderID).
+		Update(ctx, db.Values{"status": models.OrderFailed})
+
+	return updateErr
+}</code></pre>
+</div>
+<p>Los campos del struct son la entrada del workflow y se guardan en JSON, así que van con etiquetas <code>json</code> y solo datos planos: el ID del pedido, no el pedido. <code>run.Step</code> ejecuta una función que devuelve un valor y un error, y guarda el valor (pasa por JSON en cada avance). <code>run.Do</code> es lo mismo para funciones que solo devuelven error. Los nombres de paso son únicos dentro del run, y son la clave con la que se guardan: no los renombres a la ligera.</p>
+<p>Si <code>Handle</code> devuelve error, el run falla y Laravel llama a <code>Failed</code>, que aquí marca el pedido como <code>failed</code>, un estado nuevo: añade <code>OrderFailed OrderStatus = "failed"</code> a las constantes de <code>models/order.go</code>. Los otros tres pasos son Go normal. <code>createShipment</code> pasa el pedido a <code>OrderShipped</code> y guarda un número de seguimiento en <code>orders.tracking_code</code>, una columna nueva con su campo <code>TrackingCode *string</code> en <code>Order</code>; <code>notifyWarehouse</code> y <code>emailCustomer</code> mandan un correo cada uno:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · workflows/fulfill_order.go (los otros tres pasos)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func (w FulfillOrder) createShipment(ctx context.Context) (string, error) {
+	tracking := fmt.Sprintf("ES-%06d", w.OrderID)
+
+	_, err := db.Table("orders").WhereEq("id", w.OrderID).Update(ctx, db.Values{
+		"status":        models.OrderShipped,
+		"tracking_code": tracking,
+	})
+
+	return tracking, err
+}
+
+func (w FulfillOrder) notifyWarehouse(tracking string) func(ctx context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
+		return true, mail.To(mail.Addr("almacen@tienda.test")).Send(ctx, mail.Message{
+			Subject: "Preparar envío " + tracking,
+			Text:    fmt.Sprintf("Pedido #%d, envío %s.", w.OrderID, tracking),
+		})
+	}
+}
+
+func (w FulfillOrder) emailCustomer(ctx context.Context) (bool, error) {
+	order, err := model.Find[models.Order](ctx, w.OrderID)
+	if err != nil {
+		return false, err
+	}
+
+	customer, err := model.Find[models.User](ctx, order.UserID)
+	if err != nil {
+		return false, err
+	}
+
+	return true, mail.To(customer).Send(ctx, mail.Message{
+		Subject: fmt.Sprintf("Tu pedido #%d ya está en camino", order.ID),
+		Text:    "Número de seguimiento: " + *order.TrackingCode,
+	})
+}</code></pre>
+</div>
+<p><code>WorkflowName</code> fija un nombre estable (<code>orders.fulfill</code>) para que mover el tipo de paquete no deje huérfanos los runs en marcha.</p>
+<h2 id="compensar">
+            Reintentos, fallos fatales y compensación
+            <a href="#compensar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un paso que falla se reintenta: por defecto, <strong>tres intentos</strong>, a los 10 segundos y al minuto, y un panic cuenta como intento fallido. Se cambia por paso con <code>workflow.Tries</code>, <code>workflow.Backoff</code> y <code>workflow.Timeout</code>. Reintentar tiene sentido para lo pasajero (la pasarela no responde), pero no para lo definitivo: una tarjeta rechazada no va a dejar de estarlo en 10 segundos. Para eso está <code>workflow.Fatal</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · workflows/fulfill_order.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">var ErrOutOfStock = errors.New("not enough stock for the order")
+
+func (w FulfillOrder) charge(ctx context.Context) (string, error) {
+	order, err := model.Find[models.Order](ctx, w.OrderID)
+	if err != nil {
+		return "", err
+	}
+
+	key := workflow.CurrentStep(ctx).Key
+	paymentID, err := services.From(ctx).Payments.Charge(ctx, key, order.TotalCents)
+	if errors.Is(err, payments.ErrDeclined) {
+		return "", workflow.Fatal(err)
+	}
+
+	return paymentID, err
+}
+
+func (w FulfillOrder) reserveStock(ctx context.Context) error {
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		items, err := model.Query[models.OrderItem]().WhereEq("order_id", w.OrderID).Get(ctx)
+		if err != nil {
+			return err
+		}
+
+		for _, item := range items {
+			reserved, err := db.Table("products").
+				WhereEq("id", item.ProductID).
+				WhereGe("stock", item.Quantity).
+				Decrement(ctx, "stock", item.Quantity)
+			if err != nil {
+				return err
+			}
+
+			if reserved == 0 {
+				return workflow.Fatal(fmt.Errorf("product %d: %w", item.ProductID, ErrOutOfStock))
+			}
+		}
+
+		_, err = db.Table("orders").WhereEq("id", w.OrderID).Update(ctx, db.Values{"status": models.OrderPaid})
+
+		return err
+	})
+}
+
+func (w FulfillOrder) refund(paymentID string) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		return services.From(ctx).Payments.Refund(ctx, paymentID)
+	}
+}</code></pre>
+</div>
+<p>El cobro pasa por un servicio, <code>payments.Gateway</code>. De momento es una pasarela de pruebas que rechaza los importes de 6,66 €:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · payments/payments.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package payments
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"log/slog"
+)
+
+var ErrDeclined = errors.New("payments: the card was declined")
+
+const declinedAmountCents = 666
+
+type Gateway struct{}
+
+func (Gateway) Charge(ctx context.Context, idempotencyKey string, amountCents int64) (string, error) {
+	if amountCents == declinedAmountCents {
+		return "", ErrDeclined
+	}
+
+	sum := sha256.Sum256([]byte(idempotencyKey))
+	paymentID := "pay_" + hex.EncodeToString(sum[:6])
+	slog.InfoContext(ctx, "payment charged", "payment", paymentID, "amount_cents", amountCents)
+
+	return paymentID, nil
+}
+
+func (Gateway) Refund(ctx context.Context, paymentID string) error {
+	slog.InfoContext(ctx, "payment refunded", "payment", paymentID)
+
+	return nil
+}</code></pre>
+</div>
+<p>Y se registra en los servicios de la app, junto a las tarifas de envío de <a href="lg-ciclo-de-vida.html">el ciclo de vida</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · services/services.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package services
+
+import (
+	"context"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+
+	"app/payments"
+	"app/shipping"
+)
+
+type Services struct {
+	ShippingRates *shipping.Rates
+	Payments      payments.Gateway
+}
+
+func New(env *config.Env, app *laravel.App) Services {
+	return Services{
+		ShippingRates: shipping.NewRates(
+			int64(env.Int("SHIPPING_FLAT_RATE_CENTS", 495)),
+			int64(env.Int("SHIPPING_FREE_FROM_CENTS", 5000)),
+		),
+		Payments: payments.Gateway{},
+	}
+}
+
+func From(ctx context.Context) *Services {
+	return laravel.ServicesOf[*Services](ctx)
+}</code></pre>
+</div>
+<p>Tres decisiones de diseño en las funciones de los pasos:</p>
+<ul>
+  <li><strong>Idempotencia del cobro.</strong> <code>workflow.CurrentStep(ctx).Key</code> es <code>"&lt;runID&gt;:charge payment"</code>, igual en todos los intentos del paso. Se manda a la pasarela como clave de idempotencia: si el primer intento cobró pero se cayó antes de guardar el resultado, el segundo no cobra otra vez. El replay te protege de repetir pasos <em>terminados</em>; dentro de un paso, la <a href="idempotencia.html">idempotencia</a> es cosa tuya.</li>
+  <li><strong>Reserva atómica.</strong> El descuento de stock es un <code>UPDATE ... WHERE stock &gt;= cantidad</code>: si devuelve 0 filas, no había unidades. Dos pedidos simultáneos no pueden dejar el stock en negativo, y la transacción hace que un pedido con varios productos reserve todos o ninguno.</li>
+  <li><strong>Fatal para lo definitivo.</strong> Sin stock no hay nada que reintentar, así que el error va envuelto en <code>workflow.Fatal</code> y el paso falla al primer intento. Lo mismo con <code>payments.ErrDeclined</code>.</li>
+</ul>
+<p>La compensación es Go normal: si <code>reserve stock</code> falla, <code>Handle</code> ejecuta el paso <code>refund payment</code> y devuelve el error original. Funciona con replay porque el fallo de un paso también se guarda: en avances posteriores, <code>run.Do("reserve stock", ...)</code> devuelve el mismo <code>*workflow.StepFailedError</code> sin volver a intentarlo, y el flujo toma la misma rama.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El error que recibes no es el tuyo</p>
+    <p>Cuando un paso falla, <code>run.Step</code> devuelve un <code>*workflow.StepFailedError</code> cuyo campo <code>Err</code> es un <code>string</code>, no el error original. <code>errors.Is(err, workflows.ErrOutOfStock)</code> sobre él no funciona. Si la rama de compensación depende del tipo de fallo, decide dentro del paso (por ejemplo, devolviendo un resultado que lo diga) en vez de inspeccionar el error fuera.</p>
+  </div>
+</div>
+<h2 id="reglas">
+            Las reglas de Handle
+            <a href="#reglas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Como <code>Handle</code> se repite en cada avance, tiene que tomar el mismo camino cada vez que llega al mismo punto. La doc lo resume en cuatro reglas, y Laravel falla el run nombrando la regla cuando detecta que la rompes:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Regla</th><th>Qué pasa si la rompes</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Toda la I/O (consultas, HTTP, correo) dentro de pasos</td><td>Una consulta fuera de un paso puede devolver otra cosa en el siguiente avance y el flujo cambia de rama</td></tr>
+      <tr><td>Ramificar solo según los campos del workflow y lo que devuelven pasos, sleeps y esperas</td><td>Leer <code>time.Now()</code> o un aleatorio fuera de un paso da otro valor al repetir; <code>run.ID()</code> y <code>run.StartedAt()</code> sí son estables</td></tr>
+      <tr><td>Un nombre por paso y por sleep, y esperar cada token una vez</td><td>Reutilizar un nombre hace fallar el run</td></tr>
+      <tr><td>Goroutines solo con <code>run.Go</code>, y esperar todas antes de la siguiente operación</td><td>El orden de los pasos dejaría de ser reproducible</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Y una trampa que no detecta nadie: los <code>defer</code> de <code>Handle</code> se ejecutan <strong>en cada avance</strong>. Un correo enviado en un <code>defer</code> sale tantas veces como avances tenga el run. Al desplegar cambios con runs en marcha, añadir o quitar pasos es seguro; renombrar uno hace que se ejecute otra vez con el nombre nuevo, y cambiar lo que devuelve falla el run si el JSON guardado ya no encaja. Para reescribir el flujo, crea un workflow nuevo y deja el viejo hasta que terminen sus runs.</p>
+<h2 id="paralelo">
+            Pasos en paralelo y lotes
+            <a href="#paralelo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Avisar al almacén y escribir al cliente no dependen uno del otro. <code>run.Go</code> ejecuta cada paso en su goroutine y devuelve una tarea con <code>Wait</code>; el <code>Handle</code> de arriba espera las dos antes de terminar. Los dos pasos corren en el mismo worker; si un trabajo es grande y quieres repartirlo entre muchos workers, la doc propone lanzar un <strong>lote de jobs</strong> dentro de un paso y esperar a que el callback <code>Then</code> del lote reanude el run con un token. La tienda lo usa para reponer el catálogo cuando llega un camión de proveedor:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · jobs/restock.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type RestockRow struct {
+	ProductID int64 `json:"product_id"`
+	Units     int   `json:"units"`
+}
+
+type ApplyRestock struct {
+	Rows []RestockRow `json:"rows"`
+}
+
+func (j ApplyRestock) Handle(ctx context.Context) error {
+	for _, row := range j.Rows {
+		if _, err := db.Table("products").WhereEq("id", row.ProductID).Increment(ctx, "stock", row.Units); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+type RestockFinished struct {
+	Token workflow.Token[bool] `json:"token"`
+}
+
+func (c RestockFinished) Then(ctx context.Context, batch *queue.Batch) error {
+	_, err := workflow.Resume(ctx, c.Token, true)
+
+	return err
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · workflows/restock_catalog.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type RestockCatalog struct {
+	DeliveryID int64               `json:"delivery_id"`
+	Chunks     [][]jobs.RestockRow `json:"chunks"`
+}
+
+func (w RestockCatalog) Handle(run *workflow.Run) error {
+	token := workflow.Token[bool](fmt.Sprintf("deliveries.%d.restocked", w.DeliveryID))
+
+	if err := run.Do("dispatch batch", func(ctx context.Context) error {
+		chunks := make([]jobs.ApplyRestock, len(w.Chunks))
+		for n, rows := range w.Chunks {
+			chunks[n] = jobs.ApplyRestock{Rows: rows}
+		}
+
+		_, err := queue.NewBatch(chunks).
+			Then(jobs.RestockFinished{Token: token}).
+			Dispatch(ctx)
+
+		return err
+	}); err != nil {
+		return err
+	}
+
+	_, arrived, err := run.WaitWithin(token, time.Hour)
+	if err != nil {
+		return err
+	}
+
+	if !arrived {
+		return fmt.Errorf("delivery %d: the restock batch did not report back within an hour", w.DeliveryID)
+	}
+
+	return nil
+}</code></pre>
+</div>
+<p><code>ApplyRestock</code> y <code>RestockFinished</code> se registran en <code>jobs.All</code>, y <code>RestockCatalog</code> en <code>workflows.All</code>, junto a <code>FulfillOrder</code>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">La doc se contradice sobre Then, y el código decide</p>
+    <p>La página de workflows dice que Laravel ejecuta el callback <code>Then</code> «as a queued job». La de colas dice que los callbacks «run inline rather than as queued jobs», y el código de v0.3.0 le da la razón: «A callback isn't queued, so it isn't retried: its error is logged» (<code>queue/batch.go</code>). Consecuencia práctica: si <code>workflow.Resume</code> falla dentro de <code>Then</code>, nadie lo reintenta y el run se queda esperando. Por eso el ejemplo usa <code>run.WaitWithin</code> con un plazo y no <code>run.WaitFor</code>, que esperaría para siempre. Lo que sí es cierto: el tipo del callback va en <code>jobs.All</code>, porque el worker lo reconstruye por nombre.</p>
+  </div>
+</div>
+<p>Esta parte del laboratorio compila contra v0.3.0, pero no la ejecuté con un worker real: el flujo del pedido, sí.</p>
+<h2 id="ejecutar">
+            Verlo con un worker de verdad
+            <a href="#ejecutar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En el laboratorio, la Camiseta Gopher sembrada tiene 15 unidades y Ana hace dos pedidos de 10, como en la lección anterior. El primero debe completarse y el segundo quedarse sin stock y devolver el cobro:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app queue:work --queue=emails,default --stop-when-empty (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+listeners.SendOrderConfirmation  5.1ms
+listeners.SendOrderConfirmation  1.4ms
+level=INFO msg="payment charged" payment=pay_ffcfd99db979 amount_cents=22000 workflow=orders.fulfill step="charge payment" attempt=1
+level=INFO msg="mail logged" to="\"Ana\" &lt;ana@example.com&gt;" subject="Tu pedido #1 ya está en camino" text="Número de seguimiento: ES-000001"
+level=INFO msg="mail logged" to=almacen@tienda.test subject="Preparar envío ES-000001" text="Pedido #1, envío ES-000001."
+laravel.workflow.advance  10.5ms
+level=INFO msg="payment charged" payment=pay_a4038c115743 amount_cents=22000 workflow=orders.fulfill step="charge payment" attempt=1
+level=INFO msg="payment refunded" payment=pay_a4038c115743 workflow=orders.fulfill step="refund payment" attempt=1
+level=ERROR msg="the step `reserve stock` failed: product 2: not enough stock for the order" type=*workflow.StepFailedError
+laravel.workflow.advance  6.9ms</code></pre>
+</div>
+<p>El primer run hace todo en un solo avance (no duerme ni espera), con los dos correos de <code>run.Go</code> en el mismo job. Cada avance es un job <code>laravel.workflow.advance</code>, y los logs de dentro de los pasos llevan el run y el paso (en la salida real, también <code>workflow_run</code> y <code>job_id</code>; aquí recortados). El estado queda consultable con los comandos <code>workflow:*</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app workflow:list y workflow:show del run fallido</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ID                                    Workflow        Status     Started at
+01a26d81-6549-7940-9c75-f40f4ad3fd49  orders.fulfill  failed     2026-12-13 03:45:26
+01a26d81-6537-7824-b4af-078b8bc2d34c  orders.fulfill  completed  2026-12-13 03:45:26
+
+Run       01a26d81-6549-7940-9c75-f40f4ad3fd49
+Workflow  orders.fulfill
+Status    failed
+Queue     database:default
+Input     {"order_id":2}
+Started   2026-12-13 03:45:26
+Finished  2026-12-13 03:45:27
+Error     the step `reserve stock` failed: product 2: not enough stock for the order
+
+Kind  Name            Status     Tries  Took   Error
+step  charge payment  completed  1      0.1ms
+step  reserve stock   failed     1      0.1ms  product 2: not enough stock for the order
+step  refund payment  completed  1      0.1ms</code></pre>
+</div>
+<p><code>Tries 1</code> en <code>reserve stock</code> es el efecto de <code>workflow.Fatal</code>; sin él verías tres intentos repartidos en algo más de un minuto. Si el error hubiera sido pasajero y ya resuelto, <code>workflow:retry ID</code> retoma el run desde el paso fallido, conservando lo anterior. Y conviene programar <code>workflow:recover</code> cada cinco minutos (recoge runs cuyo siguiente avance se perdió, por ejemplo si un worker murió entre guardar y encolar) y <code>workflow:prune</code> a diario, como ya hace el <code>commands/schedule.go</code> de la tienda.</p>
+<h2 id="tasks">
+            Concurrencia dentro de una petición: el paquete task
+            <a href="#tasks" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>No todo lo concurrente es durable. Al calcular el envío, la tienda pregunta precio a tres transportistas, y el cliente espera la respuesta: no hay nada que guardar ni reintentar mañana. Aquí sobra el workflow y basta con goroutines… pero no con un <code>go</code> suelto. Un panic en una goroutine tuya <strong>termina el proceso entero</strong>, servidor incluido; dentro de una función del paquete <code>task</code>, el panic vuelve como error y la petición responde <code>500</code>. Además, cada función recibe un <code>ctx</code> con la app, el usuario y la traza de quien la lanzó. Si los fundamentos te quedan lejos, repasa <a href="goroutines.html">goroutines</a> y <a href="go-sync-y-context.html">sync y context</a>.</p>
+<p>Los transportistas de la tienda son simulados: cada uno tarda lo suyo en contestar, y el tercero, demasiado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · shipping/quotes.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package shipping
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/task"
+)
+
+type Quote struct {
+	Carrier    string `json:"carrier"`
+	PriceCents int64  `json:"price_cents"`
+	Days       int    `json:"days"`
+}
+
+var simulated = map[string]struct {
+	latency time.Duration
+	quote   Quote
+}{
+	"correos": {50 * time.Millisecond, Quote{Carrier: "correos", PriceCents: 495, Days: 3}},
+	"seur":    {80 * time.Millisecond, Quote{Carrier: "seur", PriceCents: 690, Days: 1}},
+	"lenta":   {2 * time.Second, Quote{Carrier: "lenta", PriceCents: 390, Days: 5}},
+}
+
+func Carriers() []string {
+	return []string{"correos", "seur", "lenta"}
+}
+
+func Ask(ctx context.Context, carrier string) (Quote, error) {
+	if err := task.Sleep(ctx, simulated[carrier].latency); err != nil {
+		return Quote{}, err
+	}
+
+	return simulated[carrier].quote, nil
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/quotes.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Quotes(r *web.Request) *web.Response {
+	quotes, err := task.Map(r, shipping.Carriers(), 2, func(ctx context.Context, carrier string) (shipping.Quote, error) {
+		quote, err := task.Timeout(ctx, 300*time.Millisecond, func(ctx context.Context) (shipping.Quote, error) {
+			return shipping.Ask(ctx, carrier)
+		})
+		if _, timedOut := errors.AsType[*task.TimeoutError](err); timedOut {
+			return shipping.Quote{}, nil
+		}
+
+		return quote, err
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	answered := slices.DeleteFunc(quotes, func(quote shipping.Quote) bool { return quote.Carrier == "" })
+
+	return web.JSON(answered)
+}</code></pre>
+</div>
+<p><code>task.Map</code> aplica la función a cada transportista con un máximo de 2 a la vez y devuelve los resultados en el orden de entrada. <code>task.Timeout</code> corta a los 300 ms aunque la función no mire su contexto, y devuelve un <code>*task.TimeoutError</code> (que en un handler sería un <code>504</code>); aquí se convierte en una cotización vacía, y <code>slices.DeleteFunc</code> deja fuera de la respuesta a quien no contestó a tiempo. <code>task.Sleep</code>, en el transportista simulado, es un <code>time.Sleep</code> que se cancela con el contexto. El test con el transportista lento:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test -run TestASlowCarrier -v</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">tasks_test.go:18: took 350ms: [{"carrier":"correos","price_cents":495,"days":3},{"carrier":"seur","price_cents":690,"days":1}]
+--- PASS: TestASlowCarrierDoesNotHoldUpTheQuotes (0.36s)</code></pre>
+</div>
+<p>350 ms, justo lo que da la cuenta: correos (50 ms) y seur (80 ms) arrancan a la vez; cuando correos termina, entra la lenta, que a los 300 ms se da por perdida. Sin el límite de tiempo, la petición habría tardado más de dos segundos. Para dos consultas independientes con tipos distintos está <code>task.Both</code>, que usa el panel de admin:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/admin/admin.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Stats(r *web.Request) *web.Response {
+	pending, revenue, err := task.Both(r,
+		func(ctx context.Context) (int, error) {
+			return db.Table("orders").WhereEq("status", models.OrderPending).Count(ctx)
+		},
+		func(ctx context.Context) (int64, error) {
+			return db.Table("orders").WhereEq("status", models.OrderShipped).Sum[int64](ctx, "total_cents")
+		},
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]int64{"pending": int64(pending), "revenue_cents": revenue})
+}</code></pre>
+</div>
+<p>Las dos rutas nuevas van en los grupos de <a href="lg-autorizacion.html">autorización</a>: la de cotizaciones con los pedidos y la de estadísticas en el panel, que la nombra <code>admin.stats</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/shipping-quotes", orders.Quotes)
+
+route.Get("/stats", admin.Stats).Name("stats")</code></pre>
+</div>
+<p>Si una de las dos falla, <code>task.Run</code> y <code>task.Both</code> devuelven su error y cancelan el contexto de las demás. Otras piezas del paquete: <code>task.NewGroup</code> para un número variable de tareas, <code>task.First</code> para quedarte con la primera que responda, y <code>task.Go</code> para lanzar algo y recogerlo más tarde con <code>Wait</code>.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Necesitas…</th><th>Usa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Varias cosas a la vez y el resultado en esta respuesta</td><td><code>task.Run</code>, <code>task.Both</code>, <code>task.Map</code></td></tr>
+      <tr><td>Un límite de tiempo a algo lento</td><td><code>task.Timeout</code></td></tr>
+      <tr><td>Algo prescindible después de responder</td><td><code>r.Background</code> (sin reintentos; se pierde si el proceso cae)</td></tr>
+      <tr><td>Algo que debe ocurrir sí o sí, con reintentos</td><td>Un job en cola</td></tr>
+      <tr><td>Varios pasos durables, esperas largas o compensaciones</td><td>Un workflow</td></tr>
+      <tr><td>Un <code>go</code> a pelo</td><td>Casi nunca en una app Laravel Go: pierdes el contexto y un panic tumba el servidor</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">La doc de v0.3.0 trae un ejemplo de task.Each que no compila</p>
+    <p>En «limiting how many run at once», <code>task.Each</code> llama a <code>mail.Send(ctx, email, welcome)</code> con tres argumentos, pero la firma es <code>func Send(ctx context.Context, mailable Mailable) error</code>. Para enviar a una dirección suelta, la forma que compila es <code>mail.To(mail.Addr(email)).Send(ctx, welcome)</code>. Y otro matiz: dentro de una transacción, las funciones de <code>task</code> corren a la vez, pero sus consultas se turnan en la conexión de la transacción, así que no ganas nada paralelizando consultas ahí.</p>
+  </div>
+</div>
+<h2 id="probar">
+            Probar el workflow
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>workflowtest.Start</code> ejecuta el run en el test, avance a avance, y deja comprobar qué pasos corrieron y cómo terminó:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/fulfill_order_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func orderFor(t *testing.T, client *laraveltest.Client, product models.Product, quantity int) models.Order {
+	t.Helper()
+
+	user := client.Create(factories.User)
+	order := newOrder(t, client, user, models.OrderPending)
+	item := models.OrderItem{OrderID: order.ID, ProductID: product.ID, Quantity: quantity, UnitPriceCents: product.PriceCents}
+	if err := model.Create(client.Context(), &amp;item); err != nil {
+		t.Fatal(err)
+	}
+
+	return order
+}
+
+func TestAnOrderIsChargedReservedAndShipped(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	product := client.Create(factories.Product, func(p *models.Product) { p.Stock = 10 })
+	order := orderFor(t, client, product, 2)
+
+	workflowtest.Start(client, workflows.FulfillOrder{OrderID: order.ID}).
+		AssertStepRan("charge payment").
+		AssertStepRan("reserve stock").
+		AssertStepNotRan("refund payment").
+		AssertStepRan("email customer").
+		AssertCompleted()
+
+	client.AssertDatabaseHas("products", map[string]any{"id": product.ID, "stock": 8})
+	client.AssertDatabaseHas("orders", map[string]any{"id": order.ID, "status": models.OrderShipped})
+
+	if sent := emails.Emails(); len(sent) != 2 {
+		t.Fatalf("sent %d emails, want 2", len(sent))
+	}
+}
+
+func TestMissingStockRefundsThePayment(t *testing.T) {
+	client := tests.New(t)
+	product := client.Create(factories.Product, func(p *models.Product) { p.Stock = 10 })
+	order := orderFor(t, client, product, 11)
+
+	workflowtest.Start(client, workflows.FulfillOrder{OrderID: order.ID}).
+		AssertStepRan("refund payment").
+		AssertStepNotRan("create shipment").
+		AssertFailedWith(fmt.Sprintf("product %d: not enough stock for the order", product.ID))
+
+	client.AssertDatabaseHas("products", map[string]any{"id": product.ID, "stock": 10})
+	client.AssertDatabaseHas("orders", map[string]any{"id": order.ID, "status": models.OrderFailed})
+}
+
+func TestAReplayDoesNotChargeTwice(t *testing.T) {
+	client := tests.New(t)
+	product := client.Create(factories.Product, func(p *models.Product) { p.Stock = 10 })
+	order := orderFor(t, client, product, 1)
+
+	workflowtest.Start(client, workflows.FulfillOrder{OrderID: order.ID},
+		workflowtest.WithStep("charge payment", "pay_fake"),
+	).
+		AssertStepTries("charge payment", 0).
+		AssertCompleted()
+}</code></pre>
+</div>
+<p><code>workflowtest.WithStep</code> finge que un paso ya terminó con ese resultado: es la forma de probar el replay sin cobrar de verdad (<code>AssertStepTries("charge payment", 0)</code> confirma que no se llamó a la pasarela). Para workflows que duermen, <code>client.Travel</code> mueve el reloj y <code>run.Advance()</code> da el siguiente avance; para esperas, <code>run.Resume(token, valor)</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test ./tests/... -v (los tests del workflow, recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">--- PASS: TestAnOrderIsChargedReservedAndShipped (0.01s)
+--- PASS: TestMissingStockRefundsThePayment (0.01s)
+--- PASS: TestAReplayDoesNotChargeTwice (0.01s)</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Laravel Go <strong>v0.3.0</strong> (beta), y los workflows son de lo más nuevo del framework: stores, tokens, inbox y URLs firmadas para reanudar llegaron todos a la vez. La rama 0.x ya cambia cómo se cancela un run (el paso en marcha termina antes de cancelar) y cómo se reprograman los despertares tempranos. La contradicción sobre <code>Then</code> es de la doc de v0.3.0; revisa si sigue en la versión que uses.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Workflow cuando…</h4>
+    <ul>
+      <li>El proceso tiene varios pasos con efectos externos y alguno necesita compensación si falla otro</li>
+      <li>Hay esperas largas: días de prueba, una aprobación humana, un webhook que llegará cuando llegue</li>
+      <li>Necesitas ver en qué paso está cada caso y reintentar desde ahí sin repetir lo hecho</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Otra cosa cuando…</h4>
+    <ul>
+      <li>Es un solo paso reintentable: un job es más simple y se depura mejor</li>
+      <li>El resultado se necesita en la respuesta: <code>task</code> dentro de la petición</li>
+      <li>Todos los pasos tocan solo tu base de datos: una transacción normal es atómica de verdad, sin compensaciones</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un workflow es un <code>Handle(run)</code> en Go normal que se repite desde el principio en cada avance; los pasos terminados devuelven su resultado guardado sin ejecutarse otra vez.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Necesita tablas (<code>workflow.CreateTables</code>), <code>Options.Workflows</code> y un worker en una cola con retrasos; el starter solo fija el store de tests.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los pasos se reintentan tres veces por defecto; <code>workflow.Fatal</code> corta los fallos definitivos, y la clave de <code>workflow.CurrentStep</code> sirve como clave de idempotencia ante la pasarela.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La compensación es un <code>if</code> con otro paso, porque el fallo de un paso también queda guardado y el replay toma la misma rama.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>Handle</code> debe ser determinista: I/O solo en pasos, nombres únicos, goroutines solo con <code>run.Go</code>, y cuidado con los <code>defer</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El <code>Then</code> de un lote no va en cola ni se reintenta, diga lo que diga la página de workflows: espera su token con <code>WaitWithin</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Para concurrencia sin durabilidad, el paquete <code>task</code> (<code>Map</code>, <code>Both</code>, <code>Timeout</code>) en vez de un <code>go</code> suelto: el contexto viaja y un panic no tumba el proceso.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-colas-eventos-y-tareas.html">
+              <small>← Anterior</small>
+              <b>Colas, eventos, comandos y tareas programadas</b>
+            </a>
+            <a href="lg-tiempo-real-y-notificaciones.html" class="next">
+              <small>Siguiente →</small>
+              <b>Tiempo real y notificaciones: avisar al panel y al cliente</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

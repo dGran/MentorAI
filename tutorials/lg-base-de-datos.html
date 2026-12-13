@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La base de datos: migraciones, query builder, transacciones y Redis — MentorAI</title>
+    <meta name="description" content="Crea las tablas de la tienda con migraciones en Go, llénalas con seeders, consúltalas con el query builder inmutable, cierra un pedido en una transacción que no deja stock a medias y cuenta visitas en Redis." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">La base de datos: migraciones, query builder, transacciones y Redis</h1>
+        <p class="tutorial-hero__lead">
+          En Laravel Go las migraciones son funciones Go que viajan dentro del binario, y el query builder devuelve tipos concretos gracias a los métodos genéricos. Aquí la tienda pasa de una tabla a varias: pedidos con sus líneas, categorías, datos de ejemplo y un pedido que se confirma entero o no se confirma.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            40 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#conexion">La conexión: una URL y un driver compilado</a></li>
+            <li><a href="#migraciones">Migraciones: funciones Go en orden de nombre</a></li>
+            <li><a href="#esquema">El esquema de la tienda</a></li>
+            <li><a href="#seeding">Seeders: datos para trabajar</a></li>
+            <li><a href="#consultas">El query builder: consultas inmutables y tipadas</a></li>
+            <li><a href="#transacciones">Un pedido entero o ninguno</a></li>
+            <li><a href="#redis">Redis: contar visitas</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Hasta ahora la tienda tenía una sola tabla, <code>products</code>, creada junto a su modelo en <a href="lg-rutas-handlers-middleware.html">rutas, handlers y middleware</a>, y el carrito vivía en la sesión. Para vender faltan los pedidos, sus líneas y las categorías. Esta lección los crea, los llena y los consulta con el query builder, sin modelos; los modelos llegan en <a href="lg-modelos.html">la siguiente</a> y se apoyan en todo lo que ves aquí.</p>
+
+<h2 id="conexion">
+            La conexión: una URL y un driver compilado
+            <a href="#conexion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Go configura la base de datos con una sola URL. El esquema elige el driver: <code>postgres://</code>, <code>mysql://</code>, <code>mariadb://</code> o <code>sqlite:</code>. Cada driver es un paquete aparte que solo se compila si lo listas en <code>Drivers</code> de <code>bootstrap/app.go</code>; si la URL pide uno que no está, la app se niega a arrancar con un error que te dice cuál añadir. La tienda usa SQLite, como quedó en <a href="lg-primer-proyecto.html">el primer proyecto</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · .env</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">DATABASE_URL=sqlite:storage/database.sqlite</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · bootstrap/app.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">import "go.laravel.com/db/sqlite"
+
+// dentro de laravel.Options{...}
+Drivers: []db.Driver{sqlite.Driver},</code></pre>
+</div>
+<p>El driver de SQLite está escrito en Go (no necesita cgo) y activa las claves foráneas, que SQLite trae apagadas por defecto. Las conexiones se abren al hacer la primera consulta, no al arrancar, con un pool de hasta diez por conexión.</p>
+<p>La regla que recorre toda la capa de datos: <strong>todo recibe un <code>context.Context</code></strong>, y la conexión viaja en él. En un handler pasas el propio request <code>r</code> (implementa <code>context.Context</code>), así que si el cliente cierra la conexión la consulta se cancela. En comandos, jobs y seeders pasas el <code>ctx</code> que te dan. Si vienes de <a href="go-json-y-bd.html">database/sql a pelo</a>, la diferencia es que no hay un <code>*sql.DB</code> global que pasar de mano en mano.</p>
+
+<h2 id="migraciones">
+            Migraciones: funciones Go en orden de nombre
+            <a href="#migraciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una migración es una función <code>func(ctx context.Context) error</code>. El generador crea el fichero y la registra en la lista <code>All</code>, porque Go no puede descubrir funciones en tiempo de ejecución. La tienda necesita tres: la tabla de pedidos, los productos destacados y un índice para listar los pedidos de un cliente por estado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ ./app make:migration create_orders_table
+Migration created at `database/migrations/2026_12_13_034547_create_orders_table.go`.
+$ ./app make:migration add_featured_to_products_table
+Migration created at `database/migrations/2026_12_13_034547_add_featured_to_products_table.go`.
+$ ./app make:migration add_user_status_index_to_orders_table
+Migration created at `database/migrations/2026_12_13_034547_add_user_status_index_to_orders_table.go`.</code></pre>
+</div>
+<p>Con la CLI instalada es <code>laravel make:migration ...</code>; aquí se ejecuta el binario compilado, que entiende los mismos comandos. El generador adivina la intención por el nombre: <code>create_orders_table</code> trae un <code>schema.Create</code> con <code>ID()</code> y <code>Timestamps()</code>, y <code>add_featured_to_products_table</code> un <code>schema.Alter</code> vacío sobre <code>products</code>. Rellenas el cuerpo como el de la tabla <code>products</code> de la lección 4, que es el ejemplo más corto del schema builder:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/migrations/2026_12_12_100000_create_products_table.go (lección 4)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createProductsTable(ctx context.Context) error {
+	return schema.Create(ctx, "products", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("slug").Unique()
+		table.Text("description").Nullable()
+		table.BigInteger("price_cents")
+		table.Integer("stock").Default(0)
+		table.Timestamps()
+	})
+}</code></pre>
+</div>
+<p>La de destacados añade dos columnas a esa tabla; el índice es una línea, <code>table.Index("user_id", "status")</code> dentro de un <code>schema.Alter</code> sobre <code>orders</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/migrations/…_add_featured_to_products_table.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func addFeaturedToProductsTable(ctx context.Context) error {
+	return schema.Alter(ctx, "products", func(table *schema.Blueprint) {
+		table.Boolean("featured").Default(false)
+		table.Timestamp("published_at").Nullable().Index()
+	})
+}</code></pre>
+</div>
+<p>Y aquí aparece la primera trampa. Las tres migraciones se generaron en el mismo segundo, y <code>migrate</code> las ejecuta <strong>en orden de nombre, no en el orden de <code>All</code></strong>. Las dos <code>add_...</code> van antes que <code>create_orders...</code> en el alfabeto, y el índice no tiene tabla sobre la que crearse:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ ./app migrate --no-interaction
+Migrating `2026_12_13_034547_add_featured_to_products_table`...
+Migrating `2026_12_13_034547_add_user_status_index_to_orders_table`...
+migration `2026_12_13_034547_add_user_status_index_to_orders_table` failed: SQL logic error: no such table: main.orders (1) (SQL: create index "orders_user_id_status_index" on "orders" ("user_id", "status"))
+$ ./app migrate:status
+Migration                                                Batch  Status
+0001_01_01_000000_create_users_table                     1      ran
+0001_01_01_000001_create_cache_table                     1      ran
+0001_01_01_000002_create_jobs_table                      1      ran
+2026_12_12_100000_create_products_table                  1      ran
+2026_12_13_034547_add_featured_to_products_table         2      ran
+2026_12_13_034547_add_user_status_index_to_orders_table         pending
+2026_12_13_034547_create_orders_table                           pending</code></pre>
+</div>
+<p>Cada migración va en su propia transacción: la de destacados quedó aplicada y las otras dos no. Como nada había salido de tu máquina, la solución es renombrar ficheros y entradas de <code>All</code> para que el orden alfabético sea el que quieres. El prefijo es solo texto; la tienda las deja justo detrás de la tabla de productos de la lección 4: <code>2026_12_12_223957_create_orders_table</code>, <code>…223958_add_featured_to_products_table</code> y <code>…223959_add_user_status_index_to_orders_table</code>. La de destacados ya corrió con su nombre viejo, así que en local empiezas de cero con <code>migrate:fresh</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ ./app migrate:fresh --no-interaction
+Dropping all tables...
+Migrating `0001_01_01_000000_create_users_table`...
+Migrating `0001_01_01_000001_create_cache_table`...
+Migrating `0001_01_01_000002_create_jobs_table`...
+Migrating `2026_12_12_100000_create_products_table`...
+Migrating `2026_12_12_223957_create_orders_table`...
+Migrating `2026_12_12_223958_add_featured_to_products_table`...
+Migrating `2026_12_12_223959_add_user_status_index_to_orders_table`...
+Migrating `2026_12_12_224033_create_categories_table`...
+8 migrations ran.</code></pre>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Nunca renombres ni edites una migración que ya corrió fuera de tu máquina</p>
+    <p>Laravel Go identifica cada migración por su <code>Name</code>. Si renombras una que ya se aplicó en staging, la tabla <code>migrations</code> no la reconoce y la vuelve a ejecutar; si la editas, no se vuelve a ejecutar nunca y tu cambio no llega. Y <strong>no hay rollback</strong>: las migraciones solo van hacia delante, no existe <code>down</code>. Para deshacer algo, escribe otra migración. En local, en cambio, edita sin miedo y usa <code>migrate:fresh</code>, que borra todas las tablas y lo ejecuta todo desde cero.</p>
+  </div>
+</div>
+<p>Cada migración corre en su propia transacción junto con su registro en la tabla <code>migrations</code>: en PostgreSQL y SQLite un fallo a medias no deja nada aplicado. MySQL y MariaDB hacen commit implícito con cada sentencia DDL, así que ahí conviene una tabla por migración. Y como las migraciones se compilan dentro del binario, un servidor de producción las aplica con <code>./app migrate --force</code> sin tener el código fuente; la lección <a href="bd-migraciones-sin-caida.html">migraciones sin caída</a> cuenta cómo hacerlo sin cortar el servicio.</p>
+
+<h2 id="esquema">
+            El esquema de la tienda
+            <a href="#esquema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Pedidos y líneas de pedido van en la misma migración, porque una no tiene sentido sin la otra:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/migrations/2026_12_12_223957_create_orders_table.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createOrdersTable(ctx context.Context) error {
+	err := schema.Create(ctx, "orders", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained()
+		table.String("status").Default("pending")
+		table.BigInteger("total_cents")
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "order_items", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("order_id").Constrained().CascadeOnDelete()
+		table.ForeignID("product_id").Constrained().RestrictOnDelete()
+		table.Integer("quantity")
+		table.BigInteger("unit_price_cents")
+		table.Timestamps()
+		table.Unique("order_id", "product_id")
+	})
+}</code></pre>
+</div>
+<p>Unas cuantas decisiones que conviene entender, no copiar:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Decisión</th><th>Por qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>price_cents</code> como entero</td><td>El dinero no se guarda en flotantes. <code>Decimal</code> + <code>numeric.Decimal</code> es exacto en PostgreSQL y MySQL, pero SQLite no tiene decimal exacto; los céntimos en un entero funcionan igual en los cuatro motores</td></tr>
+      <tr><td><code>user_id</code> sin <code>.Nullable()</code></td><td>Todo pedido tiene cliente: la ruta exige sesión iniciada, como verás abajo. Si una clave foránea tuviera que admitir nulos, <code>.Nullable()</code> va antes de <code>.Constrained()</code>, porque <code>Constrained</code> devuelve la clave foránea y un modificador de columna después ya no se aplica a la columna</td></tr>
+      <tr><td><code>Constrained()</code> sin argumentos</td><td>Deduce la tabla del nombre: <code>user_id</code> apunta a <code>id</code> de <code>users</code></td></tr>
+      <tr><td><code>unit_price_cents</code> en la línea</td><td>El precio de la línea es el del momento de la compra; si cambia el catálogo, el pedido no</td></tr>
+      <tr><td><code>RestrictOnDelete</code> en <code>product_id</code></td><td>No se puede borrar un producto que aparece en pedidos; en la siguiente lección lo refuerza un hook</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Otra migración, <code>2026_12_12_224033_create_categories_table</code>, crea <code>categories</code> y la tabla pivote <code>category_product</code> (nombres en singular, en orden alfabético y unidos por guion bajo, que es la convención que esperarán las relaciones):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/migrations/2026_12_12_224033_create_categories_table.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package migrations
+
+import (
+	"context"
+
+	"go.laravel.com/schema"
+)
+
+func createCategoriesTable(ctx context.Context) error {
+	err := schema.Create(ctx, "categories", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("slug").Unique()
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "category_product", func(table *schema.Blueprint) {
+		table.ForeignID("category_id").Constrained().CascadeOnDelete()
+		table.ForeignID("product_id").Constrained().CascadeOnDelete()
+		table.Primary("category_id", "product_id")
+	})
+}</code></pre>
+</div>
+<p>Los índices se nombran solos: <code>products_slug_unique</code>, <code>order_items_order_id_product_id_unique</code>, <code>orders_user_id_status_index</code>.</p>
+
+<h2 id="seeding">
+            Seeders: datos para trabajar
+            <a href="#seeding" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un seeder es una función con nombre en la lista <code>All</code> de <code>database/seeders/seeders.go</code>. <code>db:seed</code> los ejecuta en el orden de la lista, todos dentro de <strong>una sola transacción</strong>: si uno falla, no queda nada de ninguno. El seeder <code>catalog</code> de la lección 4 gana categoría y fecha de publicación, y una sudadera sin publicar; <code>database</code> sigue creando el usuario de prueba:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/seeders/catalog.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package seeders
+
+import (
+	"context"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+)
+
+func catalog(ctx context.Context) error {
+	now := date.Now(ctx)
+
+	_, err := db.Table("categories").InsertOrIgnore(ctx,
+		db.Values{"id": 1, "name": "Menaje", "slug": "menaje", "created_at": now, "updated_at": now},
+		db.Values{"id": 2, "name": "Ropa", "slug": "ropa", "created_at": now, "updated_at": now},
+		db.Values{"id": 3, "name": "Papelería", "slug": "papeleria", "created_at": now, "updated_at": now},
+	)
+	if err != nil {
+		return err
+	}
+
+	_, err = db.Table("products").InsertOrIgnore(ctx,
+		db.Values{"id": 1, "name": "Taza de cerámica", "slug": "taza-ceramica", "price_cents": 1250, "stock": 40, "published_at": now, "created_at": now, "updated_at": now},
+		db.Values{"id": 2, "name": "Camiseta Gopher", "slug": "camiseta-gopher", "price_cents": 2200, "stock": 15, "published_at": now, "created_at": now, "updated_at": now},
+		db.Values{"id": 3, "name": "Libreta de puntos", "slug": "libreta-puntos", "price_cents": 890, "stock": 0, "published_at": now, "created_at": now, "updated_at": now},
+		db.Values{"id": 4, "name": "Sudadera Gopher", "slug": "sudadera-gopher", "price_cents": 3900, "stock": 5, "published_at": nil, "created_at": now, "updated_at": now},
+	)
+	if err != nil {
+		return err
+	}
+
+	_, err = db.Table("category_product").InsertOrIgnore(ctx,
+		db.Values{"category_id": 1, "product_id": 1},
+		db.Values{"category_id": 2, "product_id": 2},
+		db.Values{"category_id": 3, "product_id": 3},
+		db.Values{"category_id": 2, "product_id": 4},
+	)
+
+	return err
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/seeders/seeders.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">var All = []laravel.Seeder{
+	{Name: "database", Run: database, WithoutEvents: true},
+	{Name: "catalog", Run: catalog},
+}</code></pre>
+</div>
+<p>Dos detalles: el query builder <strong>no rellena <code>created_at</code> ni <code>updated_at</code></strong> (los modelos sí), por eso van a mano con <code>date.Now(ctx)</code>, el reloj de la app que los tests pueden mover. Y <code>InsertOrIgnore</code> con identificadores fijos hace que el seeder se pueda ejecutar dos veces sin duplicar. El seeder <code>database</code> que trae el starter no tiene esa propiedad:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ ./app db:seed --no-interaction
+database  260.4ms
+catalog  0.2ms
+Database seeded.
+$ ./app db:seed --no-interaction
+database failed  260.1ms
+constraint failed: UNIQUE constraint failed: users.email (2067) (SQL: insert into "users" ("created_at", "email", "email_verified_at", "name", "password", "remember_token", "updated_at") values (?, ?, ?, ?, ?, ?, ?) returning "id", "name", "email", "email_verified_at", "password", "remember_token", "created_at", "updated_at")
+$ ./app db:seed catalog --no-interaction
+catalog  0.2ms
+Database seeded.</code></pre>
+</div>
+<p>El segundo intento crea otra vez el usuario <code>test@example.com</code>, choca con el índice único y la transacción revierte también el catálogo. Tienes tres salidas: ejecutar un seeder concreto por nombre (<code>db:seed catalog</code>), empezar de cero con <code>migrate:fresh --seed</code>, o reescribir el seeder con <code>model.FirstOrCreate</code>, que verás en la lección de modelos. Lo que la app necesita para funcionar (los estados posibles de un pedido, por ejemplo) no va en un seeder sino en una migración.</p>
+
+<h2 id="consultas">
+            El query builder: consultas inmutables y tipadas
+            <a href="#consultas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El endpoint del catálogo para la API lista productos publicados, con un filtro opcional de disponibilidad y paginado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/products/products.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package products
+
+import (
+	"strconv"
+
+	"go.laravel.com/db"
+	"go.laravel.com/redis"
+	"go.laravel.com/web"
+)
+
+type Row struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Slug       string `json:"slug"`
+	PriceCents int64  `json:"price_cents"`
+	Stock      int    `json:"stock"`
+}
+
+func published() *db.Query {
+	return db.Table("products").
+		Select("id", "name", "slug", "price_cents", "stock").
+		WhereNotNull("published_at")
+}
+
+func Index(r *web.Request) *web.Response {
+	query := published().
+		When(r.URL.Query().Get("in_stock") == "1", func(q *db.Query) *db.Query {
+			return q.WhereGt("stock", 0)
+		}).
+		OrderBy("name").
+		OrderBy("id")
+
+	page, err := query.Paginate[Row](r, r.Page(2))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(page.WithQueryString())
+}
+
+func Show(r *web.Request) *web.Response {
+	product, err := published().WhereEq("slug", r.PathValue("slug")).First[Row](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	views, err := redis.From(r).Incr(r, "product:"+strconv.FormatInt(product.ID, 10)+":views").Result()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(map[string]any{"product": product, "views": views})
+}</code></pre>
+</div>
+<p>Sus rutas van en <code>routes/api.go</code>, que les pone el prefijo <code>/api</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/api.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/products", products.Index)
+route.Get("/products/{slug}", products.Show)</code></pre>
+</div>
+<ul>
+  <li><strong>Inmutable.</strong> Cada cláusula devuelve una consulta nueva. <code>published()</code> es una base que <code>Index</code> y <code>Show</code> amplían sin pisarse; nada toca la base de datos hasta un método que recibe contexto (<code>Get</code>, <code>First</code>, <code>Paginate</code>, <code>Count</code>…).</li>
+  <li><strong>Tipado con métodos genéricos.</strong> <code>Paginate[Row]</code> y <code>First[Row]</code> leen cada fila en un <code>Row</code>, emparejando campos y columnas en snake_case (<code>PriceCents</code> con <code>price_cents</code>). Es una de las razones por las que Laravel Go exige Go 1.27: los métodos con parámetros de tipo (lo ves en <a href="go-generics.html">genéricos en Go</a>).</li>
+  <li><strong>Seguro por construcción.</strong> Los valores de <code>Where</code> siempre van como parámetros; el operador solo admite <code>=</code>, <code>&lt;&gt;</code>, <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>like</code> y <code>not like</code> (y <code>!=</code> como sinónimo de <code>&lt;&gt;</code>). Lo único que no protege son los nombres de columna: si dejas ordenar por un campo que manda el usuario, compáralo antes con una lista permitida.</li>
+  <li><strong>Un <code>First</code> sin filas</strong> devuelve <code>*db.NotFoundError</code>, que <code>web.Fail</code> convierte en 404. El producto sin publicar da 404 sin una línea de código extra.</li>
+</ul>
+<p>Con la app levantada (salidas reales; la primera, recortada en los enlaces):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ curl -s localhost:8000/api/products
+{"current_page":1,"data":[{"id":2,"name":"Camiseta Gopher","slug":"camiseta-gopher","price_cents":2200,"stock":15},{"id":3,"name":"Libreta de puntos","slug":"libreta-puntos","price_cents":890,"stock":0}],"first_page_url":"http://localhost:8000/api/products?page=1","from":1,"last_page":2,"last_page_url":"http://localhost:8000/api/products?page=2", … ,"next_page_url":"http://localhost:8000/api/products?page=2","path":"http://localhost:8000/api/products","per_page":2,"prev_page_url":null,"to":2,"total":3}
+$ curl -s -o /dev/null -w '%{http_code}\n' localhost:8000/api/products/sudadera-gopher
+404</code></pre>
+</div>
+<p>Tres productos publicados de cuatro, dos por página, y la sudadera sin publicar no existe para la API. <code>Paginate</code> lanza una segunda consulta para contar el total; si no necesitas números de página (un scroll infinito), <code>SimplePaginate</code> se ahorra ese conteo y <code>CursorPaginate</code> evita además el <code>offset</code> profundo. <a href="cr-paginacion.html">Paginación</a> explica cuándo elegir cada una.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Los enlaces de paginación pierden tus filtros</p>
+    <p>Por defecto los enlaces del paginador parten de la URL actual y solo añaden <code>page</code>. Antes de añadir <code>WithQueryString()</code>, la página 2 de <code>?in_stock=1</code> devolvía esto (fragmento real):</p>
+    <p><code>"last_page_url":"http://localhost:8000/api/products?page=1"</code></p>
+    <p>Quien sigue ese enlace pierde el filtro y ve productos agotados. <code>WithQueryString()</code> conserva toda la query string; <code>Appends(url.Values{...})</code> solo los parámetros que elijas. Los dos devuelven un paginador nuevo: asigna el resultado.</p>
+  </div>
+</div>
+
+<h2 id="transacciones">
+            Un pedido entero o ninguno
+            <a href="#transacciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Confirmar un pedido toca tres tablas: crea el pedido, crea una línea por producto y descuenta stock. Si el segundo producto está agotado, el descuento del primero no puede quedarse hecho. Es el caso de libro para una transacción (<a href="transacciones-acid.html">transacciones ACID</a>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/orders.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package orders
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+var (
+	errOutOfStock     = errors.New("sin stock suficiente")
+	errUnknownProduct = errors.New("producto fuera del catálogo")
+)
+
+type price struct {
+	ID         int64
+	PriceCents int64
+}
+
+func Store(r *web.Request) *web.Response {
+	cart, _ := r.Session().Value[map[string]int]("cart")
+	if len(cart) == 0 {
+		return web.Invalid("cart", "Tu carrito está vacío.")
+	}
+
+	customer := r.User[models.User]()
+
+	orderID, err := db.TransactionValue(r, func(ctx context.Context) (int64, error) {
+		return placeOrder(ctx, customer.ID, cart)
+	})
+	if errors.Is(err, errOutOfStock) {
+		return web.Invalid("cart", "Algún producto se ha agotado mientras comprabas.")
+	}
+	if errors.Is(err, errUnknownProduct) {
+		return web.Invalid("cart", "Algún producto ya no está en el catálogo.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Forget("cart")
+
+	return web.RedirectRoute("orders.show", "order", orderID)
+}
+
+func placeOrder(ctx context.Context, customerID int64, cart map[string]int) (int64, error) {
+	ids := make([]int64, 0, len(cart))
+	for id := range cart {
+		productID, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return 0, err
+		}
+		ids = append(ids, productID)
+	}
+	slices.Sort(ids)
+
+	prices, err := db.Table("products").Select("id", "price_cents").WhereIn("id", ids).OrderBy("id").Get[price](ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(prices) != len(ids) {
+		return 0, errUnknownProduct
+	}
+
+	now := date.Now(ctx)
+	orderID, err := db.Table("orders").InsertGetID(ctx, db.Values{
+		"user_id": customerID, "status": "pending", "total_cents": 0,
+		"created_at": now, "updated_at": now,
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	var total int64
+	for _, p := range prices {
+		quantity := cart[strconv.FormatInt(p.ID, 10)]
+
+		taken, err := db.Table("products").
+			WhereEq("id", p.ID).
+			WhereGe("stock", quantity).
+			Decrement(ctx, "stock", quantity)
+		if err != nil {
+			return 0, err
+		}
+		if taken == 0 {
+			return 0, errOutOfStock
+		}
+
+		err = db.Table("order_items").Insert(ctx, db.Values{
+			"order_id": orderID, "product_id": p.ID, "quantity": quantity,
+			"unit_price_cents": p.PriceCents, "created_at": now, "updated_at": now,
+		})
+		if err != nil {
+			return 0, err
+		}
+		total += p.PriceCents * int64(quantity)
+	}
+
+	_, err = db.Table("orders").WhereEq("id", orderID).Update(ctx, db.Values{"total_cents": total})
+
+	return orderID, err
+}</code></pre>
+</div>
+<p>Las piezas que hacen que esto sea correcto:</p>
+<ul>
+  <li><strong>El <code>ctx</code> de la función es la transacción.</strong> Todo lo que se ejecuta con él (query builder, SQL crudo, modelos, reglas de validación) se une a ella. Si usas por error <code>r</code> dentro de la función, esa consulta va por fuera y no se revierte. <code>TransactionValue</code> hace commit si devuelves <code>nil</code> y rollback si devuelves error o hay un panic.</li>
+  <li><strong>El descuento comprueba y escribe en una sentencia.</strong> Con <code>LOG_LEVEL=debug</code>, Laravel Go registra cada consulta (sin los valores), y el <code>Decrement</code> condicionado sale así: <code>update "products" set "stock" = "stock" - ? where "id" = ? and "stock" &gt;= ?</code>. No puede dejar el stock negativo aunque dos clientes compren a la vez: si otro se llevó las unidades, la fila no casa y <code>Decrement</code> devuelve 0 filas. Leer el stock, comprobarlo en Go y luego escribir sí tendría esa carrera (<a href="bd-bloqueo-optimista.html">bloqueo optimista</a> trata el patrón).</li>
+  <li><strong>Un producto que ya no existe tumba el pedido entero.</strong> <code>WhereIn</code> solo devuelve las filas que existen, así que <code>placeOrder</code> compara cuántas llegaron con cuántas pidió. Sin esa comprobación, un carrito con un id borrado del catálogo daría un pedido sin esa línea, o vacío y a 0 €, sin ningún error.</li>
+  <li><strong>Los productos se tocan siempre en el mismo orden</strong> (<code>slices.Sort</code>). Dos pedidos que bloquean filas en órdenes distintos son la receta de un <a href="bd-deadlocks.html">deadlock</a> en PostgreSQL o MySQL; ordenar lo evita.</li>
+</ul>
+<p>La ruta va en un grupo con <code>auth.Authenticate</code>, como el panel de la lección 4: todo pedido tiene cliente, <code>r.User[models.User]()</code> lo da y <code>placeOrder</code> lo guarda en <code>user_id</code>. <code>Store</code> termina redirigiendo a la ficha del pedido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+	route.Post("/orders", orders.Store).Name("orders.store")
+	route.Get("/orders/{order}", orders.Show).Name("orders.show")
+})</code></pre>
+</div>
+<p>La ficha del pedido con sus líneas llega con los modelos, en <a href="lg-modelos.html">la siguiente lección</a>. Hasta entonces, una provisional con el query builder:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/show.go (provisional)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package orders
+
+import (
+	"go.laravel.com/db"
+	"go.laravel.com/web"
+)
+
+type summary struct {
+	ID         int64  `json:"id"`
+	Status     string `json:"status"`
+	TotalCents int64  `json:"total_cents"`
+}
+
+func Show(r *web.Request) *web.Response {
+	id, err := r.PathInt("order")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	order, err := db.Table("orders").Select("id", "status", "total_cents").WhereEq("id", id).First[summary](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(order)
+}</code></pre>
+</div>
+<p>Sin sesión iniciada no se compra. El formulario de login llega en <a href="lg-autenticacion.html">autenticación</a>; mientras no exista una ruta llamada <code>login</code> a la que redirigir, también el navegador recibe 401 (salida real, la primera filtrada a la línea de estado):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ curl -si -X POST localhost:8000/orders -H 'Sec-Fetch-Site: same-origin'
+HTTP/1.1 401 Unauthorized
+$ curl -s -X POST localhost:8000/orders -H 'Sec-Fetch-Site: same-origin' -H 'Accept: application/json'
+{"message":"Unauthenticated."}</code></pre>
+</div>
+<p>El pedido que cabe y el que no los compruebas en los tests del final, que compran con un cliente de mentira (<code>ActingAs</code>).</p>
+<p>Si quieres ejecutar algo tuyo solo cuando el commit haya ocurrido, <code>db.AfterCommit(ctx, fn)</code> lo retiene hasta entonces y lo descarta si hay rollback. Para encolar el correo de confirmación no te hará falta: <code>queue.Dispatch</code>, <code>event.Dispatch</code> y <code>workflow.Start</code> ya esperan al commit por dentro cuando reciben el <code>ctx</code> de la transacción. Lo verás en <a href="lg-colas-eventos-y-tareas.html">colas y eventos</a>.</p>
+
+<h2 id="redis">
+            Redis: contar visitas
+            <a href="#redis" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Contar cuántas veces se ve un producto con un <code>UPDATE</code> por visita es mucha escritura para un dato que no necesita transacción. Redis lo hace con un <code>INCR</code>. Laravel Go configura las conexiones con <code>REDIS_URL</code> y te da un cliente de go-redis con <code>redis.From(ctx)</code>: cada método recibe el contexto y devuelve un comando cuyo <code>Result()</code> espera la respuesta. Es lo que hace <code>Show</code> en el código de arriba. Con un Redis en la misma red de Docker:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ REDIS_URL=redis://lg-b-redis:6379 ./app serve --port 8000 &amp;
+$ curl -s localhost:8000/api/products/taza-ceramica
+{"product":{"id":1,"name":"Taza de cerámica","slug":"taza-ceramica","price_cents":1250,"stock":40},"views":1}
+$ curl -s localhost:8000/api/products/taza-ceramica
+{"views":2,"product":{"id":1,"name":"Taza de cerámica","slug":"taza-ceramica","price_cents":1250,"stock":40}}</code></pre>
+</div>
+<p>Sin Redis disponible el comando falla en la primera llamada, no al arrancar: la conexión también es perezosa. La primera prueba de esta lección apuntaba a un host equivocado y la respuesta fue <code>{"message":"dial tcp: lookup redis on 127.0.0.11:53: no such host","error":"*net.OpError"}</code>. Para valores con estructura, o si te basta con «caché», usa la caché de Laravel Go, que verás en <a href="lg-utilidades.html">utilidades</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con Redis</p>
+    <p><strong>Compartir servidor entre entornos.</strong> Las claves de colas y las tuyas no llevan prefijo de app: si staging y producción usan el mismo Redis con la misma base de datos, los workers de uno ejecutan jobs del otro. Separa con <code>REDIS_DB</code> y <code>REDIS_CACHE_DB</code>.</p>
+    <p><strong>Contar con <code>INCR</code> algo que importa.</strong> Si se cae la conexión, el cliente reintenta el comando hasta tres veces, también las escrituras: un <code>INCR</code> puede contar doble. Para visitas da igual; para dinero o stock, la base de datos.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Laravel Go v0.3.0, cuyo cliente de Redis es go-redis v9.23.0 (los reintentos y los timeouts de 5 s son de go-redis, no de Laravel). Desde v0.2.0, <code>redis.From</code> devuelve el cliente de la conexión por defecto y <code>db.Writer</code> devuelve un <code>context.Context</code>; si encuentras ejemplos de v0.1 con otra forma, son anteriores.</p>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tests usan SQLite en memoria con el starter cambiado a SQLite (con PostgreSQL, Laravel Go crea bases de datos de test reales <code>laravel_test_N</code>), y <code>client.Seed("catalog")</code> ejecuta un seeder concreto. <a href="lg-testing.html">La lección de testing</a> lo explica entero; aquí interesa probar que el pedido es todo o nada. El carrito lleva dos tazas (se descuentan primero, por el orden) y la libreta agotada. La ruta exige cliente, así que el test crea uno y compra con <code>ActingAs</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/orders_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"go.laravel.com/db"
+
+	"app/database/factories"
+	"app/tests"
+)
+
+func TestPaginationKeepsTheFilters(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("catalog")
+
+	client.GetJSON("/api/products?in_stock=1").
+		AssertOK().
+		AssertJSONPath("total", 2).
+		AssertJSONPath("data.0.slug", "camiseta-gopher").
+		AssertJSONPath("last_page_url", "http://example.com/api/products?in_stock=1&amp;page=1")
+}
+
+func TestAnOrderIsAllOrNothing(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("catalog")
+	customer := client.Create(factories.User)
+	shopper := client.ActingAs(&amp;customer)
+
+	shopper.Post("/cart", url.Values{"product_id": {"1"}, "quantity": {"2"}})
+	shopper.Post("/cart", url.Values{"product_id": {"3"}, "quantity": {"1"}})
+
+	shopper.PostJSON("/orders", nil).AssertInvalid("cart")
+
+	client.AssertDatabaseCount("orders", 0).
+		AssertDatabaseCount("order_items", 0).
+		AssertDatabaseHas("products", db.Values{"id": 1, "stock": 40})
+}
+
+func TestAnOrderTakesTheStock(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("catalog")
+	customer := client.Create(factories.User)
+	shopper := client.ActingAs(&amp;customer)
+
+	shopper.Post("/cart", url.Values{"product_id": {"1"}, "quantity": {"2"}})
+
+	shopper.Post("/orders", nil).AssertRedirectContains("/orders/")
+
+	client.AssertDatabaseHas("orders", db.Values{"user_id": customer.ID, "total_cents": 2500}).
+		AssertDatabaseHas("products", db.Values{"id": 1, "stock": 38})
+}
+
+func TestAProductOutsideTheCatalogRejectsTheOrder(t *testing.T) {
+	client := tests.New(t)
+	client.Seed("catalog")
+	customer := client.Create(factories.User)
+	shopper := client.ActingAs(&amp;customer)
+
+	shopper.Post("/cart", url.Values{"product_id": {"1"}, "quantity": {"1"}})
+	shopper.Post("/cart", url.Values{"product_id": {"999"}, "quantity": {"1"}})
+
+	shopper.PostJSON("/orders", nil).
+		AssertInvalid("cart").
+		AssertJSONPath("errors.cart.0", "Algún producto ya no está en el catálogo.")
+
+	client.AssertDatabaseCount("orders", 0).
+		AssertDatabaseHas("products", db.Values{"id": 1, "stock": 40})
+}
+
+func TestOrdersNeedALoggedInCustomer(t *testing.T) {
+	client := tests.New(t)
+
+	client.PostJSON("/orders", nil).AssertUnauthorized()
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ go test ./tests/feature -run '^Test(PaginationKeeps|AnOrderIsAll|AnOrderTakes|AProductOutside|OrdersNeed)' -v
+=== RUN   TestPaginationKeepsTheFilters
+--- PASS: TestPaginationKeepsTheFilters (0.01s)
+=== RUN   TestAnOrderIsAllOrNothing
+--- PASS: TestAnOrderIsAllOrNothing (0.01s)
+=== RUN   TestAnOrderTakesTheStock
+--- PASS: TestAnOrderTakesTheStock (0.01s)
+=== RUN   TestAProductOutsideTheCatalogRejectsTheOrder
+--- PASS: TestAProductOutsideTheCatalogRejectsTheOrder (0.00s)
+=== RUN   TestOrdersNeedALoggedInCustomer
+--- PASS: TestOrdersNeedALoggedInCustomer (0.00s)
+PASS
+ok  	app/tests/feature	0.036s</code></pre>
+</div>
+<p>El segundo test es el que importa: el stock de la taza sigue en 40 aunque se descontó antes de descubrir que la libreta no tenía, y no queda ni el pedido ni ninguna línea. Para comprobar que el test vigila algo, se cambió <code>db.TransactionValue(...)</code> por una llamada directa a <code>placeOrder(r, customer.ID, cart)</code> y se volvió a ejecutar:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real (sin la transacción, recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">--- FAIL: TestAnOrderIsAllOrNothing (0.01s)
+    orders_test.go:35: orders has 1 rows, want 0
+    orders_test.go:36: order_items has 1 rows, want 0
+    orders_test.go:37: no row in products has id=1 stock=40</code></pre>
+</div>
+<p>Un pedido huérfano, una línea y dos tazas descontadas de un pedido que el cliente nunca hizo.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<ul>
+  <li><strong>Query builder</strong> para listados, informes, agregados y escrituras en bloque donde no necesitas hooks ni eventos; <strong>modelos</strong> cuando trabajas con entidades de una en una y con relaciones (siguiente lección). Comparten la misma base, así que mezclarlos no tiene coste.</li>
+  <li><strong>SQL crudo</strong> (<code>db.Select[T]</code>, <code>db.Exec</code>) para lo que el builder no expresa bien: CTE, funciones de ventana, consultas que ya tienes afinadas.</li>
+  <li><strong>Transacción</strong> siempre que una operación de negocio escriba en más de una fila o tabla y no tenga sentido a medias.</li>
+  <li><strong>Seeders</strong> para datos de desarrollo y demos; <strong>migraciones</strong> para datos que la app necesita para funcionar.</li>
+  <li><strong>Redis</strong> para contadores, colas y sesiones con mucho tráfico; no como fuente de verdad de nada que tenga que cuadrar.</li>
+</ul>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La conexión es una URL; el driver se compila solo si está en <code>Drivers</code>. Todo recibe un <code>context.Context</code>, y en un handler es <code>r</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las migraciones son funciones Go registradas en <code>All</code>, se ejecutan en orden de nombre y solo hacia delante. Dos generadas en el mismo segundo pueden correr al revés.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Nunca edites ni renombres una migración ya aplicada fuera de tu máquina; en local, <code>migrate:fresh</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El query builder es inmutable, tipado con métodos genéricos (<code>Get[T]</code>, <code>Paginate[T]</code>) y no pone timestamps. <code>WithQueryString()</code> para que la paginación no pierda filtros.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En <code>db.Transaction</code> usa el <code>ctx</code> de la función, no <code>r</code>. Descuenta stock con un <code>Decrement</code> condicionado y toca las filas siempre en el mismo orden.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>db:seed</code> es una transacción; el seeder del starter no se puede repetir. Redis, con <code>redis.From(r)</code>, para contadores que no tienen que cuadrar.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-frontend.html">
+              <small>← Anterior</small>
+              <b>El frontend: Inertia, vistas y Vite Plus</b>
+            </a>
+            <a href="lg-modelos.html" class="next">
+              <small>Siguiente →</small>
+              <b>Modelos: structs, hooks, relaciones, factories y búsqueda</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

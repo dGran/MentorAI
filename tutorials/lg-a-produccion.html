@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A producción: el binario, el despliegue y cómo vivir con una beta — MentorAI</title>
+    <meta name="description" content="Compila la tienda en una imagen Docker de una sola capa útil, arráncala con migraciones, worker y scheduler, despliégala en Laravel Cloud si te encaja y aprende a actualizar entre versiones 0.x sin romper nada. Cierra el curso." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">A producción: el binario, el despliegue y cómo vivir con una beta</h1>
+        <p class="tutorial-hero__lead">
+          Todo lo que has construido cabe en un binario de unos 35 MB más una carpeta de assets. Desplegarlo es fácil; lo difícil es hacerlo con la configuración correcta y sostenerlo mientras el framework sigue en beta y cambia cada pocos días.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            33 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#que-se-despliega">Qué se despliega exactamente</a></li>
+            <li><a href="#imagen">La imagen de producción</a></li>
+            <li><a href="#configuracion">Configuración: lo que no puede faltar</a></li>
+            <li><a href="#arrancar">Migrar, servir y parar con orden</a></li>
+            <li><a href="#procesos">Worker, scheduler y queue:restart</a></li>
+            <li><a href="#cloud">Laravel Cloud</a></li>
+            <li><a href="#beta">Vivir con una beta</a></li>
+            <li><a href="#estrategia">Una estrategia para usarla en un proyecto real</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">La tienda tiene catálogo, carrito, pedidos con workflow, avisos en tiempo real y una suite de tests que la cubre (<a href="lg-testing.html">la lección anterior</a>). Queda sacarla de tu máquina. Esta lección compila la imagen de producción, la arranca de verdad con su worker y su scheduler, repasa Laravel Cloud y termina con lo más importante de usar una beta: cómo actualizar sin miedo y cuándo no hacerlo todavía. Si quieres el contexto general de Go en producción, <a href="go-a-produccion.html">Go a producción</a> cubre la parte que no es de Laravel.</p>
+
+<h2 id="que-se-despliega">
+            Qué se despliega exactamente
+            <a href="#que-se-despliega" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una app de Laravel Go compila a <strong>un solo binario</strong> que es a la vez el servidor HTTP, el worker de colas, el scheduler, Reverb y la consola. Las migraciones, los seeders y las vistas van dentro, compilados o embebidos. Lo que no va dentro es lo que se genera o se escribe en disco:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pieza</th><th>De dónde sale</th><th>En el servidor</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Binario <code>app</code></td><td><code>go build</code></td><td>Lo arranca el gestor de procesos</td></tr>
+      <tr><td><code>public/</code> con <code>public/build/</code></td><td><code>npm run build</code> (Vite Plus)</td><td>Junto al binario; sin él, las páginas Inertia salen sin CSS ni JS</td></tr>
+      <tr><td><code>storage/</code></td><td>El repositorio (carpetas vacías)</td><td>Escribible: logs, ficheros locales, SQLite si lo usas</td></tr>
+      <tr><td><code>bootstrap/ssr/</code></td><td><code>npm run build:ssr</code></td><td>Solo con <code>INERTIA_SSR=true</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El binario busca esas carpetas en su directorio de trabajo; si lo arrancas desde otro sitio, fija <code>APP_BASE_PATH</code>. No hay PHP-FPM ni servidor web obligatorio delante: desplegar es sustituir el binario y reiniciar.</p>
+
+<h2 id="imagen">
+            La imagen de producción
+            <a href="#imagen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La documentación da los comandos (<code>npm run build</code> y <code>go build -o app .</code>) pero no un Dockerfile. Este es el del laboratorio, en tres etapas: assets con Node, binario con Go y una imagen final <code>scratch</code> que solo contiene lo que se ejecuta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">dockerfile · Dockerfile</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">FROM node:lts-bookworm-slim AS assets
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --audit false
+COPY . .
+RUN npm run build
+
+FROM golang:1.27-bookworm AS binary
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/app .
+
+FROM scratch
+COPY --from=binary /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+WORKDIR /srv
+COPY --from=binary /out/app ./app
+COPY --from=assets /src/public ./public
+COPY --chown=65532:65532 storage ./storage
+USER 65532:65532
+ENV APP_ENV=production APP_DEBUG=false SERVER_HOST=0.0.0.0 SERVER_PORT=8000
+EXPOSE 8000
+ENTRYPOINT ["./app"]</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · .dockerignore</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">.env
+.git
+node_modules
+public/build
+storage/*.sqlite*
+storage/demo-app
+storage/app/private/exports
+scratch</code></pre>
+</div>
+<p>Cada decisión tiene su porqué:</p>
+<ul>
+  <li><strong><code>CGO_ENABLED=0</code></strong> da un binario estático que arranca en <code>scratch</code>. Funciona con Postgres, MySQL y también con SQLite, porque su driver (<code>modernc.org/sqlite</code>) es Go puro. Los flags <code>-trimpath -ldflags="-s -w"</code> son los mismos que usa Laravel Cloud.</li>
+  <li><strong>Los certificados raíz</strong> se copian a mano: <code>scratch</code> no trae nada, y sin ellos fallarían las llamadas HTTPS al transportista o a Resend. La base de datos de zonas horarias no hace falta: va embebida en el binario.</li>
+  <li><strong>Usuario no root</strong> (<code>65532</code>) y <code>storage/</code> como única carpeta suya.</li>
+  <li><strong><code>SERVER_HOST=0.0.0.0</code></strong>, porque por defecto el binario escucha en <code>127.0.0.1:8000</code>. Dentro de un contenedor eso significa que nadie de fuera llega. Comprobado: con <code>SERVER_HOST=127.0.0.1</code> el arranque es normal y la petición desde el anfitrión no obtiene respuesta.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · arranque con SERVER_HOST=127.0.0.1 y curl desde el anfitrión</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Server running at `http://127.0.0.1:8000`. Press Ctrl+C to stop.
+$ curl -s -m 3 -o /dev/null -w '%{http_code}\n' http://localhost:18001/up
+000</code></pre>
+</div>
+<p>La primera construcción, sin caché, tardó unos 80 segundos en el laboratorio; con las capas de Node y de los módulos ya en caché, unos 20. El resultado es pequeño:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · docker images tienda:prod</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">IMAGE         ID             DISK USAGE   CONTENT SIZE   EXTRA
+tienda:prod   ac4d39df230a       48.3MB         12.7MB</code></pre>
+</div>
+<p>La imagen ocupa unos 36 MB: <code>DISK USAGE</code> marca 48,3 MB porque suma también la copia comprimida, y <code>docker history</code> da las capas reales. Casi todo es el binario: 35 MB compilado con <code>-s -w</code>, que quitan la tabla de símbolos y la información de depuración (el <code>go build</code> sin flags del <a href="lg-primer-proyecto.html">primer proyecto</a> daba unos 48 MB). Los 12,7 MB son lo que ocupa la imagen comprimida, que es lo que viaja al registro.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Sin shell no hay healthcheck dentro del contenedor</p>
+    <p>Una imagen <code>scratch</code> no tiene <code>curl</code> ni <code>sh</code>, así que el <code>HEALTHCHECK</code> clásico de Docker no tiene con qué ejecutarse. Deja la comprobación al orquestador, que hace la petición HTTP desde fuera: <code>/up</code> responde <code>200</code> en cuanto la app ha arrancado y lo hace antes de cualquier middleware. <a href="k8s-config-y-salud.html">Configuración y salud en Kubernetes</a> explica cómo enchufarlo a las sondas.</p>
+  </div>
+</div>
+
+<h2 id="configuracion">
+            Configuración: lo que no puede faltar
+            <a href="#configuracion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En el servidor, las variables del entorno mandan sobre el <code>.env</code>, y lo normal es no copiar ningún <code>.env</code> a la imagen (por eso está en <code>.dockerignore</code>). El mínimo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · entorno de producción</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:...
+APP_URL=https://tienda.example.com
+DATABASE_URL=postgres://tienda:secreto@db.internal/tienda</code></pre>
+</div>
+<p><code>APP_DEBUG=false</code> no es negociable: con debug, la página de error enseña el mensaje y el stack trace. La <code>APP_KEY</code> de producción es distinta de la tuya y cifra cookies, sesiones y los correos encolados; se genera con el propio binario sin tocar ningún fichero: <code>./app key:generate --show</code>. <a href="inf-configuracion-y-secretos.html">Configuración y secretos</a> cuenta dónde guardarla.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Sin .env, los valores por defecto no son los del .env.example</p>
+    <p>El <code>.env.example</code> del starter trae <code>CACHE_STORE=database</code> y <code>SESSION_DRIVER=database</code>, pero si la variable no existe, el framework usa otros valores: <code>memory</code> para la caché y <code>cookie</code> para la sesión. En una imagen sin <code>.env</code> eso significa una caché por proceso que el worker no ve, y sesiones guardadas enteras en una cookie cifrada del navegador en lugar de en la tabla <code>sessions</code> que migraste. El laboratorio lo descubrió así, al reiniciar el worker:</p>
+    <p><code>Cache store `memory` only reaches this process. Set `CACHE_STORE` to a shared store, such as `database`.</code></p>
+    <p>Declara explícitamente cada store en el entorno de producción: <code>CACHE_STORE</code>, <code>SESSION_DRIVER</code>, <code>QUEUE_CONNECTION</code>, <code>MAIL_MAILER</code>, <code>BROADCAST_CONNECTION</code>, <code>FILESYSTEM_DISK</code>.</p>
+  </div>
+</div>
+
+<h2 id="arrancar">
+            Migrar, servir y parar con orden
+            <a href="#arrancar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las migraciones van en cada despliegue, antes de servir tráfico. En producción, <code>migrate</code> pide confirmación, y sin terminal la respuesta es no:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · docker run tienda:prod migrate, y después migrate --force</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">The application is in production.
+Command cancelled.
+---
+Migrating `0001_01_01_000000_create_users_table`...
+Migrating `0001_01_01_000001_create_cache_table`...
+Migrating `0001_01_01_000002_create_jobs_table`...
+Migrating `2026_12_12_100000_create_products_table`...
+Migrating `2026_12_12_223957_create_orders_table`...
+Migrating `2026_12_12_223958_add_featured_to_products_table`...
+Migrating `2026_12_13_000000_add_is_admin_to_users_table`...
+Migrating `2026_12_13_000001_add_payment_and_tracking_to_orders_table`...
+Migrating `2026_12_13_000002_create_workflow_tables`...
+Migrating `2026_12_13_100000_add_phone_to_users_table`...
+Migrating `2026_12_13_100001_add_image_path_to_products_table`...
+11 migrations ran.</code></pre>
+</div>
+<p><code>--force</code> salta la confirmación. Con varios servidores, lánzalo desde uno; aun así, Laravel toma un lock de base de datos al migrar, de modo que dos lanzamientos simultáneos no ejecutan la misma migración dos veces. Si una migración puede bloquear una tabla grande, <a href="bd-migraciones-sin-caida.html">migraciones sin caída</a> te interesa antes de llegar aquí.</p>
+<p>Con la base migrada, el contenedor sirve. Peticiones reales al contenedor del laboratorio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · curl contra el contenedor</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -s -i http://localhost:18000/up | head -5
+HTTP/1.1 200 OK
+Content-Length: 212
+Content-Type: text/html; charset=utf-8
+X-Request-Id: 04bb0ab70408355cb4cd196c33f57658
+Date: Sun, 13 Dec 2026 03:49:12 GMT
+
+$ curl -s http://localhost:18000/api/version
+{"laravel":"0.3.0"}
+
+$ curl -s http://localhost:18000/ | grep -o '&lt;script[^&gt;]*src="[^"]*"\|&lt;link[^&gt;]*href="/build[^"]*"'
+&lt;link rel="stylesheet" href="/build/assets/app-BqsVwra-.css"
+&lt;link rel="modulepreload" href="/build/assets/rolldown-runtime-WkwZ5CU-.js"
+&lt;link rel="modulepreload" href="/build/assets/jsx-runtime-BZi9cxqW.js"
+&lt;script type="module" src="/build/assets/app-CcVNbNEX.js"
+&lt;script type="module" src="/build/assets/Welcome-DG3AMYP7.js"</code></pre>
+</div>
+<p>La portada enlaza los assets con hash que generó la etapa de Node, y el binario los sirve desde <code>public/</code>. Al parar el contenedor (<code>docker stop</code> manda <code>SIGTERM</code>), el servidor deja de aceptar conexiones y espera a lo que esté en curso:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · docker logs tras docker stop</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Server running at `http://[::]:8000`. Press Ctrl+C to stop.
+Stopping. Waiting up to 20s for the work in progress.</code></pre>
+</div>
+<p>Esos 20 segundos se cambian con <code>SERVER_SHUTDOWN_TIMEOUT</code>; ponlo algo por debajo del tiempo que tu orquestador espera antes de matar el proceso (Docker espera 10 s por defecto, así que ahí te conviene subir el de Docker o bajar el de la app). Si una petición sigue viva al agotarse el plazo, se cancela su contexto y responde <code>503</code>. Detrás de un balanceador, declara sus redes en <code>m.Proxies</code> dentro de <code>Middleware</code> en <code>bootstrap/app.go</code> para que <code>r.IP()</code> devuelva la IP del cliente y las URLs generadas usen <code>https://</code>. El servidor acepta por defecto 8.192 conexiones concurrentes (<code>SERVER_MAX_CONNECTIONS</code>); <a href="inf-despliegues-sin-caida.html">despliegues sin caída</a> explica cómo encadenar todo esto en un relevo de versiones.</p>
+
+<h2 id="procesos">
+            Worker, scheduler y queue:restart
+            <a href="#procesos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La web es solo uno de los procesos. Los correos, los broadcasts y el workflow del pedido necesitan al menos un <code>queue:work</code>, y las tareas programadas, un scheduler. Con la misma imagen y otro comando:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">yaml · compose.production.yaml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="yaml">x-app: &amp;app
+  image: tienda:prod
+  stop_grace_period: 25s
+  environment:
+    APP_KEY: ${APP_KEY:?falta APP_KEY}
+    APP_URL: http://localhost:18000
+    DATABASE_URL: sqlite:storage/database.sqlite
+    QUEUE_CONNECTION: database
+    CACHE_STORE: database
+    SESSION_DRIVER: database
+    MAIL_MAILER: log
+  volumes:
+    - storage:/srv/storage
+
+services:
+  migrate:
+    &lt;&lt;: *app
+    command: ["migrate", "--force"]
+  web:
+    &lt;&lt;: *app
+    ports: ["18000:8000"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  worker:
+    &lt;&lt;: *app
+    command: ["queue:work"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  scheduler:
+    &lt;&lt;: *app
+    command: ["schedule:work"]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  storage:</code></pre>
+</div>
+<p><code>stop_grace_period: 25s</code> es el plazo de Docker de la sección anterior: deja a cada proceso sus 20 s de cierre antes de matarlo. SQLite en un volumen compartido sirve para probar el despliegue en una máquina; en producción, <code>DATABASE_URL</code> apunta a Postgres o MySQL. Con la pila levantada, un pedido de prueba creado desde el contenedor web lo procesa el worker:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · docker compose logs worker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:default`. Press Ctrl+C to stop.
+laravel.broadcast.deliver  3.0ms
+laravel.mail.deliver  5.2ms
+laravel.notification.deliver  2.3ms</code></pre>
+</div>
+<p>(Entre esas líneas van las del correo y el SMS en el log, como en <a href="lg-tiempo-real-y-notificaciones.html">tiempo real y notificaciones</a>.) Hay un detalle que no se ve hasta que despliegas por segunda vez: <strong>el worker ejecuta el código con el que se compiló</strong>. Tras cambiar el binario, <code>./app queue:restart</code> le pide que termine su job actual y salga, y el gestor de procesos lo relanza con la versión nueva. La señal viaja por la caché, de ahí el aviso de la sección anterior. Con <code>CACHE_STORE=database</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">salida · queue:restart y log del worker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ docker compose run --rm web queue:restart
+Restart signal sent.
+
+Processing jobs from `database:default`. Press Ctrl+C to stop.
+Restart signal received.
+Processing jobs from `database:default`. Press Ctrl+C to stop.</code></pre>
+</div>
+<p>El <code>restart: unless-stopped</code> es lo que lo relanza; sin él, el worker se queda parado. El scheduler del compose usa <code>schedule:work</code>, que la documentación presenta para local, porque un contenedor <code>scratch</code> no tiene cron (qué ejecuta Laravel Cloud lo verás en su sección). En un servidor con cron, una entrada por minuto con <code>./app schedule:run</code>, y si tienes tareas de menos de un minuto, <code>./app schedule:interrupt</code> tras cada despliegue. Con varias instancias, marca las tareas con <code>OnOneRunner</code> para que no corran en todas.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: Reverb en producción</p>
+    <p>Escrito contra <strong>v0.3.0</strong>. <code>reverb:start</code> está documentado como servidor de desarrollo local (un proceso, estado en memoria). El único despliegue de Reverb documentado es el gestionado de Laravel Cloud. Si despliegas en otro sitio y necesitas tiempo real, es una decisión de arquitectura que tendrás que tomar tú.</p>
+  </div>
+</div>
+
+<h2 id="cloud">
+            Laravel Cloud
+            <a href="#cloud" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Cloud detecta una app de Laravel Go por el <code>go.mod</code> que requiere <code>go.laravel.com</code> y la configura sola. Construye con:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · build commands que rellena Cloud</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">npm ci --audit false
+npm run build
+
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o app .</code></pre>
+</div>
+<p>Arranca <code>./app</code> escuchando en el puerto que le da la plataforma (no fijes <code>SERVER_HOST</code> ni <code>SERVER_PORT</code>), confía en sus proxies, genera una <code>APP_KEY</code> por entorno, fija <code>APP_ENV=production</code> y <code>APP_DEBUG=false</code>, y apunta las sondas de arranque a <code>/up</code>. Al adjuntar recursos rellena las variables: <code>DATABASE_URL</code>, <code>REDIS_URL</code> y <code>CACHE_STORE=redis</code> con Valkey, <code>QUEUE_CONNECTION=cloud</code> con colas gestionadas, <code>BROADCAST_CONNECTION=reverb</code> con su Reverb. El comando de despliegue es <code>./app migrate --force</code>, y el scheduler se activa con un interruptor del clúster de la app. Ojo con un detalle: la guía de Cloud dice que ese interruptor ejecuta <code>./app schedule:work</code> y la página de despliegue de la documentación, que Cloud lanza <code>schedule:run</code> cada minuto; el efecto es el mismo, pero no te fíes de un nombre de proceso concreto al mirar los logs.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: Laravel Cloud con Laravel Go</p>
+    <p>Consultado contra la guía de despliegue de Laravel Go en Cloud en diciembre de 2026, con el framework en <strong>v0.3.0</strong>. La sección «Issues» de Cloud todavía no captura errores de apps Laravel Go, y el apagado ordenado usa los 20 s por defecto. Revisa la guía antes de desplegar: es de lo que más rápido cambia.</p>
+  </div>
+</div>
+
+<h2 id="beta">
+            Vivir con una beta
+            <a href="#beta" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>«Releases before 1.0 may include breaking changes to APIs and configuration», dice la documentación, y el historial lo confirma: v0.1.0 salió el 2 de diciembre de 2026, v0.1.1 y v0.1.2 el día 3, v0.2.0 el 4 y v0.3.0 el 8. Dos de esas versiones rompieron APIs, y el 12 de diciembre la rama 0.x ya acumulaba 50 commits más con otra tanda de renombrados.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Versión</th><th>Lo que rompió (selección)</th><th>Dónde lo has notado en el curso</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>v0.2.0</td><td>Callbacks de canal tipados al usuario; <code>auth.Ability</code> recibe <code>ctx</code>; <code>cache.Use</code>, <code>Memo</code> y <code>Lock</code> perezosos; <code>storage.Stat</code> sustituye a <code>Disk.Metadata</code>; <code>TRUSTED_PROXIES="*"</code> solo confía en el proxy inmediato</td><td>El canal <code>admin.orders</code>; el ejemplo del blog ya no compila</td></tr>
+      <tr><td>v0.3.0</td><td>CSRF inválido da <code>403</code> con <code>X-CSRF-Error</code> (antes <code>419</code>); el usuario implementa <code>auth.Authenticatable</code>; se elimina el modo mantenimiento (<code>down</code>/<code>up</code>); los fallbacks solo atienden <code>GET</code>/<code>HEAD</code></td><td><a href="lg-sesion-cookies-csrf.html">Sesión y CSRF</a>, <a href="lg-autenticacion.html">autenticación</a></td></tr>
+      <tr><td>Siguiente (anunciado)</td><td><code>WhereHas</code> pasa a <code>HasWhere</code>, <code>WithQuery</code> a <code>WithWhere</code>; el nombre de la relación pasa al final en <code>For</code>, <code>CreateRelated</code>, <code>Attach</code>…; <code>r.ValidateInInto</code> a <code>r.ValidateIntoBag</code></td><td><a href="lg-modelos.html">Modelos</a> y los tests de factories</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La eliminación del modo mantenimiento ilustra bien el tipo de cambio: si tu script de despliegue hacía <code>./app down</code>, tras actualizar el comando ya no existe, y la guía te dice que lo sustituyas por el balanceador o la plataforma. No es un error que te encuentres compilando, sino desplegando.</p>
+<h3>Cómo se actualiza</h3>
+<p>Cada versión del módulo trae su propia guía de cambios, <code>docs/upgrade.md</code>, con lo que hay que buscar en tu código y el antes y después de cada cambio. La tienes en tu caché de módulos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · ejecución real en el laboratorio</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ go list -m go.laravel.com
+go.laravel.com v0.3.0
+$ grep -n "^## " $(go env GOMODCACHE)/go.laravel.com@v0.3.0/docs/upgrade.md
+10:## v0.3.0
+113:## v0.2.0</code></pre>
+</div>
+<p>La documentación plantea la actualización para que la haga un agente de IA con la skill <code>upgrading-laravel-go</code> que trae el starter (el prompt oficial es literalmente «Upgrade Laravel to the latest version.»). Los pasos que sigue son los mismos que harías a mano, y conviene conocerlos para revisar lo que haga el agente:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Anotar la versión</b><small>go list -m go.laravel.com</small></span>
+    </div>
+    <div class="flow__arrow" data-label="go get"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Subir y ordenar</b><small>go.mod y go mod tidy</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Leer upgrade.md</b><small>cada sección más nueva que la tuya, en orden</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>Comprobar</b><small>gofmt, go vet, go test, route:list</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Actualizar es aplicar cada sección de la guía entre tu versión y la de destino, de la más antigua a la más nueva.</p>
+</div>
+<p>El último paso es donde la suite de <a href="lg-testing.html">testing</a> paga lo que costó: el compilador encuentra las firmas que cambiaron, y los tests encuentran los cambios de comportamiento que compilan igual, como el <code>419</code> que pasó a <code>403</code>. Comparar el <code>route:list</code> antes y después detecta rutas que han cambiado de método o han desaparecido.</p>
+
+<h2 id="estrategia">
+            Una estrategia para usarla en un proyecto real
+            <a href="#estrategia" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<ul>
+  <li><strong>Fija la versión y súbela tú.</strong> El <code>go.mod</code> del starter dice <code>require go.laravel.com v0.3.0</code>, y Go no lo sube solo. Pero en 0.x la versión semántica no promete compatibilidad: un <code>go get -u ./...</code> distraído te salta a la siguiente 0.x con todos sus cambios. Actualiza el framework a propósito, en una rama propia.</li>
+  <li><strong>Una versión cada vez, sin acumular.</strong> Con un release cada pocos días, dejar pasar cinco convierte una tarde en una semana. La guía permite saltar varias de golpe, pero el diff es más difícil de revisar.</li>
+  <li><strong>Los tests como contrato.</strong> Cubre con tests de aplicación lo que dependa de comportamientos del framework: códigos de estado, redirecciones, CSRF, sesiones, colas. Son los que te avisan.</li>
+  <li><strong>Lee también lo que viene.</strong> El CHANGELOG «Unreleased» de la rama 0.x anuncia los renombrados antes de publicarlos; si estás escribiendo código nuevo que los usa, ya sabes que lo vas a tocar.</li>
+  <li><strong>Despliega con marcha atrás.</strong> Un binario es fácil de revertir: guarda la imagen anterior etiquetada y que tus migraciones no impidan volver, como cuenta <a href="despliegue-continuo.html">despliegue continuo</a>.</li>
+</ul>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Una beta 0.x encaja si…</h4>
+    <ul>
+      <li>Es un proyecto nuevo o interno, con un equipo que puede dedicar tiempo a cada actualización</li>
+      <li>Tienes una suite de tests de aplicación que cubre los flujos críticos</li>
+      <li>Te compensa lo que da (un binario, tipos en validación y modelos, colas y workflows integrados) frente a montar piezas sueltas sobre <code>net/http</code></li>
+      <li>Puedes desplegar en Laravel Cloud o asumir sin Reverb gestionado lo que la documentación aún no cubre</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Espera a 1.0 si…</h4>
+    <ul>
+      <li>El sistema es crítico y no puedes absorber cambios incompatibles cada pocas semanas</li>
+      <li>Dependes de piezas sin documentar para producción, como Reverb autoalojado</li>
+      <li>No hay tests de aplicación y nadie va a escribirlos</li>
+      <li>Necesitas soporte o ecosistema de paquetes maduros: en diciembre de 2026 el ecosistema tiene días</li>
+    </ul>
+  </div>
+</div>
+<p>Y si la conclusión es esperar, nada de lo aprendido se pierde: la tienda está hecha sobre <code>net/http</code>, <code>context.Context</code> y tests de Go normales, que es exactamente lo que usarías sin framework. <a href="lg-que-es-laravel-go.html">La primera lección</a> comparaba Laravel Go con ese camino; ahora puedes hacer esa comparación con tu propio código.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Se despliega un binario (migraciones, seeders y vistas dentro) más <code>public/</code> con los assets compilados y un <code>storage/</code> escribible; la imagen <code>scratch</code> de la tienda ocupa unos 36 MB descomprimida (12,7 MB comprimida), casi todo el binario.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En un contenedor, <code>SERVER_HOST=0.0.0.0</code>; sin <code>.env</code>, declara cada store (<code>CACHE_STORE</code>, <code>SESSION_DRIVER</code>…), porque sin ellas la caché es <code>memory</code> (por proceso) y la sesión va en <code>cookie</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>./app migrate --force</code> en cada despliegue; el servidor para con orden ante <code>SIGTERM</code> y espera hasta <code>SERVER_SHUTDOWN_TIMEOUT</code> (20 s).</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El worker y el scheduler son la misma imagen con otro comando; tras cambiar el binario, <code>queue:restart</code>, que necesita una caché compartida.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Laravel Cloud detecta la app y rellena build, puerto, clave, sondas y recursos; Reverb en producción solo está documentado ahí.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En 0.x, actualiza a propósito y versión a versión, aplicando <code>docs/upgrade.md</code> del módulo y con la suite de tests como red.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-testing.html">
+              <small>← Anterior</small>
+              <b>Testing en Laravel Go: la red de seguridad de la tienda</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

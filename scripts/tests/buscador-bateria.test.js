@@ -23,6 +23,7 @@ const TYPOS_ARE_OUT_OF_SCOPE = "tolerancia a erratas: fuera de MEN-98";
 const PHRASES_ARE_OUT_OF_SCOPE = "búsqueda por frase entre comillas: fuera de MEN-98";
 
 const includes = (list, ...slugs) => slugs.every((slug) => list.includes(slug));
+const PIECES_DEDICATED_TO_AUTHENTICATION = ["autenticacion", "lg-autenticacion"];
 
 const CASES = [
   { id: "Q01", query: "test", check: (r) => includes(r.tutorials, "tests-que-no-estorban", "tipos-de-test") },
@@ -44,7 +45,7 @@ const CASES = [
   {
     id: "Q17",
     query: "autenticación",
-    check: (r) => sameResults("autenticación", "autenticacion") && r.tutorials[0] === "autenticacion",
+    check: (r) => sameResults("autenticación", "autenticacion") && PIECES_DEDICATED_TO_AUTHENTICATION.includes(r.tutorials[0]),
   },
   { id: "Q18", query: "docker kubernetes", check: (r) => includes(r.tutorials, "k8s-desplegar-tu-app") },
   { id: "Q19", query: "compose docker", check: () => sameResults("compose docker", "docker compose") },
