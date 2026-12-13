@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organizar Stimulus a escala: capas, nombres y un test que vigila — MentorAI</title>
+    <meta name="description" content="Cómo repartir cientos de controladores en capas marco, componentes y pantallas con dependencias que solo bajan, cómo elegir identificadores y nombres de eventos estables, y un test con node:test que impide que la estructura se degrade." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Organizar Stimulus a escala: capas, nombres y un test que vigila</h1>
+        <p class="tutorial-hero__lead">
+          Con diez controladores da igual dónde viva cada fichero. Con trescientos, la pregunta deja de ser cómo se escribe un controlador y pasa a ser quién puede conocer a quién. Aquí ordenas el panel de la tienda en tres capas y dejas un test que lo defiende por ti.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            33 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">Qué se rompe al crecer</a></li>
+            <li><a href="#capas">Tres capas y una regla</a></li>
+            <li><a href="#arbol">El árbol del panel</a></li>
+            <li><a href="#cruzar">Cómo se habla entre capas sin importar hacia arriba</a></li>
+            <li><a href="#identificadores">Nombres e identificadores</a></li>
+            <li><a href="#eventos">Un enum para los nombres de eventos</a></li>
+            <li><a href="#test">Un test que lo vigila</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-controladores-delgados.html">Controladores delgados</a> sacaste la lógica a funciones puras, partiste los controladores grandes y metiste el dominio en componentes genéricos con adaptadores. Esas técnicas ordenan <strong>un</strong> controlador. Esta lección ordena <strong>todos</strong>: en qué carpeta vive cada uno, qué puede importar, cómo se llaman y cómo impides que dentro de seis meses el componente de tabla importe algo de la pantalla de pedidos sin que nadie se dé cuenta.</p>
+<h2 id="problema">
+            Qué se rompe al crecer
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un backoffice real de unos 320 controladores Stimulus da una buena medida de lo que pasa a escala: ninguna pantalla usa más de un puñado de ellos, pero entre todos suman unas 32.000 líneas, y el más grande pasa de 600. Con ese volumen los problemas no son de sintaxis, son de <strong>vecindad</strong>:</p>
+<ul>
+  <li><strong>La carpeta plana.</strong> Trescientos ficheros en <code>controllers/</code> y nadie sabe cuáles son piezas reutilizables y cuáles pertenecen a una sola pantalla.</li>
+  <li><strong>El componente que sabe demasiado.</strong> La tabla genérica importa «solo una vez» el formateador de importes de pedidos. A partir de ahí, cualquier pantalla que use la tabla carga código de pedidos, y un cambio en pedidos puede romper el catálogo.</li>
+  <li><strong>El renombrado que nadie ve.</strong> Alguien cambia el identificador de un controlador y una plantilla del servidor que nadie abrió sigue usando el antiguo. Stimulus no avisa: ese bloque simplemente deja de tener comportamiento.</li>
+  <li><strong>Los eventos de texto libre.</strong> Una pantalla emite <code>shop:order-cancelled</code> y otra escucha <code>shop:order-canceled</code>. Nada falla; el contador de la cabecera deja de actualizarse.</li>
+</ul>
+<p>Ninguno de los cuatro da un error al cargar la página. Por eso la estructura no se defiende con disciplina ni con revisiones: se defiende con reglas que una máquina comprueba en cada cambio.</p>
+<h2 id="capas">
+            Tres capas y una regla
+            <a href="#capas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El reparto que aguanta bien el crecimiento tiene tres capas, y una regla que lo resume todo: <strong>las dependencias solo bajan</strong>.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Capa</th><th>Qué vive ahí</th><th>Ejemplos en el panel de la tienda</th><th>Puede importar de</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Marco</strong> (<code>core/</code>)</td><td>Lo que toda la aplicación necesita y no sabe nada de tiendas: peticiones, diálogos, tiempos, nombres de eventos</td><td><code>core/request.js</code>, <code>core/confirm_dialog.js</code>, <code>core/shop_events.js</code></td><td><code>core/</code></td></tr>
+      <tr><td><strong>Componentes</strong> (<code>components/</code> y <code>shell/</code>)</td><td>Piezas reutilizables sin vocabulario de dominio (buscador, tabla de datos, cajón, pestañas, subida de ficheros) y, al mismo nivel, el armazón visible (menú lateral, tema)</td><td><code>components/search/search_controller.js</code>, <code>components/data_table/…</code>, <code>shell/sidebar_controller.js</code></td><td><code>core/</code> y otros componentes</td></tr>
+      <tr><td><strong>Pantallas</strong> (<code>features/&lt;dominio&gt;/</code>)</td><td>El comportamiento de una pantalla concreta y su lógica de negocio</td><td><code>features/orders/</code>, <code>features/cart/</code>, <code>features/stock/</code>, <code>features/returns/</code></td><td>Su propia carpeta, componentes y marco</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">3</span>
+      <span><b>Pantallas</b><small>features/orders, features/cart… no se importan entre sí</small></span>
+    </div>
+    <div class="flow__arrow" data-label="importa"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Componentes y shell</b><small>genéricos: no nombran ningún dominio; el armazón va a su altura</small></span>
+    </div>
+    <div class="flow__arrow" data-label="importa"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">1</span>
+      <span><b>Core</b><small>peticiones, diálogos, tiempos, enum de eventos</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Cada flecha va hacia abajo. Por encima de todo, <code>application.js</code> registra los controladores: es el único fichero que conoce a todos.</p>
+</div>
+<p>De la regla salen cuatro consecuencias concretas:</p>
+<ol>
+  <li><strong>Nada importa hacia arriba.</strong> Un fichero de <code>core/</code> no importa componentes; un componente no importa pantallas.</li>
+  <li><strong>Las pantallas no se importan entre sí.</strong> Si devoluciones necesita algo de pedidos, o es genérico (y baja a componentes o a core) o se comunica por eventos.</li>
+  <li><strong>Los componentes no conocen el dominio.</strong> Ni lo importan ni lo nombran: un buscador emite «la búsqueda cambió», no «filtra pedidos».</li>
+  <li><strong><code>application.js</code> es la raíz de composición.</strong> Importa los controladores y los registra. Nadie lo importa a él.</li>
+</ol>
+<p>¿Por qué tanto empeño? Por el radio de explosión. Un componente lo usan veinte pantallas: si depende de pedidos, un cambio en pedidos puede romper las veinte. Si solo depende de core, lo único que lo rompe es un cambio en core, que es pequeño, estable y está muy probado. Es la misma idea que <a href="dip-inversion-dependencias.html">la inversión de dependencias</a> y que <a href="hexagonal.html">la arquitectura hexagonal</a> aplican en el backend: lo estable no depende de lo volátil.</p>
+<h2 id="arbol">
+            El árbol del panel
+            <a href="#arbol" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Así queda el panel de la tienda. Cada controlador vive junto a su lógica pura, dentro de su capa; no hay una carpeta <code>controllers/</code> que los junte por tipo de fichero.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · assets/js/</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">assets/js/
+├── application.js                 raíz de composición: importa y registra
+├── core/
+│   ├── confirm_dialog.js          confirmación como promesa
+│   ├── debounce.js
+│   ├── shop_events.js             enum de eventos shop:
+│   └── request.js                 única puerta a fetch
+├── shell/
+│   └── sidebar_controller.js
+├── components/
+│   ├── search/
+│   │   └── search_controller.js   buscador con debounce, sin dominio
+│   └── data_table/
+│       ├── data_table_controller.js
+│       └── sorting.js             transiciones puras de ordenación
+└── features/
+    ├── orders/
+    │   ├── orders_controller.js
+    │   ├── orders_filter.js       lógica pura de filtros
+    │   └── cancel_order.js
+    ├── stock/
+    │   ├── stock_level.js         lógica pura de niveles
+    │   └── stock_alert_controller.js
+    ├── cart/
+    │   ├── cart_controller.js
+    │   └── coupon_controller.js
+    └── returns/
+        └── returns_controller.js</code></pre>
+</div>
+<p>En el backoffice de referencia el reparto fue de 14 controladores en el marco, 77 componentes y 229 en pantallas. La proporción es la esperable: muchas pantallas, bastantes piezas reutilizables y un marco pequeño. Si tu capa de componentes crece más que la de pantallas, sospecha: probablemente hay componentes «genéricos» que solo usa una pantalla.</p>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.5.5 1 1.5 1 2h6c0-.5.5-1.5 1-2a7 7 0 0 0-4-12z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Un componente se gana su sitio</p>
+    <p>Empieza todo en la pantalla que lo necesita. Cuando una segunda pantalla quiera lo mismo, quítale el vocabulario de dominio y bájalo a <code>components/</code>. Promover antes de tiempo produce componentes con opciones para casos que nunca llegan.</p>
+  </div>
+</div>
+<h2 id="cruzar">
+            Cómo se habla entre capas sin importar hacia arriba
+            <a href="#cruzar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Si un componente no puede importar una pantalla, ¿cómo se entera la pantalla de que el buscador cambió? ¿Cómo pinta la tabla genérica las filas de pedidos? Hay tres mecanismos, y conviene saber cuál toca en cada caso:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Necesidad</th><th>Mecanismo</th><th>Dónde se explica</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Avisar de algo hacia arriba o hacia los lados</td><td>Un evento en burbuja (<code>this.dispatch</code>) que la pantalla escucha con <code>data-action</code></td><td><a href="st-eventos-y-comunicacion.html">Eventos y comunicación</a></td></tr>
+      <tr><td>Que un componente genérico haga algo del dominio</td><td>Un adaptador con nombre que la vista elige en un value y <code>application.js</code> registra</td><td><a href="st-controladores-delgados.html">Controladores delgados</a></td></tr>
+      <tr><td>Datos de configuración (URLs, umbrales, textos)</td><td>Values y atributos que pinta el servidor</td><td><a href="st-anatomia.html">Anatomía de un controlador</a></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Los tres comparten una propiedad: <strong>la conexión se declara en el HTML o en la raíz de composición</strong>, nunca en un <code>import</code> del componente. El buscador del panel lo ilustra: vive en <code>components/</code>, emite <code>search:changed</code> con el prefijo por defecto de su identificador, y es la pantalla de pedidos la que decide escucharlo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · pedidos.html (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;main data-controller="orders"
+      data-action="search:changed-&gt;orders#search shop:stock-changed@window-&gt;orders#markStock"&gt;
+  &lt;form role="search" data-controller="search" data-action="submit-&gt;search#submitNow:prevent"&gt;
+    &lt;input type="search" data-search-target="input" data-action="search#type"&gt;
+  &lt;/form&gt;
+&lt;/main&gt;</code></pre>
+</div>
+<p>El buscador no sabe que existen los pedidos. Mañana lo usa el catálogo sin tocar una línea de JavaScript.</p>
+<h2 id="identificadores">
+            Nombres e identificadores
+            <a href="#identificadores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El identificador de un controlador es un <strong>contrato público</strong>: lo escriben las plantillas del servidor en <code>data-controller</code> y forma parte de cada atributo que el controlador lee (<code>data-orders-target</code>, <code>data-orders-cancel-url-value</code>, <code>data-orders-id-param</code>). Cambiarlo es cambiar todas las plantillas que lo usan.</p>
+<p>La documentación oficial de Stimulus propone derivarlo del nombre del fichero: <code>[identificador]_controller.js</code>, cada guion bajo se convierte en guion y cada barra de carpeta en dos guiones, así que <code>users/list_item_controller.js</code> se registra como <code>users--list-item</code>. Esa convención la aplican los cargadores automáticos (los de Rails, o el helper de Webpack). Sin bundler, registras a mano con <code>application.register('identificador', Clase)</code> y <strong>eliges tú</strong> el nombre. Tres estilos que verás en la práctica:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Estilo</th><th>Ejemplo</th><th>A favor</th><th>En contra</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Derivado de la ruta</td><td><code>orders--table</code></td><td>Sin ambigüedad: el nombre dice dónde está el fichero</td><td>Mover el fichero renombra el contrato; atributos largos (<code>data-orders--table-target</code>)</td></tr>
+      <tr><td>Kebab-case corto</td><td><code>orders-table</code></td><td>Legible, estable aunque muevas ficheros</td><td>Necesitas un registro central para saber qué fichero es</td></tr>
+      <tr><td>Todo junto</td><td><code>orderstable</code></td><td>Atributos cortos</td><td>Se lee peor y choca con la convención oficial</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Para un proyecto sin bundler, el kebab-case corto con un mapa central es la opción que mejor envejece: el identificador describe <strong>qué es</strong> (<code>search</code>, <code>data-table</code>, <code>stock-alert</code>) y no dónde está. El índice de identificador a fichero ya lo tienes: son las llamadas a <code>register</code> de <code>application.js</code> (o el mapa de <a href="st-registro-perezoso.html">registro perezoso</a>, si registras bajo demanda), y el test de registro de más abajo lo lee de ahí. Las reglas que conviene fijar por escrito:</p>
+<ul>
+  <li>Los componentes se nombran por lo que hacen (<code>search</code>, <code>drawer</code>); las pantallas, con su dominio delante (<code>order-filters</code>, <code>cart-coupons</code>).</li>
+  <li>Fichero en <code>snake_case_controller.js</code>, identificador en kebab-case, y su relación es mecánica (guiones bajos por guiones).</li>
+  <li>Un identificador no se reutiliza para otra cosa aunque el antiguo haya desaparecido: puede quedar una plantilla en caché o en una rama larga.</li>
+</ul>
+<p>El problema es que Stimulus <strong>no te avisa</strong> cuando el contrato se rompe. Haz la prueba en la página de pedidos con dos erratas: <code>data-controller="pending-cuont"</code> en el identificador y <code>data-action="orders#cancle"</code> en el método. La primera no produce nada en la consola: Stimulus 3.2.2 ignora en silencio los identificadores que no conoce, y el contador se queda con el texto que pintó el servidor. La segunda solo se descubre cuando alguien pulsa el botón:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · consola del navegador al pulsar «Cancelar»</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Error invoking action "click-&gt;orders#cancle"
+Error: Action "click-&gt;orders#cancle" references undefined method "cancle"</code></pre>
+</div>
+<p>Las dos erratas pasan cualquier carga de página. La primera ni siquiera deja rastro.</p>
+<h2 id="eventos">
+            Un enum para los nombres de eventos
+            <a href="#eventos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con el bus de eventos de <a href="st-eventos-y-comunicacion.html">Eventos y comunicación</a>, los nombres de evento son el otro contrato que cruza capas. Escritos como texto suelto en cada fichero, una errata no falla: el evento se emite y nadie lo oye. Aquel enum vive en <code>core/</code>, y a escala se ve por qué: lo usan todas las pantallas y no pertenece a ninguna.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/shop_events.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const SHOP_PREFIX = 'shop';
+
+export const ShopEvent = Object.freeze({
+  ORDER_CANCELLED: 'order-cancelled',
+  ORDERS_PAINTED: 'orders-painted',
+  STOCK_CHANGED: 'stock-changed',
+});
+
+export const shopEventName = (name) =&gt; `${SHOP_PREFIX}:${name}`;</code></pre>
+</div>
+<p>Tres decisiones van en ese fichero y no en la cabeza de cada desarrollador:</p>
+<ul>
+  <li><strong>Un prefijo de aplicación</strong> (<code>shop:</code>) para los eventos de bus, distinto del prefijo por identificador que <code>this.dispatch</code> pone por defecto. Así distingues de un vistazo «un componente avisa a su contenedor» (<code>search:changed</code>) de «la aplicación anuncia algo» (<code>shop:stock-changed</code>).</li>
+  <li><strong>Hechos en pasado</strong>: <code>stock-changed</code>, <code>order-cancelled</code>. Un evento cuenta lo que ya pasó; quien escucha decide qué hacer. Un nombre imperativo (<code>refresh-table</code>) es una llamada a método disfrazada y acopla al emisor con un receptor concreto.</li>
+  <li><strong><code>Object.freeze</code></strong>, para que nadie añada nombres en tiempo de ejecución.</li>
+</ul>
+<p>Para emitir, el prefijo de aplicación sustituye al del identificador: <code>this.dispatch(ShopEvent.ORDER_CANCELLED, { prefix: SHOP_PREFIX, detail: { orderId } })</code> produce <code>shop:order-cancelled</code>, no <code>orders:order-cancelled</code>. <code>shopEventName</code> da el nombre completo para quien lo necesite fuera de <code>dispatch</code>, como el test de abajo.</p>
+<p>Queda un hueco: el HTML no puede importar el enum. <code>data-action="shop:order-cancelled@window-&gt;pending-count#decrement"</code> es texto en una plantilla del servidor. Ese hueco lo cierra el test de la sección siguiente.</p>
+<h2 id="test">
+            Un test que lo vigila
+            <a href="#test" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todas las reglas anteriores se pueden comprobar leyendo ficheros. No hace falta navegador ni ejecutar el código: basta con <code>node:fs</code>, unas expresiones regulares y el estilo de <a href="tj-tests-de-arquitectura.html">los tests de arquitectura</a>, que construye la lista de violaciones y afirma que está vacía. Así, cuando falla, el mensaje dice exactamente qué fichero rompe qué regla.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/layers.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ShopEvent, shopEventName } from '#app/core/shop_events.js';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const APP = join(ROOT, 'assets', 'js');
+const LAYER_RANK = { core: 1, components: 2, shell: 2, features: 3 };
+const RELATIVE_IMPORT = /(?:import|export)\s[^'"]*?from\s*['"](\.{1,2}\/[^'"]+)['"]|import\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
+const SHOP_EVENT = /\bshop:[a-z-]+/g;
+
+const appFiles = () =&gt; readdirSync(APP, { recursive: true }).filter((file) =&gt; file.endsWith('.js')).map((file) =&gt; join(APP, file));
+const viewFiles = () =&gt; readdirSync(ROOT).filter((file) =&gt; file.endsWith('.html')).map((file) =&gt; join(ROOT, file));
+const pathInApp = (file) =&gt; relative(APP, file).split(sep);
+const layerOf = (file) =&gt; pathInApp(file)[0];
+const featureOf = (file) =&gt; pathInApp(file)[1];
+const rankOf = (file) =&gt; LAYER_RANK[layerOf(file)] ?? Number.POSITIVE_INFINITY;
+const shown = (file) =&gt; relative(ROOT, file);
+const importsOf = (file) =&gt; [...readFileSync(file, 'utf8').matchAll(RELATIVE_IMPORT)].map((match) =&gt; resolve(dirname(file), match[1] ?? match[2]));
+
+function layerViolations() {
+  const found = [];
+
+  for (const file of appFiles().filter((candidate) =&gt; layerOf(candidate) in LAYER_RANK)) {
+    for (const target of importsOf(file)) {
+      if (!existsSync(target)) {
+        found.push(`${shown(file)} importa un fichero que no existe: ${shown(target)}`);
+        continue;
+      }
+
+      if (rankOf(target) &gt; rankOf(file)) {
+        found.push(`${shown(file)} sube de capa: ${shown(target)}`);
+      }
+
+      if (layerOf(file) === 'features' &amp;&amp; layerOf(target) === 'features' &amp;&amp; featureOf(file) !== featureOf(target)) {
+        found.push(`${shown(file)} entra en otra pantalla: ${shown(target)}`);
+      }
+    }
+  }
+
+  return found;
+}
+
+function domainWordsInComponents() {
+  const features = readdirSync(join(APP, 'features'));
+  const domainWord = new RegExp(`\\b(${features.join('|')})\\b`, 'i');
+
+  return appFiles()
+    .filter((file) =&gt; layerOf(file) === 'components')
+    .filter((file) =&gt; domainWord.test(readFileSync(file, 'utf8')))
+    .map((file) =&gt; `${shown(file)} nombra un dominio de features/`);
+}
+
+function unknownShopEvents() {
+  const known = new Set(Object.values(ShopEvent).map(shopEventName));
+  const sources = [...viewFiles(), ...appFiles()];
+
+  return sources.flatMap((file) =&gt;
+    [...readFileSync(file, 'utf8').matchAll(SHOP_EVENT)]
+      .map(([name]) =&gt; name)
+      .filter((name) =&gt; !known.has(name))
+      .map((name) =&gt; `${shown(file)} usa ${name}, que no está en ShopEvent`),
+  );
+}
+
+test('las dependencias solo bajan de capa y las pantallas no se importan entre sí', () =&gt; {
+  assert.deepEqual(layerViolations(), []);
+});
+
+test('los componentes no conocen el dominio', () =&gt; {
+  assert.deepEqual(domainWordsInComponents(), []);
+});
+
+test('cada evento shop: que aparece en vistas o código existe en el enum', () =&gt; {
+  assert.deepEqual(unknownShopEvents(), []);
+});</code></pre>
+</div>
+<p>Lo importante no es el regex, es lo que deja fijado: el rango de cada capa, que la raíz de composición queda fuera (y que importarla cuenta como subir, porque su rango es infinito), que las pantallas no se cruzan y que todo nombre <code>shop:</code> de vistas y código existe en el enum. Para comprobarlo, en una copia del panel añadí al buscador un <code>import { countLabel } from '../../features/orders/orders_filter.js'</code> y escribí <code>shop:order-canceled</code> en la plantilla. Esta es la salida real de <code>docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim node --test test/architecture/layers.test.mjs</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (extracto): la capa</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">test at test/architecture/layers.test.mjs:68:1
+✖ las dependencias solo bajan de capa y las pantallas no se importan entre sí (5.575733ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'assets/js/components/search/search_controller.js sube de capa: assets/js/features/orders/orders_filter.js'
+  + ]
+  - []</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (extracto): el enum</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">test at test/architecture/layers.test.mjs:76:1
+✖ cada evento shop: que aparece en vistas o código existe en el enum (3.056514ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'pedidos.html usa shop:order-canceled, que no está en ShopEvent'
+  + ]
+  - []</code></pre>
+</div>
+<p>El segundo test también falló, porque el buscador pasó a contener la palabra <code>orders</code>: la regla de vocabulario busca los nombres de las carpetas de <code>features/</code> en el código de los componentes. Es tosca a propósito; un falso positivo se resuelve renombrando, y un falso negativo sería un componente que sabe de pedidos sin que nadie lo vea.</p>
+<p>El contrato de identificadores y métodos se comprueba igual, cruzando las plantillas con lo que registra <code>application.js</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/registry.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const APP = join(ROOT, 'assets', 'js');
+const DEFAULT_IMPORT = /import\s+(\w+)\s+from\s+'([^']+)'/g;
+const REGISTER = /application\.register\('([^']+)',\s*(\w+)\)/g;
+const ATTRIBUTE = (name) =&gt; new RegExp(`${name}="([^"]+)"`, 'g');
+
+const read = (path) =&gt; readFileSync(path, 'utf8');
+const views = () =&gt; readdirSync(ROOT).filter((file) =&gt; file.endsWith('.html')).map((file) =&gt; ({ file, html: read(join(ROOT, file)) }));
+const valuesOf = (html, attribute) =&gt; [...html.matchAll(ATTRIBUTE(attribute))].flatMap(([, value]) =&gt; value.trim().split(/\s+/));
+
+function registeredControllers() {
+  const source = read(join(APP, 'application.js'));
+  const pathByClass = new Map([...source.matchAll(DEFAULT_IMPORT)].map(([, name, path]) =&gt; [name, resolve(APP, path)]));
+
+  return new Map([...source.matchAll(REGISTER)].map(([, identifier, name]) =&gt; [identifier, pathByClass.get(name)]));
+}
+
+const descriptorTarget = (token) =&gt; {
+  const [identifier, methodWithOptions] = token.split('-&gt;').pop().split('#');
+
+  return { identifier, method: methodWithOptions.split(':')[0] };
+};
+
+const definesMethod = (source, method) =&gt; new RegExp(`^\\s*(?:async\\s+)?${method}\\s*\\(`, 'm').test(source);
+
+test('cada data-controller de las vistas tiene un controlador registrado', () =&gt; {
+  const registry = registeredControllers();
+  const unknown = views().flatMap(({ file, html }) =&gt;
+    valuesOf(html, 'data-controller').filter((identifier) =&gt; !registry.has(identifier)).map((identifier) =&gt; `${file}: ${identifier}`),
+  );
+
+  assert.deepEqual(unknown, []);
+});
+
+test('cada data-action apunta a un método que existe', () =&gt; {
+  const registry = registeredControllers();
+  const broken = views().flatMap(({ file, html }) =&gt;
+    valuesOf(html, 'data-action')
+      .map(descriptorTarget)
+      .filter(({ identifier, method }) =&gt; !registry.has(identifier) || !definesMethod(read(registry.get(identifier)), method))
+      .map(({ identifier, method }) =&gt; `${file}: ${identifier}#${method}`),
+  );
+
+  assert.deepEqual(broken, []);
+});</code></pre>
+</div>
+<p>Con las dos erratas de antes, el test las encuentra sin abrir un navegador:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">  + [
+  +   'pedidos.html: pending-cuont'
+  + ]
+  - []</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">  + [
+  +   'pedidos.html: orders#cancle'
+  + ]
+  - []</code></pre>
+</div>
+<p>Con el panel sin erratas, los cinco tests pasan en una o dos décimas de segundo. El coste es tan bajo que pueden correr en cada guardado. Cuando el proyecto crezca, <a href="tj-tests-de-arquitectura.html">Tests de arquitectura</a> enseña a añadir excepciones con fecha de caducidad (una regla que hoy no se cumple entera, pero cuya lista de excepciones solo puede encoger) y <a href="tj-cobertura-y-trinquetes.html">Cobertura y trinquetes</a> aplica la misma idea a la cobertura.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Stimulus 3.2.2 (la versión de npm en diciembre de 2026) y Node 26.15.0 (imagen <code>node:lts-bookworm-slim</code>). El silencio ante identificadores desconocidos y el mensaje de método inexistente son del 3.2.2; una versión futura podría avisar en consola, y el test seguiría siendo útil porque no depende de que alguien abra esa página.</p>
+  </div>
+</div>
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Cómo se degrada una estructura que parecía buena</p>
+    <p><strong>El cajón de sastre.</strong> Una carpeta de «comunes» o «utilidades» sin rango en el test acaba conteniendo de todo, incluido dominio, y se convierte en el atajo para saltarse la regla. Lo que no es core ni componente es de una pantalla.</p>
+    <p><strong>Llamar al controlador de otra pantalla.</strong> <code>getControllerForElementAndIdentifier</code> sobre un elemento de otra pantalla acopla igual que un import, pero el test de imports no lo ve. La documentación lo reserva para casos excepcionales; usa un evento.</p>
+    <p><strong>El componente con un <code>if</code> de dominio.</strong> <code>if (this.kindValue === 'orders')</code> dentro de la tabla genérica es dominio con otro disfraz. Ese comportamiento va en un adaptador.</p>
+    <p><strong>Renombrar un identificador con buscar y reemplazar en el JavaScript.</strong> Las plantillas del servidor, los correos HTML y los fragmentos que llegan por <code>fetch</code> también lo usan. Sin el test de registro, el error es silencioso.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Merece la pena cuando…</h4>
+    <ul>
+      <li>Pasas de unas decenas de controladores o hay varias personas tocando el mismo frontend</li>
+      <li>Tienes componentes que reutilizan varias pantallas</li>
+      <li>Usas un bus de eventos con nombres compartidos entre pantallas</li>
+      <li>Las plantillas viven en otro repositorio o las toca otro equipo: el contrato de identificadores es lo único que os une</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Es exceso cuando…</h4>
+    <ul>
+      <li>La web tiene cinco controladores que no comparten nada: una carpeta plana y un vistazo bastan</li>
+      <li>Todo el JavaScript es de una sola pantalla: las capas existen, pero no hay nada que proteger entre ellas</li>
+      <li>El proyecto es un prototipo que vivirá semanas</li>
+    </ul>
+  </div>
+</div>
+<p>Si dudas, empieza por el test de registro: es el más barato y el que caza los errores silenciosos. Las capas se pueden introducir después, con la regla de dependencias activada y la lista de excepciones del primer día.</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Tres capas: marco (<code>core/</code>), componentes genéricos con el armazón (<code>components/</code> y <code>shell/</code>) y pantallas en <code>features/&lt;dominio&gt;/</code>; las dependencias solo bajan y <code>application.js</code> es la única raíz que conoce a todos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las pantallas no se importan entre sí y los componentes no nombran el dominio: se comunican con eventos, adaptadores con nombre y values del servidor.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El identificador es un contrato público con las plantillas; sin bundler lo eliges tú, y un kebab-case corto que diga qué es envejece mejor que uno derivado de la ruta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Stimulus 3.2.2 ignora en silencio un <code>data-controller</code> desconocido y solo protesta por un método inexistente cuando alguien dispara la acción.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los nombres de evento de bus viven en un enum congelado con prefijo de aplicación y verbos en pasado.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un test con <code>node:fs</code> y <code>deepEqual(violaciones, [])</code> vigila capas, vocabulario, eventos y registro en milisegundos.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-controladores-delgados.html">
+              <small>← Anterior</small>
+              <b>Controladores delgados: lógica pura, partes y adaptadores</b>
+            </a>
+            <a href="st-compatibilidad-y-rendimiento.html" class="next">
+              <small>Siguiente →</small>
+              <b>Compatibilidad y rendimiento sin build: el listón del navegador, debounce y observers</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El ciclo de vida de un controlador Stimulus — MentorAI</title>
+    <meta name="description" content="Cuándo y en qué orden llama Stimulus a initialize, connect, disconnect y a los callbacks de values y targets, qué pasa cuando un elemento se mueve o se reemplaza, y cómo limpiar oyentes, timers y observers para no dejar fugas." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">El ciclo de vida de un controlador Stimulus</h1>
+        <p class="tutorial-hero__lead">
+          Un controlador no nace y muere una vez: se conecta y desconecta cada vez que su HTML entra o sale del documento, a veces con la misma instancia. Si no sabes cuándo ocurre cada cosa, acabas con oyentes duplicados, debounces que disparan sobre HTML que ya no está y atajos de teclado que dejan de funcionar.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            28 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#callbacks">Los callbacks y su orden real</a></li>
+            <li><a href="#asincronia">Asíncronos: una microtarea después</a></li>
+            <li><a href="#reconexion">La misma instancia vuelve</a></li>
+            <li><a href="#values-y-targets">Callbacks de values y targets</a></li>
+            <li><a href="#ejemplo">El buscador de pedidos, completo</a></li>
+            <li><a href="#limpieza">Qué hay que limpiar y cómo</a></li>
+            <li><a href="#fugas">Fugas y desconexiones repetidas</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-anatomia.html">la anatomía</a> viste qué declara un controlador. Ahora importa cuándo vive. El ejemplo es la búsqueda de la tabla de pedidos del panel: filtra con <em>debounce</em> mientras escribes, se enfoca con la tecla <code>/</code> desde cualquier parte de la página y cuenta las filas, incluidas las que llegan después. Las tres cosas tocan el ciclo de vida, y las tres se rompen de formas distintas si no limpias bien.</p>
+<h2 id="callbacks">
+            Los callbacks y su orden real
+            <a href="#callbacks" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Stimulus llama a estos métodos del controlador si existen:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Método</th><th>Cuándo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>initialize()</code></td><td>Una vez por instancia, al crearla</td></tr>
+      <tr><td><code>connect()</code></td><td>Cada vez que el elemento del controlador entra en el documento (o recibe el identificador en <code>data-controller</code>)</td></tr>
+      <tr><td><code>disconnect()</code></td><td>Cada vez que sale: se quita el elemento o un padre, se reemplaza con <code>innerHTML</code>, o se quita el identificador</td></tr>
+      <tr><td><code>[nombre]ValueChanged(value, previous)</code></td><td>Al conectar por primera vez y cada vez que cambia el atributo del value</td></tr>
+      <tr><td><code>[nombre]TargetConnected(element)</code></td><td>Cada vez que aparece un target de ese nombre</td></tr>
+      <tr><td><code>[nombre]TargetDisconnected(element)</code></td><td>Cada vez que desaparece</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Para ver el orden sin suponerlo, el laboratorio usa un controlador sonda que apunta cada llamada en un array, con un número de instancia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · controlador sonda (l4-probes.html)</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">let nextInstance = 1;
+
+application.register("probe", class extends Stimulus.Controller {
+  static targets = ["item"];
+  static values = { status: { type: String, default: "pending" } };
+
+  initialize() {
+    this.instance = nextInstance++;
+    window.log.push(`#${this.instance} initialize`);
+  }
+
+  statusValueChanged(value, previous) {
+    window.log.push(`#${this.instance} statusValueChanged(${value}, ${previous})`);
+  }
+
+  itemTargetConnected(element) {
+    window.log.push(`#${this.instance} itemTargetConnected(${element.id})`);
+  }
+
+  itemTargetDisconnected(element) {
+    window.log.push(`#${this.instance} itemTargetDisconnected(${element.id})`);
+  }
+
+  connect() {
+    window.log.push(`#${this.instance} connect`);
+  }
+
+  disconnect() {
+    window.log.push(`#${this.instance} disconnect`);
+  }
+});</code></pre>
+</div>
+<p>Con <code>&lt;div data-controller="probe" data-probe-status-value="shipped"&gt;</code> y un target dentro, esto es lo que registró Chromium al cargar la página, al cambiar el atributo del value, al añadir un segundo target y al quitar el elemento:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · orden registrado por la sonda #1 (extracto)</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">arranque: ["#1 initialize","#1 statusValueChanged(shipped, pending)","#1 itemTargetConnected(item-1)","#1 connect"]
+cambiar atributo value: ["#1 statusValueChanged(cancelled, shipped)"]
+anadir target: ["#1 itemTargetConnected(item-2)"]
+remove: ["#1 disconnect","#1 itemTargetDisconnected(item-1)","#1 itemTargetDisconnected(item-2)"]</code></pre>
+</div>
+<p>Al conectar, el orden es <strong>initialize → ValueChanged → TargetConnected → connect</strong>. Cuando llega <code>connect</code>, los values ya han avisado y los targets ya están. Al desconectar, el orden es <strong>disconnect → TargetDisconnected</strong>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">La referencia dice otra cosa sobre la desconexión</p>
+    <p>La página oficial de callbacks afirma que los <code>[nombre]TargetDisconnected()</code> se disparan antes que el <code>disconnect()</code> del controlador. En Stimulus 3.2.2 no es así, y no por azar: el código de <code>Context.disconnect</code> llama primero a <code>controller.disconnect()</code> y después detiene el observador de targets, que es quien emite los <code>TargetDisconnected</code>. Firefox 159 y WebKit 27.2 dan el mismo orden que Chromium, al conectar y al desconectar. No escribas un <code>disconnect</code> que dependa de que los targets ya se hayan despedido.</p>
+  </div>
+</div>
+<h2 id="asincronia">
+            Asíncronos: una microtarea después
+            <a href="#asincronia" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Stimulus se entera de los cambios del DOM con un <code>MutationObserver</code>, y los observers entregan sus avisos en una microtarea. Por eso nada del ciclo de vida ocurre en la misma línea que el cambio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · justo después de probe.remove() y tras una microtarea</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">{"synchronous":[],"afterMicrotask":["#1 disconnect","#1 itemTargetDisconnected(item-1)","#1 itemTargetDisconnected(item-2)"]}</code></pre>
+</div>
+<p>En el código de la aplicación casi nunca importa. Importa cuando escribes algo que inserta HTML y espera usar el controlador en la línea siguiente (todavía no existe), y en los tests: un test que inserta un fragmento y comprueba enseguida verá el controlador sin conectar. En el navegador basta con esperar una microtarea (<code>await Promise.resolve()</code>). En la suite sin navegador el problema cambia de forma: no hay <code>MutationObserver</code>, el montador llama a <code>connect</code> a mano y lo que hay que esperar es lo que <code>connect</code> deja en marcha; <a href="tj-asincronia-y-tiempo.html">asincronía y tiempo</a> lo resuelve con <code>await controller.connected</code> y con <code>flush</code> y <code>settle</code>.</p>
+<h2 id="reconexion">
+            La misma instancia vuelve
+            <a href="#reconexion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Stimulus guarda la instancia del controlador asociada al elemento. Si el <strong>mismo nodo</strong> sale y vuelve a entrar, recupera la instancia y vuelve a llamar a <code>connect</code>, pero no a <code>initialize</code>. Si el nodo es nuevo, aunque el HTML sea idéntico, hay instancia nueva. La sonda lo deja claro:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Qué le haces al elemento</th><th>Lo que registró la sonda</th><th>¿Instancia nueva?</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Moverlo a otro contenedor con <code>append</code></td><td><code>#1 disconnect</code>, <code>#1 itemTargetDisconnected</code>, <code>#1 itemTargetConnected</code>, <code>#1 connect</code></td><td>No</td></tr>
+      <tr><td>Quitarlo y volver a ponerlo</td><td>Lo mismo</td><td>No</td></tr>
+      <tr><td>Quitar <code>data-controller</code> y volver a ponerlo</td><td>Lo mismo</td><td>No</td></tr>
+      <tr><td>Reasignar el <code>innerHTML</code> del padre con el mismo HTML</td><td><code>#1 disconnect</code>…, <code>#4 initialize</code>, <code>#4 statusValueChanged(shipped, pending)</code>, <code>#4 itemTargetConnected</code>, <code>#4 connect</code></td><td>Sí (es la <code>#4</code> porque dos sondas anidadas de la misma página ya ocupaban la 2 y la 3)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>De ahí sale la regla que ordena todo lo demás: <strong>lo que hagas en <code>connect</code>, deshazlo en <code>disconnect</code>, y asume que los dos se repetirán</strong> sobre la misma instancia. <code>initialize</code> sirve para preparar lo que vale para toda la vida de la instancia (enlazar métodos, crear estructuras vacías), nunca para recursos que <code>disconnect</code> vaya a liberar.</p>
+<h2 id="values-y-targets">
+            Callbacks de values y targets
+            <a href="#values-y-targets" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>statusValueChanged</code> recibe el valor nuevo y el anterior, ya convertidos. Se llama antes de <code>connect</code> con el valor inicial, y luego cada vez que el atributo cambia: tras <code>setAttribute("data-probe-status-value", "cancelled")</code>, la sonda registró <code>statusValueChanged(cancelled, shipped)</code>. Dos detalles de su primera llamada:</p>
+<ul>
+  <li>Sin atributo y con default, se llama igualmente con el default y <code>previous</code> a <code>undefined</code>: <code>statusValueChanged(pending, undefined)</code>.</li>
+  <li>En ese caso, sin atributo, <strong>se repite en cada reconexión</strong>: el laboratorio vio <code>statusValueChanged(pending, undefined)</code> antes de cada <code>connect</code>. Con el atributo puesto, en cambio, una reconexión no lo vuelve a llamar. Escribe estos callbacks de forma que llamarlos dos veces con el mismo valor no haga daño.</li>
+</ul>
+<p>Los callbacks de targets brillan con HTML que llega después. La tabla de pedidos recibe filas nuevas (una página siguiente, un pedido que entra) y el contador tiene que enterarse sin que nadie lo llame. Con <code>rowTargetConnected</code> no hace falta que el código que inserta filas conozca al buscador. Una advertencia de la referencia: mientras se ejecuta uno de estos callbacks, Stimulus pausa su observador, así que si dentro añades o quitas otro target del mismo nombre, su callback no se dispara.</p>
+<p>¿Cuánto se usan de verdad? En el backoffice de unos 320 controladores, <code>connect</code> aparece en 234 y <code>disconnect</code> en 119, pero <code>*ValueChanged</code> solo en 5 y <code>*TargetConnected</code> en 2. El equipo prefiere estado explícito en <code>connect</code> y en los métodos de acción, y en algún caso el controlador llama a mano a su propio <code>ValueChanged</code> desde <code>connect</code>. Son útiles, pero no son la herramienta por defecto.</p>
+<h2 id="ejemplo">
+            El buscador de pedidos, completo
+            <a href="#ejemplo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · l4-pedidos.html</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Panel de la tienda · pedidos&lt;/title&gt;
+  &lt;script src="/vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+  &lt;script type="module" src="/assets/js/application-orders.js"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;section id="orders" data-controller="order-search" data-order-search-delay-value="300"&gt;
+    &lt;label for="order-query"&gt;Buscar pedido (atajo: /)&lt;/label&gt;
+    &lt;input id="order-query" type="search" data-order-search-target="query" data-action="order-search#search"&gt;
+    &lt;p data-order-search-target="count" aria-live="polite"&gt;&lt;/p&gt;
+    &lt;table&gt;
+      &lt;tbody&gt;
+        &lt;tr data-order-search-target="row"&gt;&lt;td&gt;#1041&lt;/td&gt;&lt;td&gt;Marcos Ibáñez&lt;/td&gt;&lt;td&gt;Pendiente&lt;/td&gt;&lt;/tr&gt;
+        &lt;tr data-order-search-target="row"&gt;&lt;td&gt;#1042&lt;/td&gt;&lt;td&gt;Lucía Martín&lt;/td&gt;&lt;td&gt;Enviado&lt;/td&gt;&lt;/tr&gt;
+        &lt;tr data-order-search-target="row"&gt;&lt;td&gt;#1043&lt;/td&gt;&lt;td&gt;Lucía Martín&lt;/td&gt;&lt;td&gt;Cancelado&lt;/td&gt;&lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+  &lt;/section&gt;
+  &lt;aside id="sidebar"&gt;&lt;/aside&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_search_controller.js</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+const SEARCH_SHORTCUT = "/";
+
+export default class extends Controller {
+  static targets = ["query", "row", "count"];
+  static values = { delay: { type: Number, default: 300 } };
+
+  connect() {
+    this.listeners = new AbortController();
+    document.addEventListener("keydown", (event) =&gt; this.focusOnShortcut(event), { signal: this.listeners.signal });
+  }
+
+  disconnect() {
+    this.listeners.abort();
+    clearTimeout(this.pendingSearch);
+  }
+
+  search() {
+    clearTimeout(this.pendingSearch);
+    this.pendingSearch = setTimeout(() =&gt; this.filter(), this.delayValue);
+  }
+
+  rowTargetConnected(row) {
+    this.applyQuery(row);
+    this.updateCount();
+  }
+
+  rowTargetDisconnected() {
+    this.updateCount();
+  }
+
+  filter() {
+    this.rowTargets.forEach((row) =&gt; this.applyQuery(row));
+    this.updateCount();
+  }
+
+  applyQuery(row) {
+    const query = this.queryTarget.value.trim().toLowerCase();
+
+    row.hidden = !row.textContent.toLowerCase().includes(query);
+  }
+
+  updateCount() {
+    const visibleRows = this.rowTargets.filter((row) =&gt; !row.hidden).length;
+
+    this.countTarget.textContent = `${visibleRows} pedidos`;
+  }
+
+  focusOnShortcut(event) {
+    if (event.key !== SEARCH_SHORTCUT || event.target === this.queryTarget) {
+      return;
+    }
+
+    event.preventDefault();
+    this.queryTarget.focus();
+  }
+}</code></pre>
+</div>
+<p>Lo que hace con el ciclo de vida:</p>
+<ul>
+  <li><code>connect</code> crea un <code>AbortController</code> nuevo y engancha el atajo <code>/</code> en <code>document</code> con su <code>signal</code>. <code>disconnect</code> llama a <code>abort()</code>, que quita ese oyente y cualquier otro que hayas registrado con la misma señal.</li>
+  <li><code>search</code> reinicia un temporizador en cada tecla (el debounce) y <code>disconnect</code> lo cancela: si el usuario escribe y la tabla desaparece antes de 300 ms, el filtro no se ejecuta sobre HTML que ya no está.</li>
+  <li><code>rowTargetConnected</code> aplica la búsqueda actual a cada fila nueva y actualiza el contador, así que una fila que llega con un filtro puesto entra ya filtrada.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de la comprobación con Playwright</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">pedidos contador inicial: 3 pedidos
+foco tras /: order-query
+a los 100 ms: 3 pedidos
+a los 500 ms: 2 pedidos
+fila nueva por TargetConnected: 2 pedidos
+debounce cortado al desconectar: 2 pedidos
+atajo tras desconectar: foco: BODY
+consola pedidos: []</code></pre>
+</div>
+<p>Línea a línea: el contador sale de los tres <code>rowTargetConnected</code> iniciales; <code>/</code> enfoca el buscador; con «lucía» escrito, a los 100 ms aún no ha filtrado y a los 500 ms sí; una fila de otra clienta entra oculta y el contador sigue en 2; al teclear «marcos» y quitar la sección 50 ms después, el filtro pendiente no llega a ejecutarse (seguiría en 1 si lo hubiera hecho); y con la sección fuera, <code>/</code> ya no hace nada.</p>
+<h2 id="limpieza">
+            Qué hay que limpiar y cómo
+            <a href="#limpieza" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo lo que tu controlador engancha <strong>fuera de su propio elemento</strong>, o que sigue vivo por su cuenta, sobrevive a la desconexión si no lo quitas tú:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Recurso</th><th>Se crea en <code>connect</code> con…</th><th>Se libera en <code>disconnect</code> con…</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Oyente en <code>window</code> o <code>document</code></td><td><code>addEventListener(…, { signal })</code></td><td><code>abort()</code> o <code>removeEventListener</code> con la misma función</td></tr>
+      <tr><td>Temporizador</td><td><code>setTimeout</code>, <code>setInterval</code></td><td><code>clearTimeout</code>, <code>clearInterval</code></td></tr>
+      <tr><td>Observer</td><td><code>new ResizeObserver(…)</code>, <code>IntersectionObserver</code>, <code>MutationObserver</code></td><td><code>observer.disconnect()</code></td></tr>
+      <tr><td>Petición en curso</td><td><code>fetch(url, { signal })</code></td><td><code>abort()</code>, y tratar el <code>AbortError</code></td></tr>
+      <tr><td>Instancia de una biblioteca (un selector de fechas, un gráfico)</td><td><code>new Libreria(this.element)</code></td><td>Su <code>destroy()</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Lo que vive dentro del elemento (oyentes puestos con <code>data-action</code> sobre hijos, los propios targets) no necesita limpieza: Stimulus quita sus acciones al desconectar, incluidas las de <code>@window</code> y <code>@document</code>. Tienes tres formas de enganchar el atajo, de más a menos preferible:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · 1. declarativo: Stimulus pone y quita el oyente</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="html">&lt;section data-controller="order-search"
+         data-action="keydown@document-&gt;order-search#focusOnShortcut"&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · 2. AbortController creado en connect</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">connect() {
+  this.listeners = new AbortController();
+  document.addEventListener("keydown", (event) =&gt; this.focusOnShortcut(event), { signal: this.listeners.signal });
+}
+
+disconnect() {
+  this.listeners.abort();
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · 3. bind en connect y la misma referencia en disconnect</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">connect() {
+  this.onKeydown = this.focusOnShortcut.bind(this);
+  document.addEventListener("keydown", this.onKeydown);
+}
+
+disconnect() {
+  document.removeEventListener("keydown", this.onKeydown);
+}</code></pre>
+</div>
+<p>La declarativa es la que menos puede fallar: no hay nada que olvidar, y el laboratorio comprobó que tras quitar el elemento una tecla ya no llega al método. El <code>AbortController</code> gana cuando enganchas varios oyentes, o un <code>fetch</code>, y quieres soltarlos todos con una llamada. El <code>bind</code> es el patrón más extendido en código existente (en el backoffice de 320 controladores hay unos 150 <code>addEventListener</code> frente a 142 <code>removeEventListener</code>, y solo 5 módulos usan <code>AbortController</code>), y su punto débil es la referencia: <code>removeEventListener</code> necesita exactamente la misma función que se añadió, y un <code>this.focusOnShortcut.bind(this)</code> escrito dos veces produce dos funciones distintas.</p>
+<h2 id="fugas">
+            Fugas y desconexiones repetidas
+            <a href="#fugas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una fuga en Stimulus rara vez se nota como memoria: se nota como comportamiento duplicado. El laboratorio montó cuatro versiones del mismo atajo, desconectó y reconectó cada elemento dos veces, y pulsó una tecla una sola vez:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · las tres variantes imperativas</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">application.register("leaky", class extends Stimulus.Controller {
+  connect() {
+    document.addEventListener("keydown", () =&gt; { window.shortcutHits.leaky += 1; });
+  }
+});
+
+application.register("initialize-abort", class extends Stimulus.Controller {
+  initialize() {
+    this.listeners = new AbortController();
+  }
+
+  connect() {
+    document.addEventListener("keydown", () =&gt; { window.shortcutHits.initializeAbort += 1; }, { signal: this.listeners.signal });
+  }
+
+  disconnect() {
+    this.listeners.abort();
+  }
+});
+
+application.register("connect-abort", class extends Stimulus.Controller {
+  connect() {
+    this.listeners = new AbortController();
+    document.addEventListener("keydown", () =&gt; { window.shortcutHits.connectAbort += 1; }, { signal: this.listeners.signal });
+  }
+
+  disconnect() {
+    this.listeners.abort();
+  }
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · una tecla tras dos reconexiones</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">una tecla tras dos reconexiones: {"leaky":3,"initializeAbort":0,"connectAbort":1,"declarative":1}</code></pre>
+</div>
+<ul>
+  <li><strong><code>leaky</code></strong>: tres conexiones, tres oyentes vivos, tres ejecuciones por tecla. En la tabla de pedidos serían tres filtros por pulsación, o tres peticiones.</li>
+  <li><strong><code>initialize-abort</code></strong>: el fallo silencioso. El <code>AbortController</code> se creó una vez en <code>initialize</code>; el primer <code>disconnect</code> lo abortó, y un oyente añadido con una señal ya abortada no se añade. Desde la primera reconexión, el atajo no funciona y nadie ve un error.</li>
+  <li><strong><code>connect-abort</code></strong> y la <strong>declarativa</strong>: una ejecución, como debe ser.</li>
+</ul>
+<p>Hay otra repetición que conviene aguantar: <code>disconnect</code> llamado dos veces seguidas. Stimulus no lo hace (siempre alterna <code>connect</code> y <code>disconnect</code>), pero en un test sin el framework nadie alterna por ti: el montador de <a href="tj-montar-controladores.html">montar controladores</a> solo llama a <code>connect</code>, y <code>disconnect</code> lo llamas tú, como hace el test «desconectar cancela la búsqueda pendiente» de <a href="tj-asincronia-y-tiempo.html">asincronía y tiempo</a>, sobre otra versión de <code>order_search_controller.js</code> que pide los resultados al servidor en vez de filtrar las filas de la página. Si un test lo llama dos veces, la limpieza no debe fallar. Llamar dos veces a <code>abort()</code> o a <code>clearTimeout</code> no da error (comprobado en Node 26), así que el buscador aguanta. Lo que no aguantaría es un <code>disconnect</code> sin <code>connect</code> previo, porque <code>this.listeners</code> sería <code>undefined</code>; si tu controlador puede llegar ahí, <code>this.listeners?.abort()</code>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos del ciclo de vida</p>
+    <p><strong>Recursos en <code>initialize</code> que se liberan en <code>disconnect</code></strong>: funciona hasta la primera reconexión. <strong>Oyentes en <code>document</code> sin quitar</strong>: el comportamiento se duplica en cada reconexión. <strong>Un debounce sin <code>clearTimeout</code> en <code>disconnect</code></strong>: el callback se ejecuta sobre un elemento que ya no está y, si hace <code>fetch</code>, pide algo que nadie va a pintar. <strong><code>bind</code> repetido</strong> en <code>addEventListener</code> y <code>removeEventListener</code>: no quita nada. <strong>Usar el controlador justo después de insertar su HTML</strong>: aún no está conectado. Y <strong>confiar en que <code>TargetDisconnected</code> llega antes que <code>disconnect</code></strong>, como dice la referencia: en 3.2.2 llega después.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Orden de callbacks comprobado contra <strong>Stimulus 3.2.2</strong> (código de <code>dist/stimulus.js</code> y ejecución en Chromium 159, Firefox 159 y WebKit 27.2 con Playwright 1.65.1), en diciembre de 2026. La discrepancia con la referencia sobre <code>TargetDisconnected</code> y la repetición de <code>ValueChanged</code> con default al reconectar son detalles de esta versión: si actualizas, vuelve a pasar la sonda.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Quieres…</th><th>Ponlo en</th><th>Por qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Enlazar métodos o preparar estructuras vacías</td><td><code>initialize</code></td><td>Vale para toda la vida de la instancia, aunque se reconecte</td></tr>
+      <tr><td>Oyentes globales, timers, observers, bibliotecas, peticiones</td><td><code>connect</code>, con su pareja en <code>disconnect</code></td><td>La instancia puede reconectarse varias veces</td></tr>
+      <tr><td>Escuchar eventos de <code>window</code> o <code>document</code></td><td><code>data-action</code> con <code>@window</code> / <code>@document</code></td><td>Stimulus los quita solo</td></tr>
+      <tr><td>Reaccionar a un atributo que cambia desde fuera</td><td><code>[nombre]ValueChanged</code>, idempotente</td><td>Se llama al conectar y en cada cambio</td></tr>
+      <tr><td>Reaccionar a HTML que llega después</td><td><code>[nombre]TargetConnected</code></td><td>El código que inserta no tiene que conocer al controlador</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Cuándo no: si un controlador no engancha nada fuera de su elemento, no escribas <code>disconnect</code> por simetría; un método vacío solo es ruido. Y si un callback de value o target te obliga a razonar sobre el orden de llamadas para que funcione, probablemente quieres estado explícito: leer en <code>connect</code> y actualizar en la acción que lo cambia.</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Al conectar: initialize → ValueChanged → TargetConnected → connect. Al desconectar, en 3.2.2: disconnect → TargetDisconnected, al revés de lo que dice la referencia.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Todo ocurre una microtarea después del cambio del DOM, porque Stimulus escucha con un MutationObserver.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El mismo nodo que sale y vuelve conserva su instancia (connect sí, initialize no); un nodo nuevo por <code>innerHTML</code> crea otra.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Lo que haces en connect lo deshaces en disconnect: oyentes globales, timers, observers, peticiones y bibliotecas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Prefiere <code>@window</code>/<code>@document</code> en <code>data-action</code>; si no, un <code>AbortController</code> creado en connect, nunca en initialize.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las fugas se ven como comportamiento duplicado; una limpieza bien hecha aguanta reconexiones y desconexiones repetidas.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-anatomia.html">
+              <small>← Anterior</small>
+              <b>Anatomía de un controlador Stimulus</b>
+            </a>
+            <a href="st-eventos-y-comunicacion.html" class="next">
+              <small>Siguiente →</small>
+              <b>Eventos y comunicación entre controladores</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

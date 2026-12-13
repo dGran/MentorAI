@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Montar un controlador Stimulus sin Stimulus — MentorAI</title>
+    <meta name="description" content="Un montador de unas cien líneas que da a un controlador lo que espera del framework (targets, values, dispatch, eventos de acción) para probar sus métodos en Node sin navegador, y cómo cubrir lo que no emula." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Montar un controlador Stimulus sin Stimulus</h1>
+        <p class="tutorial-hero__lead">
+          Un controlador Stimulus espera que alguien le prepare el terreno, le enlace sus targets y le llame a connect. En los tests ese alguien eres tú, con un montador pequeño que imita solo el contrato que el controlador usa.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            35 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#contrato">Lo que un controlador espera del framework</a></li>
+            <li><a href="#clase-base">La clase base vacía y el await import</a></li>
+            <li><a href="#mount">mount() por dentro</a></li>
+            <li><a href="#acciones">Fabricar el evento de una acción</a></li>
+            <li><a href="#ejemplo">Ejemplo completo: el cupón del carrito</a></li>
+            <li><a href="#lo-que-no-emula">Lo que no emula, y cómo probarlo igualmente</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="tj-dom-minimo.html">el DOM mínimo</a> ya puedes pintar HTML en Node y buscar elementos en él. Falta lo que convierte ese HTML en un controlador vivo: alguien que cree la instancia, le diga cuál es su elemento, le enlace <code>this.codeTarget</code> y <code>this.urlValue</code> y le llame a <code>connect()</code>. En el navegador eso lo hace Stimulus. En los tests lo vas a hacer tú, con un montador de unas cien líneas.</p>
+
+<h2 id="contrato">
+            Lo que un controlador espera del framework
+            <a href="#contrato" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un controlador no habla con Stimulus: habla con <code>this</code>. Lee <code>this.element</code>, <code>this.codeTarget</code>, <code>this.cartIdValue</code>, llama a <code>this.dispatch(...)</code> y recibe en sus métodos de acción un evento con <code>params</code>. Todo eso lo pone el framework antes de que tu código se ejecute. Si en el test lo pones tú, con la misma forma, el controlador no nota la diferencia.</p>
+<p>La idea es la misma que la de <a href="test-doubles.html">cualquier doble</a>: no necesitas el colaborador real, necesitas algo que cumpla su contrato en lo que tu código usa. Stimulus trae observadores de mutaciones, enrutado de eventos, outlets y un ciclo de vida completo; un controlador típico usa una fracción de eso.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Lo que usa el controlador</th><th>Lo pone Stimulus con</th><th>En el montador</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>this.element</code>, <code>this.identifier</code></td><td>El contexto del controlador</td><td>Propiedades fijas al montar</td></tr>
+      <tr><td><code>xTarget</code>, <code>xTargets</code>, <code>hasXTarget</code></td><td>Getters generados desde <code>static targets</code></td><td>Los mismos getters, buscando en el elemento</td></tr>
+      <tr><td><code>xValue</code>, <code>hasXValue</code></td><td>Getters y setters sobre <code>data-*-value</code></td><td>Los mismos, con las conversiones de Stimulus copiadas</td></tr>
+      <tr><td><code>this.dispatch()</code></td><td>Método de la clase <code>Controller</code></td><td>Una función con la misma firma</td></tr>
+      <tr><td>Evento con <code>params</code></td><td>El enrutado de <code>data-action</code></td><td>Un objeto que fabrica el test</td></tr>
+      <tr><td><code>connect()</code></td><td>El observador de <code>data-controller</code></td><td>Una llamada directa al montar</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>En el backoffice real de unos 320 controladores que inspira este curso, 330 ficheros de test montan controladores así, con un montador de 133 líneas. Es deliberadamente un <strong>montador</strong>, no un runtime: no intenta ser Stimulus, intenta que el controlador crea que está en Stimulus.</p>
+
+<h2 id="clase-base">
+            La clase base vacía y el <code>await import</code>
+            <a href="#clase-base" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Sin bundler, un controlador no importa Stimulus de npm: lo toma del global que deja la build UMD cargada con un <code>&lt;script&gt;</code> clásico (lo cuenta <a href="st-sin-bundler.html">Stimulus sin bundler</a>). Tras los <code>import</code>, la primera línea ejecutable del módulo es esta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/coupon_controller.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+import { normalizeCouponCode } from './coupon_code.js';
+
+const { Controller } = window.Stimulus;</code></pre>
+</div>
+<p>Esa línea se ejecuta <strong>al evaluar el módulo</strong>, no al instanciar la clase. En Node no hay <code>window</code>, así que el truco tiene dos partes: el test instala el <a href="tj-dom-minimo.html">DOM mínimo</a> con <code>installDom()</code> y le cuelga un <code>window.Stimulus</code> cuyo <code>Controller</code> es una clase vacía (el DOM mínimo no lo pone: no sabe nada de Stimulus), y el controlador se importa <strong>después</strong>. Lo natural sería escribirlo así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · el orden que parece correcto y no lo es</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import { installDom } from '../test/support/mini-dom.mjs';
+import CouponController from '#app/features/cart/coupon_controller.js';
+
+installDom();
+window.Stimulus = { Controller: class {} };</code></pre>
+</div>
+<p>Y falla antes de llegar a ningún test:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de node --test</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">file:///app/assets/js/features/cart/coupon_controller.js:4
+const { Controller } = window.Stimulus;
+                       ^
+
+ReferenceError: window is not defined</code></pre>
+</div>
+<p>Los <code>import</code> estáticos se resuelven y evalúan antes que cualquier línea del fichero que los contiene, da igual dónde los escribas. El controlador se evalúa cuando todavía no existe ni <code>window</code> ni, por tanto, <code>window.Stimulus</code>. La salida es un <code>import()</code> dinámico con <em>top-level await</em>, que sí respeta el orden del fichero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/coupon_controller.test.mjs (cabecera)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount, action } from '../../support/mini-stimulus.mjs';
+import { fakeFetch } from '../../support/fake-fetch.mjs';
+
+const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: CouponController } = await import('#app/features/cart/coupon_controller.js');</code></pre>
+</div>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Top-level await en los tests, aunque producción lo prohíba</p>
+    <p>El backoffice real prohíbe el <em>top-level await</em> en el código del navegador porque su navegador mínimo no lo soporta, y lo vigila con un test (lo verás en <a href="tj-tests-de-arquitectura.html">los tests de arquitectura</a>). En los tests no hay ese límite: corren en Node, que lo soporta en módulos ES. Son 627 <code>await import(</code> repartidos en 491 ficheros.</p>
+  </div>
+</div>
+<p>Como la clase base está vacía, la instancia nace sin nada de lo que el controlador espera: ni <code>element</code>, ni targets, ni <code>dispatch</code>. Eso lo pone <code>mount()</code>.</p>
+
+<h2 id="mount">
+            mount() por dentro
+            <a href="#mount" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>mount(Clase, identificador, elemento, opciones)</code> crea la instancia, le fija <code>element</code>, <code>identifier</code> y <code>application</code>, le define targets, values y <code>dispatch</code>, y llama a <code>connect()</code>. Lo que devuelva <code>connect()</code> lo guarda en <code>controller.connected</code>, para poder esperar un <code>async connect()</code> (lo usa <a href="tj-asincronia-y-tiempo.html">la lección de asincronía</a>).</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.mjs (mount)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">export function mount(ControllerClass, identifier, element, { connect = true, application = emptyApplication() } = {}) {
+  const controller = new ControllerClass();
+  Object.defineProperties(controller, {
+    element: { value: element },
+    identifier: { value: identifier },
+    application: { value: application },
+  });
+  defineTargets(controller, ControllerClass);
+  defineValues(controller, ControllerClass);
+  defineDispatch(controller);
+
+  if (connect) controller.connected = controller.connect?.();
+
+  return controller;
+}</code></pre>
+</div>
+<h3>Targets: la herencia suma y el anidado no cuenta</h3>
+<p>Dos detalles separan un montador que funciona de uno que miente. El primero: Stimulus <strong>suma</strong> los <code>static targets</code> de toda la cadena de herencia, así que una subclase que declara <code>['empty']</code> sigue teniendo los <code>['item']</code> de su padre. El segundo: un target pertenece al controlador más cercano con ese identificador. Si un <code>order-list</code> contiene otro <code>order-list</code>, los targets del de dentro no son del de fuera. Stimulus lo resuelve comprobando que <code>closest('[data-controller~="id"]')</code> sea el propio elemento, y el montador hace lo mismo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.mjs (targets)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">function defineTargets(controller, ControllerClass) {
+  const { element, identifier } = controller;
+  const isOwned = (candidate) =&gt; candidate.closest(`[data-controller~="${identifier}"]`) === element;
+  const findAll = (name) =&gt; {
+    const selector = `[data-${identifier}-target~="${name}"]`;
+    const inside = element.querySelectorAll(selector);
+    return (element.matches(selector) ? [element, ...inside] : [...inside]).filter(isOwned);
+  };
+  const missing = (name) =&gt; {
+    throw new Error(`Missing target element "${name}" for "${identifier}" controller`);
+  };
+
+  for (const name of inheritedTargets(ControllerClass)) {
+    Object.defineProperties(controller, {
+      [`${name}Target`]: { get: () =&gt; findAll(name)[0] ?? missing(name) },
+      [`${name}Targets`]: { get: () =&gt; findAll(name) },
+      [`has${capitalize(name)}Target`]: { get: () =&gt; findAll(name).length &gt; 0 },
+    });
+  }
+}</code></pre>
+</div>
+<p>El mensaje de error del target que falta es literalmente el de Stimulus 3.2.2 (<code>Missing target element "x" for "id" controller</code>). No es por estética: si un test falla por un target ausente, el mensaje te dice lo mismo que te diría la consola del navegador.</p>
+<h3>Values: copia las conversiones, no las inventes</h3>
+<p>Los values son la parte donde es más fácil equivocarse imitando de memoria. Las conversiones de abajo están copiadas del código de Stimulus 3.2.2 (<code>dist/stimulus.js</code>), y tienen sorpresas:</p>
+<ul>
+  <li><strong>Boolean</strong>: es <code>false</code> solo si el atributo vale <code>"0"</code> o <code>"false"</code> (sin distinguir mayúsculas). Un atributo vacío, <code>data-coupon-applied-value=""</code>, se lee como <code>true</code>.</li>
+  <li><strong>Number</strong>: quita los guiones bajos antes de convertir, así que <code>"1_000"</code> es 1000.</li>
+  <li><strong>Array</strong> y <strong>Object</strong>: <code>JSON.parse</code> del atributo.</li>
+  <li><strong>hasXValue</strong> es verdadero si el atributo existe <em>o</em> si el value declara un <code>default</code> propio.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.mjs (conversiones)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">const READERS = {
+  Array: (raw) =&gt; JSON.parse(raw),
+  Boolean: (raw) =&gt; !(raw === '0' || raw.toLowerCase() === 'false'),
+  Number: (raw) =&gt; Number(raw.replace(/_/g, '')),
+  Object: (raw) =&gt; JSON.parse(raw),
+  String: (raw) =&gt; raw,
+};</code></pre>
+</div>
+<p>Con esa tabla, cada value es un getter que lee el atributo <code>data-&lt;id&gt;-&lt;nombre-en-kebab&gt;-value</code> y un setter que lo escribe, igual que en Stimulus: <code>this.appliedValue = true</code> deja <code>data-coupon-applied-value="true"</code> en el HTML, y un test puede afirmar sobre cualquiera de los dos.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.mjs (values)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">function defineValues(controller, ControllerClass) {
+  const { element, identifier } = controller;
+
+  for (const [name, definition] of inheritedValues(ControllerClass)) {
+    const type = typeof definition === 'function' ? definition : definition.type;
+    const hasCustomDefault = typeof definition === 'object' &amp;&amp; 'default' in definition;
+    const attribute = `data-${identifier}-${kebab(name)}-value`;
+    const fallback = () =&gt; (hasCustomDefault ? definition.default : DEFAULTS[type.name]());
+    const write = (value) =&gt; (typeof value === 'object' ? JSON.stringify(value) : String(value));
+
+    Object.defineProperties(controller, {
+      [`${name}Value`]: {
+        get: () =&gt; (element.hasAttribute(attribute) ? READERS[type.name](element.getAttribute(attribute)) : fallback()),
+        set: (value) =&gt; (value === undefined ? element.removeAttribute(attribute) : element.setAttribute(attribute, write(value))),
+      },
+      [`has${capitalize(name)}Value`]: { get: () =&gt; element.hasAttribute(attribute) || hasCustomDefault },
+    });
+  }
+}</code></pre>
+</div>
+<p>El montador tiene sus propios tests, como el DOM mínimo. Son baratos y son la única forma de que, cuando alguien lo toque, no empiece a mentir en silencio a todos los ficheros que lo usan:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.test.mjs (extracto)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('un target de un controlador anidado del mismo nombre no es mío', () =&gt; {
+  const controller = setup(`
+    &lt;section data-controller="order-list"&gt;
+      &lt;p data-order-list-target="item"&gt;#1042&lt;/p&gt;
+      &lt;div data-controller="order-list"&gt;
+        &lt;p data-order-list-target="item"&gt;#1043&lt;/p&gt;
+      &lt;/div&gt;
+    &lt;/section&gt;`);
+
+  assert.deepEqual(controller.itemTargets.map((item) =&gt; item.textContent), ['#1042']);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/support/mini-stimulus.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ los targets suman los de toda la cadena de herencia (4.11711ms)
+✔ un target de un controlador anidado del mismo nombre no es mío (2.646809ms)
+✔ un target que falta lanza el mismo error que Stimulus (0.397461ms)
+✔ los values convierten como Stimulus y usan su default (0.204126ms)
+✔ dispatch emite un evento con prefijo, burbujeante y cancelable (0.57992ms)
+✔ action fabrica el evento con params y apunta preventDefault (0.347961ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0</code></pre>
+</div>
+
+<h2 id="acciones">
+            Fabricar el evento de una acción
+            <a href="#acciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En el navegador, <code>data-action="cancel-order#cancel"</code> hace que Stimulus escuche el clic, tome el evento real del DOM, le añada <code>params</code> y llame a <code>cancel(event)</code>. Los <code>params</code> salen de los atributos <code>data-cancel-order-*-param</code> del elemento de la acción, y Stimulus los convierte con <code>JSON.parse</code> si puede: <code>"1042"</code> llega como el número 1042, y un SKU como <code>"TAZA-01"</code> llega como texto.</p>
+<p>En el test no hay enrutado: llamas al método directamente con un evento fabricado. <code>action()</code> devuelve un objeto con la forma que el controlador lee (<code>currentTarget</code>, <code>target</code>, <code>params</code>, <code>detail</code>) y un <code>preventDefault()</code> que deja constancia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-stimulus.mjs (action)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">export function action(currentTarget, { params = {}, target = currentTarget, type = 'click', detail = null, ...rest } = {}) {
+  return {
+    type,
+    currentTarget,
+    target,
+    params,
+    detail,
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {},
+    ...rest,
+  };
+}</code></pre>
+</div>
+<p>Los <code>params</code> se los pasas ya convertidos, tal y como llegarían. Si el controlador espera un número y en el test le pasas <code>'1042'</code>, estás probando un caso que en producción no ocurre. En el backoffice real hay 1.163 llamadas a <code>action(</code>: es la forma estándar de ejecutar un método de acción.</p>
+
+<h2 id="ejemplo">
+            Ejemplo completo: el cupón del carrito
+            <a href="#ejemplo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El controlador del cupón del panel de la tienda lee el código, lo normaliza con una función pura (la lógica que <a href="tj-logica-pura.html">ya sacaste fuera</a>), lo envía, enseña el resultado, se marca como aplicado, anuncia el descuento (en céntimos, formateado con <code>formatEuros</code> de <code>core/money.js</code> solo al pintarlo) con el evento <code>coupon:applied</code> y, si hay un resumen del carrito conectado como outlet, le pasa el total nuevo. No es el mismo fichero que el <code>coupon_controller.js</code> del <a href="st-eventos-y-comunicacion.html">curso de Stimulus</a>, que no habla con el servidor y delega el cálculo en el carrito: aquí es el servidor quien decide el descuento.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/coupon_controller.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+import { normalizeCouponCode } from './coupon_code.js';
+
+const { Controller } = window.Stimulus;
+
+const MESSAGES = Object.freeze({
+  EMPTY: 'Escribe un código de cupón.',
+  REJECTED: 'Ese cupón no existe o ha caducado.',
+  FAILED: 'No hemos podido aplicar el cupón. Inténtalo de nuevo.',
+});
+
+export default class CouponController extends Controller {
+  static targets = ['code', 'message'];
+  static values = { url: String, cartId: Number, applied: Boolean };
+  static outlets = ['cart-summary'];
+
+  async apply(event) {
+    event.preventDefault();
+    const code = normalizeCouponCode(this.codeTarget.value);
+
+    if (code === '') {
+      this.showMessage(MESSAGES.EMPTY);
+      return;
+    }
+
+    const body = new URLSearchParams({ cart_id: String(this.cartIdValue), code });
+    const response = await fetch(this.urlValue, { method: 'POST', body });
+
+    if (!response.ok) {
+      this.showMessage(MESSAGES.FAILED);
+      return;
+    }
+
+    const result = await response.json();
+
+    if (!result.accepted) {
+      this.showMessage(MESSAGES.REJECTED);
+      return;
+    }
+
+    this.appliedValue = true;
+    this.showMessage(`Cupón ${code} aplicado: -${formatEuros(result.discount)}`);
+    this.dispatch('applied', { detail: { code, discount: result.discount } });
+
+    if (this.hasCartSummaryOutlet) this.cartSummaryOutlet.showTotal(result.total);
+  }
+
+  showMessage(text) {
+    this.messageTarget.textContent = text;
+    this.messageTarget.hidden = false;
+  }
+}</code></pre>
+</div>
+<p>El test sigue el patrón fijo de los 330 ficheros del backoffice: DOM instalado arriba, controlador importado después, y una función <code>setup()</code> que pinta el HTML (una copia reducida de la plantilla del servidor), instala los dobles y monta. Cada test cambia solo lo que le importa a través de las opciones de <code>setup()</code>. El <code>fakeFetch</code> que sustituye al <code>fetch</code> real se construye en <a href="tj-dobles-a-mano.html">la lección de dobles a mano</a>; aquí basta saber que contesta según una tabla de rutas y apunta cada llamada.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/coupon_controller.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount, action } from '../../support/mini-stimulus.mjs';
+import { fakeFetch } from '../../support/fake-fetch.mjs';
+
+const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: CouponController } = await import('#app/features/cart/coupon_controller.js');
+
+const ACCEPTED = { json: { accepted: true, discount: 510, total: 4590 } };
+
+function setup({ code = 'verano10', applied = false, reply = ACCEPTED } = {}) {
+  dom.document.body.replaceChildren();
+  const element = dom.html(`
+    &lt;form data-controller="coupon"
+          data-coupon-url-value="/carrito/cupon"
+          data-coupon-cart-id-value="73"
+          data-coupon-applied-value="${applied}"&gt;
+      &lt;input data-coupon-target="code" value="${code}"&gt;
+      &lt;p data-coupon-target="message" hidden&gt;&lt;/p&gt;
+      &lt;button type="submit"&gt;Aplicar&lt;/button&gt;
+    &lt;/form&gt;`);
+  const calls = fakeFetch([['POST /carrito/cupon', reply]]);
+  const controller = mount(CouponController, 'coupon', element);
+  return { controller, element, calls };
+}
+
+test('aplicar envía el código normalizado y el id del carrito', async () =&gt; {
+  const { controller, element, calls } = setup({ code: '  verano10 ' });
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'POST');
+  assert.deepEqual(calls[0].params, { cart_id: '73', code: 'VERANO10' });
+});
+
+test('un cupón aceptado lo anuncia y marca el carrito como con cupón', async () =&gt; {
+  const { controller, element } = setup();
+  const announced = [];
+  element.addEventListener('coupon:applied', (event) =&gt; announced.push(event.detail));
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.match(controller.messageTarget.textContent, /^Cupón VERANO10 aplicado: -5,10\s€$/);
+  assert.equal(controller.messageTarget.hidden, false);
+  assert.equal(controller.appliedValue, true);
+  assert.deepEqual(announced, [{ code: 'VERANO10', discount: 510 }]);
+});
+
+test('sin código avisa y no pide nada al servidor', async () =&gt; {
+  const { controller, element, calls } = setup({ code: '   ' });
+  const submit = action(element, { type: 'submit' });
+
+  await controller.apply(submit);
+
+  assert.equal(submit.defaultPrevented, true);
+  assert.equal(calls.length, 0);
+  assert.equal(controller.messageTarget.textContent, 'Escribe un código de cupón.');
+});
+
+test('un cupón rechazado avisa sin marcar el carrito', async () =&gt; {
+  const { controller, element } = setup({ reply: { json: { accepted: false } } });
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.equal(controller.messageTarget.textContent, 'Ese cupón no existe o ha caducado.');
+  assert.equal(controller.appliedValue, false);
+});
+
+test('si el servidor falla, pide que se reintente', async () =&gt; {
+  const { controller, element } = setup({ reply: { status: 500 } });
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.equal(controller.messageTarget.textContent, 'No hemos podido aplicar el cupón. Inténtalo de nuevo.');
+});
+
+test('con el resumen del carrito conectado, le pasa el total nuevo', async () =&gt; {
+  const { controller, element } = setup();
+  const totals = [];
+  Object.defineProperties(controller, {
+    hasCartSummaryOutlet: { value: true },
+    cartSummaryOutlet: { value: { showTotal: (total) =&gt; totals.push(total) } },
+  });
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.deepEqual(totals, [4590]);
+});
+
+test('los values leen los atributos con el tipo de Stimulus', () =&gt; {
+  const { controller } = setup({ applied: false });
+
+  assert.equal(controller.urlValue, '/carrito/cupon');
+  assert.equal(controller.cartIdValue, 73);
+  assert.equal(controller.appliedValue, false);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/features/cart/coupon_controller.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ aplicar envía el código normalizado y el id del carrito (41.420935ms)
+✔ un cupón aceptado lo anuncia y marca el carrito como con cupón (1.092382ms)
+✔ sin código avisa y no pide nada al servidor (0.269126ms)
+✔ un cupón rechazado avisa sin marcar el carrito (0.97584ms)
+✔ si el servidor falla, pide que se reintente (0.294294ms)
+✔ con el resumen del carrito conectado, le pasa el total nuevo (0.484753ms)
+✔ los values leen los atributos con el tipo de Stimulus (0.135542ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0</code></pre>
+</div>
+<p>Fíjate en lo que afirman los tests: el texto que ve el usuario, el atributo <code>hidden</code>, la petición que sale (método y parámetros ya decodificados) y el evento que escucharía otro controlador. Ninguno mira variables internas del controlador. Es lo mismo que pide <a href="tests-que-no-estorban.html">un test que no estorba</a>: si mañana reescribes <code>apply()</code> por dentro, estos tests siguen valiendo.</p>
+
+<h2 id="lo-que-no-emula">
+            Lo que no emula, y cómo probarlo igualmente
+            <a href="#lo-que-no-emula" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un montador pequeño deja cosas fuera a propósito. Lo importante es saber cuáles y tener una respuesta para cada una.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>No emula</th><th>Cómo se prueba igualmente</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>El enrutado de <code>data-action</code></td><td>Llamando al método; y un test de contrato que lee la plantilla y comprueba que cada acción apunta a un método que existe</td></tr>
+      <tr><td>Outlets</td><td>Inyectándolos con <code>Object.defineProperties</code>: <code>xOutlet</code> y <code>hasXOutlet</code></td></tr>
+      <tr><td><code>initialize</code>, <code>*ValueChanged</code>, <code>*TargetConnected</code></td><td>Llamándolos a mano en el orden de Stimulus, o mejor, no depender de ellos para lo esencial</td></tr>
+      <tr><td>HTML que llega después (observador de mutaciones)</td><td>Montando a mano el controlador del fragmento nuevo</td></tr>
+      <tr><td>Classes (<code>static classes</code>)</td><td>Añadiéndolas al montador el día que un test las necesite</td></tr>
+    </tbody>
+  </table>
+</div>
+<h3>data-action: un test de contrato sobre la plantilla</h3>
+<p>Que <code>apply()</code> funcione no sirve de nada si la plantilla dice <code>coupon#aplicar</code>. Ese error no lo ve ningún test de controlador, porque ninguno pasa por el HTML del servidor. Lo ve un test que lee la plantilla como texto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · templates/cart/coupon.html</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="html">&lt;form data-controller="coupon"
+      data-coupon-url-value="/carrito/cupon"
+      data-coupon-cart-id-value="&lt;?= $cart-&gt;id ?&gt;"
+      data-coupon-cart-summary-outlet="#cart-summary"
+      data-action="coupon#apply"&gt;
+  &lt;label for="coupon-code"&gt;Código de cupón&lt;/label&gt;
+  &lt;input id="coupon-code" data-coupon-target="code" data-action="keydown.enter-&gt;coupon#apply"&gt;
+  &lt;p data-coupon-target="message" hidden&gt;&lt;/p&gt;
+  &lt;button type="submit"&gt;Aplicar&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/coupon_template.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { installDom } from '../../support/mini-dom.mjs';
+
+installDom();
+window.Stimulus = { Controller: class {} };
+const { default: CouponController } = await import('#app/features/cart/coupon_controller.js');
+
+const template = readFileSync(new URL('../../../templates/cart/coupon.html', import.meta.url), 'utf8');
+const ACTION_DESCRIPTOR = /(?:[\w.:@-]+-&gt;)?coupon#(\w+)/g;
+
+test('cada data-action de la plantilla apunta a un método que existe', () =&gt; {
+  const methods = [...template.matchAll(ACTION_DESCRIPTOR)].map(([, method]) =&gt; method);
+  const missing = methods.filter((method) =&gt; typeof CouponController.prototype[method] !== 'function');
+
+  assert.ok(methods.length &gt; 0, 'la plantilla no declara ninguna acción de coupon');
+  assert.deepEqual(missing, []);
+});
+
+test('cada target de la plantilla está declarado en el controlador', () =&gt; {
+  const used = [...template.matchAll(/data-coupon-target="([^"]+)"/g)].flatMap(([, names]) =&gt; names.split(/\s+/));
+  const undeclared = used.filter((name) =&gt; !CouponController.targets.includes(name));
+
+  assert.deepEqual(undeclared, []);
+});</code></pre>
+</div>
+<p>Con la plantilla rota (<code>keydown.enter-&gt;coupon#aplicar</code>), el fallo dice exactamente qué sobra:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/features/cart/coupon_template.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">test at test/features/cart/coupon_template.test.mjs:13:1
+✖ cada data-action de la plantilla apunta a un método que existe (2.431807ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'aplicar'
+  + ]
+  - []</code></pre>
+</div>
+<p>Construir la lista de lo que está mal y afirmar <code>deepEqual(lista, [])</code> es el estilo que desarrolla <a href="tj-tests-de-arquitectura.html">la lección de tests de arquitectura</a>, que lo aplica a todo el repositorio a la vez (capas, registro de controladores, contratos de plantillas). Con ese mismo patrón, este contrato de <code>data-action</code> se extiende a todas las plantillas en cuanto tengas más de una.</p>
+<h3>Outlets: inyectar el colaborador</h3>
+<p>El test del cupón ya lo hace: define <code>hasCartSummaryOutlet</code> y <code>cartSummaryOutlet</code> en la instancia con un objeto que apunta lo que recibe. El controlador no sabe si el outlet lo enlazó Stimulus o el test, y lo que se prueba es la conversación: «cuando el cupón entra, el resumen recibe el total».</p>
+<h3>Callbacks: llámalos tú, en el orden de Stimulus</h3>
+<p>Stimulus llama a <code>initialize()</code> al crear el controlador. Al conectarlo, y <strong>antes</strong> de <code>connect()</code>, llama a <code>*ValueChanged</code> por cada value (con el valor del atributo o su default) y a <code>*TargetConnected</code> por cada target que ya está. Si tu controlador depende de eso, monta con <code>{ connect: false }</code> y llama tú a esos métodos en ese orden antes de <code>connect()</code>. En el backoffice real esto casi no hace falta: hay 234 <code>connect</code> frente a 5 <code>*ValueChanged</code>, porque el estado explícito en <code>connect</code> y en las acciones es más fácil de seguir y de probar.</p>
+<h3>Comprobarlo una vez contra el Stimulus real</h3>
+<p>El montador imita; conviene comprobar al menos una vez que la imitación es fiel. Este mismo controlador, cargado con la build UMD de Stimulus 3.2.2 en Chromium (Playwright 1.65.1), rellenando el campo y pulsando «Aplicar», dio esto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · el cupón con Stimulus real en Chromium</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">POST recibido: cart_id=73&amp;code=VERANO10
+mensaje: Cupón VERANO10 aplicado: -5,10 €
+applied value: true
+eventos: [{"code":"VERANO10","discount":510}]
+url tras enviar: http://localhost:8123/</code></pre>
+</div>
+<p>Los mismos parámetros, el mismo mensaje, el mismo evento, y el formulario no navegó porque <code>preventDefault()</code> hizo su trabajo. Para vigilar el enrutado real de forma continua, un par de recorridos con <a href="tests-e2e-playwright.html">Playwright</a> sobre las pantallas críticas cubren lo que el montador no ve; <a href="tj-lo-que-no-cubre.html">lo que este enfoque no cubre</a> entra en ese reparto.</p>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al montar controladores</p>
+    <ul>
+  <li><strong>Importar el controlador con <code>import</code> estático.</strong> Se evalúa antes que <code>installDom()</code> y revienta con <code>window is not defined</code>. Siempre <code>await import</code> después.</li>
+  <li><strong>Un montador que convierte distinto que Stimulus.</strong> Si tu Boolean trata <code>""</code> como <code>false</code>, tus tests pasan y producción hace otra cosa. Copia las conversiones del código fuente y prueba el montador.</li>
+  <li><strong>Pasar <code>params</code> como texto cuando Stimulus los daría como número.</strong> El test prueba un caso que no existe.</li>
+  <li><strong>Olvidar el alcance de los targets.</strong> Sin el filtro de <code>closest</code>, un componente anidado roba los targets del de fuera y el test pasa con el elemento equivocado.</li>
+  <li><strong>Hacer crecer el montador hacia un runtime.</strong> Cada pieza que añades (observadores, enrutado) es código que también puede equivocarse. Añade solo lo que algún test usa.</li>
+</ul>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0 (imagen <code>node:lts-bookworm-slim</code>) y Stimulus 3.2.2, la última publicada en npm en diciembre de 2026. Los mensajes de error, las conversiones de values y la firma de <code>dispatch</code> están copiados de <code>dist/stimulus.js</code> de esa versión: si actualizas Stimulus, vuelve a compararlos.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Monta el controlador cuando…</h4>
+    <ul>
+      <li>Quieres probar lo que hace un método de acción con el DOM, las peticiones y los eventos</li>
+      <li>El controlador ya delega la lógica en funciones puras y lo que queda es la conversación con el HTML</li>
+      <li>No hay build ni dependencias, y no quieres introducirlas solo para testear</li>
+      <li>Necesitas cientos de tests de controlador que corran en milisegundos</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Busca otra cosa cuando…</h4>
+    <ul>
+      <li>La regla es de negocio pura: va en una función y se prueba sin montar nada</li>
+      <li>Lo que importa es el enrutado real, el foco o el layout: eso es de Playwright</li>
+      <li>Solo quieres un método suelto con colaboradores falsos: <code>new Controller()</code> más <code>Object.assign</code> basta (el backoffice real lo hace unas 90 veces)</li>
+      <li>El controlador vive de callbacks automáticos y observadores: replantea el diseño o prueba en navegador</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un controlador habla con <code>this</code>, no con Stimulus: si el test le pone <code>element</code>, targets, values y <code>dispatch</code> con la misma forma, no nota la diferencia.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La clase base vacía va en <code>window.Stimulus</code> y el controlador se importa después con <code>await import</code>: los <code>import</code> estáticos se evalúan antes que el resto del fichero.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Copia del código fuente de Stimulus las conversiones de values, la suma de targets por herencia y el alcance de los anidados, y prueba el montador.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los métodos de acción se llaman directamente con un evento fabricado que trae <code>params</code> ya convertidos y apunta <code>preventDefault()</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Lo que el montador no emula se cubre de otra forma: contrato sobre la plantilla para <code>data-action</code>, outlets inyectados, callbacks llamados a mano y unos pocos recorridos en navegador real.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-dom-minimo.html">
+              <small>← Anterior</small>
+              <b>Un DOM mínimo hecho a mano: lo justo para probar sin navegador</b>
+            </a>
+            <a href="tj-dobles-a-mano.html" class="next">
+              <small>Siguiente →</small>
+              <b>Dobles hechos a mano: espías, fetch falso y diálogos que contestan</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
