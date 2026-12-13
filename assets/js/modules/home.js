@@ -1,11 +1,3 @@
-/* ============================================================
-   MentorAI — Portada: dashboard de inicio, buscador y stats del hero
-   Cruza manifiesto + Reading + Progress + cursos y pinta cuatro bloques:
-   seguir viendo, novedades, destacados y el curso en marcha. Usa tarjetas
-   propias (ancla simple), sin acoplarse al cableado del catálogo.
-   Sin dependencias. Funciona por file://. Parte de window.MentorAI.
-   ============================================================ */
-
 (function () {
   "use strict";
 
@@ -26,9 +18,9 @@
   const MIN_PERCENT = 5;
   const DONE_PERCENT = 90;
   const SHELF_LIMIT = 4;
-  const SHELVES = ["home-start", "home-continue", "home-new", "home-popular", "home-route"];
-
-  /* ---------- Datos ---------- */
+  const IDS = { HERO: "home-hero", PATHS: "home-paths", PALETTE_BUTTON: "home-search" };
+  const COMPACT_HERO_CLASS = "hero--compact";
+  const SHORTCUT_LABEL_SELECTOR = "[data-palette-shortcut]";
 
   const publishedTutorials = () =>
     (window.ACADEMIA_TUTORIALS ?? []).filter((tutorial) => tutorial.status !== "soon");
@@ -41,8 +33,6 @@
       ? course.modules.flatMap((module) => module.lessons ?? [])
       : course.lessons ?? [];
 
-  /* ---------- Tarjetas ---------- */
-
   function metaHtml(tutorial) {
     const { escapeHtml, Icons } = MentorAI;
 
@@ -51,17 +41,13 @@
     }${escapeHtml(tutorial.level)}</span>`;
   }
 
-  function miniCardHtml(tutorial, fragmento) {
+  function miniCardHtml(tutorial) {
     const { escapeHtml, Icons } = MentorAI;
-
-    const cuerpo = fragmento
-      ? `<p class="mini-card__desc mini-card__desc--match">${fragmento}</p>`
-      : `<p class="mini-card__desc">${escapeHtml(tutorial.description)}</p>`;
 
     return `<a class="mini-card" href="${escapeHtml(tutorial.href)}">
       <span class="mini-card__icon">${Icons.for(tutorial.icon)}</span>
       <h4 class="mini-card__title">${escapeHtml(tutorial.title)}</h4>
-      ${cuerpo}
+      <p class="mini-card__desc">${escapeHtml(tutorial.description)}</p>
       <div class="mini-card__meta">${metaHtml(tutorial)}</div>
     </a>`;
   }
@@ -78,8 +64,6 @@
       <div class="continue-card__bar"><span style="width:${percent}%"></span></div>
     </a>`;
   }
-
-  /* ---------- Estanterías ---------- */
 
   function fillShelf(id, title, subtitle, inner) {
     const host = document.getElementById(id);
@@ -233,147 +217,42 @@
 
     const map = manifestMap();
     const list = publishedTutorials();
+    const hasActivity = hasLearnerActivity();
+    const startRoutes = hasActivity ? [] : START_ROUTES;
 
-    renderStart();
+    renderHero(hasActivity);
+    renderStart(startRoutes);
+    renderPaths(startRoutes);
     renderContinue(map);
     renderNew(list);
     renderPopular(list);
     renderRoute(map);
   }
 
-  const lessonCount = (course) => (course.lessons ?? (course.modules ?? []).flatMap((module) => module.lessons)).length;
-
-  function collectionCardHtml(item, href, kind, detail) {
-    const { escapeHtml, Icons } = MentorAI;
-
-    return `<a class="mini-card" href="${href}">
-      <span class="mini-card__icon">${Icons.for(item.icon)}</span>
-      <h4 class="mini-card__title">${escapeHtml(item.title)}</h4>
-      <p class="mini-card__desc">${escapeHtml(item.summary ?? "")}</p>
-      <div class="mini-card__meta"><span>${kind} · ${detail}</span></div>
-    </a>`;
-  }
-
-  function collectionCards(groups) {
-    const { PATH, COURSE } = MentorAI.SearchEngine.KINDS;
-    const paths = groups[PATH].map((result) => result.item);
-    const courses = groups[COURSE].map((result) => result.item);
-
-    return [
-      ...paths.map((path) =>
-        collectionCardHtml(path, `rutas.html#ruta-${encodeURIComponent(path.slug)}`, "Ruta", `${path.steps.length} pasos`)
-      ),
-      ...courses.map((course) =>
-        collectionCardHtml(course, `curso.html?slug=${encodeURIComponent(course.slug)}`, "Curso", `${lessonCount(course)} lecciones`)
-      ),
-    ];
-  }
-
-  function announce(mensaje) {
-    const status = document.getElementById("home-search-status");
-
-    if (status) status.textContent = mensaje;
-  }
-
-  function applySearch() {
-    const input = document.getElementById("home-search");
-    const host = document.getElementById("home-results");
-
-    if (!input || !host) return;
-
-    const { escapeHtml, Search, SearchEngine } = MentorAI;
-    const term = input.value.trim();
-    const found = SearchEngine.search(term);
-
-    if (found.terms.length === 0) {
-      host.hidden = true;
-      host.innerHTML = "";
-      announce("");
-      render();
-      return;
-    }
-
-    for (const id of SHELVES) {
-      hideShelf(id);
-    }
-
-    const groups = SearchEngine.groupByKind(found.results);
-    const colecciones = collectionCards(groups);
-    const tutoriales = groups[SearchEngine.KINDS.TUTORIAL];
-    const enContenido = tutoriales.filter((result) => result.isContentMatch);
-    const total = colecciones.length + tutoriales.length;
-
-    host.hidden = false;
-
-    if (total === 0) {
-      const buscando = !Search.estaListo();
-
-      announce(buscando ? "Buscando dentro del contenido…" : `Sin resultados para ${term}`);
-      host.innerHTML = `<header class="shelf__head"><div>
-          <h3 class="shelf__title">${buscando ? "Buscando dentro del contenido…" : "Sin resultados"}</h3>
-          <p class="shelf__sub">${
-            buscando
-              ? "Nada en los títulos. Mirando dentro de los tutoriales."
-              : `Nada coincide con “${escapeHtml(term)}”. Prueba con otra palabra.`
-          }</p>
-        </div></header>`;
-      return;
-    }
-
-    announce(`${total} ${total === 1 ? "coincidencia" : "coincidencias"} para ${term}`);
-
-    const resultados = [
-      ...colecciones,
-      ...tutoriales.map(({ item, isContentMatch }) =>
-        miniCardHtml(item, isContentMatch ? Search.fragmento(item.slug, found) : "")
-      ),
-    ].join("");
-
-    host.innerHTML = `<header class="shelf__head"><div>
-        <h3 class="shelf__title">Resultados</h3>
-        <p class="shelf__sub">${total} ${
-          total === 1 ? "coincidencia" : "coincidencias"
-        } para “${escapeHtml(term)}”${
-          colecciones.length ? ` · ${colecciones.length} entre rutas y cursos` : ""
-        }${
-          enContenido.length ? ` · ${enContenido.length} dentro del contenido` : ""
-        }</p>
-      </div></header>
-      <div class="rail">${resultados}</div>`;
-  }
-
-  function initSearch() {
-    const input = document.getElementById("home-search");
-
-    if (input && !document.getElementById("home-search-status")) {
-      const status = document.createElement("p");
-
-      status.id = "home-search-status";
-      status.className = "visually-hidden";
-      status.setAttribute("role", "status");
-      input.closest("form")?.insertAdjacentElement("afterend", status);
-    }
-
-    input?.addEventListener("input", applySearch);
-    MentorAI.Search.alBuscar(input, applySearch);
-  }
-
   function hasLearnerActivity() {
     return MentorAI.Progress.count() > 0 || MentorAI.Reading.list().length > 0;
   }
 
-  function renderStart() {
+  function renderHero(isCompact) {
+    document.getElementById(IDS.HERO)?.classList.toggle(COMPACT_HERO_CLASS, isCompact);
+  }
+
+  function renderPaths(startRoutes) {
+    MentorAI.Paths?.renderHome({ excludedSlugs: startRoutes.map((route) => route.slug) });
+  }
+
+  function renderStart(startRoutes) {
     const host = document.getElementById("home-start");
     const paths = window.MENTORAI_PATHS;
 
     if (!host || !Array.isArray(paths) || !MentorAI.Paths) return;
 
-    if (hasLearnerActivity()) {
+    if (startRoutes.length === 0) {
       host.hidden = true;
       return;
     }
 
-    const cards = START_ROUTES.map(({ slug, reason }) => {
+    const cards = startRoutes.map(({ slug, reason }) => {
       const path = paths.find((candidate) => candidate.slug === slug);
 
       if (!path) return "";
@@ -389,9 +268,17 @@
     host.hidden = false;
   }
 
-  /* ---------- Contadores del hero ----------
-     Viven en index.html; el catálogo está en su propia página, así que el
-     conteo se fija aquí y no depende de Catalog.render. */
+  function initPaletteButton() {
+    const button = document.getElementById(IDS.PALETTE_BUTTON);
+
+    if (!button) return;
+
+    const { label, keys } = MentorAI.PaletteView.shortcut();
+
+    button.setAttribute("aria-keyshortcuts", keys);
+    button.querySelector(SHORTCUT_LABEL_SELECTOR).textContent = label;
+    button.addEventListener("click", () => MentorAI.SearchPalette.open({ returnFocusTo: button }));
+  }
 
   function initHeroStat() {
     const published = document.querySelector("[data-stat-published]");
@@ -421,8 +308,6 @@
     }
   }
 
-  /* ---------- API pública ---------- */
-
-  MentorAI.Home = { render, initSearch };
+  MentorAI.Home = { render, initPaletteButton };
   MentorAI.initHeroStat = initHeroStat;
 })();

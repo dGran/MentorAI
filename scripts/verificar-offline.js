@@ -459,13 +459,14 @@ async function main() {
 
     const busqueda = await sesion.evaluar(`
       (function () {
-        var input = document.getElementById("home-search");
+        document.getElementById("home-search").click();
+        var input = document.getElementById("search-palette-input");
         input.value = "cerebro dividido";
         input.dispatchEvent(new Event("input"));
         return new Promise(function (ok) {
           setTimeout(function () {
             ok("indice=" + (window.MENTORAI_SEARCH ? "SI" : "NO") +
-               " resultados=" + document.querySelectorAll("#home-results .mini-card").length);
+               " resultados=" + document.querySelectorAll("#search-palette-list .search-palette__match").length);
           }, 3500);
         });
       })()
