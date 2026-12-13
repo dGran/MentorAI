@@ -128,6 +128,26 @@ test("the fragments only highlight what the engine counts as a match: año does 
   assert.deepEqual([...highlighted.filter((word) => !word.includes("año"))], []);
 });
 
+test("every lesson fragment of a one or two character query has a mark, even inside a long token without spaces", () => {
+  const { SearchEngine, Search } = MentorAI;
+  const characters = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
+  const queries = [...characters, ...characters.flatMap((first) => characters.map((second) => `${first}${second}`))];
+  const withoutMark = queries.flatMap((query) => {
+    const found = SearchEngine.search(query);
+
+    return found.results
+      .filter(({ kind }) => kind === SearchEngine.KINDS.TUTORIAL)
+      .filter(({ item, isContentMatch }) => {
+        const fragment = Search.fragmento(item.slug, found);
+
+        return (isContentMatch || fragment !== "") && !fragment.includes("<mark>");
+      })
+      .map(({ item }) => `${query} ${item.slug}`);
+  });
+
+  assert.deepEqual([...withoutMark], []);
+});
+
 test("año only finds lessons with ñ", () => {
   const withoutEnye = run("año").tutorials.filter((slug) => {
     const item = published.find((candidate) => candidate.slug === slug);
