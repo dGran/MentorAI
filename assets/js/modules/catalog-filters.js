@@ -213,6 +213,13 @@
     });
 
     MentorAI.Search.alBuscar(input, apply);
+
+    const requestedQuery = new URLSearchParams(window.location.search).get(MentorAI.PaletteResults.QUERY_PARAM);
+
+    if (!requestedQuery) return;
+
+    input.value = requestedQuery;
+    input.dispatchEvent(new Event("input"));
   }
 
   function wireBookmarks(filtersEl) {
