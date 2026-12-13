@@ -45,9 +45,24 @@ function fakeElement() {
   };
 }
 
-function loadHome(storedEntries = {}) {
+function fakePaletteButton() {
+  const attributes = {};
+  const listeners = {};
+  const shortcutLabel = { textContent: "" };
+
+  return {
+    attributes,
+    shortcutLabel,
+    setAttribute: (name, value) => (attributes[name] = value),
+    querySelector: (selector) => (selector === "[data-palette-shortcut]" ? shortcutLabel : null),
+    addEventListener: (type, listener) => (listeners[type] = listener),
+    click: () => listeners.click?.(),
+  };
+}
+
+function loadHome(storedEntries = {}, { paletteButton = null } = {}) {
   const entries = new Map(Object.entries(storedEntries).map(([key, value]) => [key, JSON.stringify(value)]));
-  const elements = {};
+  const elements = paletteButton ? { "home-search": paletteButton } : {};
   const sandbox = {
     console,
     ACADEMIA_TUTORIALS: TUTORIALS,
@@ -65,7 +80,7 @@ function loadHome(storedEntries = {}) {
 
   sandbox.MentorAI.Home.render();
 
-  return elements;
+  return { elements, MentorAI: sandbox.MentorAI };
 }
 
 const routeSlugsIn = (element) => [...element.innerHTML.matchAll(/href="rutas\.html#ruta-([^"]+)"/g)].map((match) => match[1]);
@@ -75,27 +90,55 @@ const WITH_A_LESSON_DONE = { [PROGRESS_KEY]: ["git-ramas"] };
 const WITH_A_READING_IN_PROGRESS = { [READING_KEY]: { "sql-joins": { percent: 40, updatedAt: 1 } } };
 
 test("a reader without activity keeps the full hero", () => {
-  assert.equal(loadHome(WITHOUT_ACTIVITY)["home-hero"].classList.contains(COMPACT_HERO_CLASS), false);
+  assert.equal(loadHome(WITHOUT_ACTIVITY).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), false);
 });
 
 test("a reader with a lesson done gets the compact hero", () => {
-  assert.equal(loadHome(WITH_A_LESSON_DONE)["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
+  assert.equal(loadHome(WITH_A_LESSON_DONE).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
 });
 
 test("a reader with a reading in progress gets the compact hero", () => {
-  assert.equal(loadHome(WITH_A_READING_IN_PROGRESS)["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
+  assert.equal(loadHome(WITH_A_READING_IN_PROGRESS).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
 });
 
 test("without activity, the Rutas shelf leaves out the routes that «Empieza aquí» already shows", () => {
-  const elements = loadHome(WITHOUT_ACTIVITY);
+  const { elements } = loadHome(WITHOUT_ACTIVITY);
 
   assert.deepEqual(routeSlugsIn(elements["home-start"]), START_ROUTE_SLUGS);
   assert.deepEqual(routeSlugsIn(elements["home-paths"]), [OTHER_ROUTE_SLUG]);
 });
 
 test("with activity, «Empieza aquí» is hidden and the Rutas shelf shows every route", () => {
-  const elements = loadHome(WITH_A_LESSON_DONE);
+  const { elements } = loadHome(WITH_A_LESSON_DONE);
 
   assert.equal(elements["home-start"].hidden, true);
   assert.deepEqual(routeSlugsIn(elements["home-paths"]), [OTHER_ROUTE_SLUG, ...START_ROUTE_SLUGS]);
+});
+
+function initPaletteButtonWith(shortcut) {
+  const button = fakePaletteButton();
+  const { MentorAI } = loadHome(WITHOUT_ACTIVITY, { paletteButton: button });
+  const openings = [];
+
+  MentorAI.PaletteView = { shortcut: () => shortcut };
+  MentorAI.SearchPalette = { open: (options) => openings.push(options) };
+  MentorAI.Home.initPaletteButton();
+
+  return { button, openings };
+}
+
+test("the home search button opens the palette and gives the focus back to the button on close", () => {
+  const { button, openings } = initPaletteButtonWith({ label: "Ctrl K", keys: "Control+K /" });
+
+  button.click();
+
+  assert.equal(openings.length, 1);
+  assert.equal(openings[0].returnFocusTo, button);
+});
+
+test("the home search button shows and announces the shortcut of the platform", () => {
+  const { button } = initPaletteButtonWith({ label: "⌘K", keys: "Meta+K /" });
+
+  assert.equal(button.shortcutLabel.textContent, "⌘K");
+  assert.equal(button.attributes["aria-keyshortcuts"], "Meta+K /");
 });

@@ -135,12 +135,15 @@
     return lessonsOf(course).some((slug) => MentorAI.Progress.has(slug) || readSlugs.has(slug));
   }
 
+  function hasFailedExam(course) {
+    return statusOf(course).state === "failed";
+  }
+
   function examsWorthShowing(courses) {
     const readSlugs = new Set(MentorAI.Reading.list().map((entry) => entry.slug));
-    const isFailed = (course) => statusOf(course).state === "failed";
 
     return courses
-      .filter((course) => isStarted(course, readSlugs) || isFailed(course))
+      .filter((course) => isStarted(course, readSlugs) || hasFailedExam(course))
       .sort((first, second) => HOME_ORDER[statusOf(first).state] - HOME_ORDER[statusOf(second).state]);
   }
 

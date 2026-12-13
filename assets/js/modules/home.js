@@ -18,7 +18,7 @@
   const MIN_PERCENT = 5;
   const DONE_PERCENT = 90;
   const SHELF_LIMIT = 4;
-  const IDS = { HERO: "home-hero", PATHS: "home-paths", PALETTE_BUTTON: "home-search" };
+  const IDS = { HERO: "home-hero", PALETTE_BUTTON: "home-search" };
   const COMPACT_HERO_CLASS = "hero--compact";
   const SHORTCUT_LABEL_SELECTOR = "[data-palette-shortcut]";
 

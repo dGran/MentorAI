@@ -465,13 +465,14 @@ async function main() {
         input.dispatchEvent(new Event("input"));
         return new Promise(function (ok) {
           setTimeout(function () {
-            ok("indice=" + (window.MENTORAI_SEARCH ? "SI" : "NO") +
+            ok("abierta=" + document.getElementById("search-palette").open +
+               " indice=" + (window.MENTORAI_SEARCH ? "SI" : "NO") +
                " resultados=" + document.querySelectorAll("#search-palette-list .search-palette__match").length);
           }, 3500);
         });
       })()
     `);
-    anotar("buscador full-text sin servidor", busqueda, !busqueda.includes("resultados=0"));
+    anotar("buscador full-text sin servidor", busqueda, busqueda.includes("abierta=true") && !busqueda.includes("resultados=0"));
 
     const movil = await medirDesbordesMoviles(sesion);
     const problemasMoviles = [...movil.sinPintar.map((vista) => `sin pintar: ${vista}`), ...movil.desbordes];
