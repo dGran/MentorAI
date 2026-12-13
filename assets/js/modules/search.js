@@ -8,6 +8,9 @@
   const MINIMO_PARA_PREFIJO_EN_CUERPO = 3;
   const CARACTER_DE_PALABRA = /[a-z0-9ñ_-]/;
   const UNIONES = /[-_]/g;
+  const UNION_OPCIONAL = "[-_]?";
+  const SIN_LETRA_ANTES = "(?<![a-z0-9ñ])";
+  const SIN_LETRA_DESPUES = "(?![a-z0-9ñ])";
 
   let promesaDeCarga = null;
 
@@ -139,6 +142,14 @@
     return { desde, hasta };
   }
 
+  function tramosDeLaPalabra(texto, desde, hasta) {
+    return MentorAI.wordSpans(texto.slice(desde, hasta)).map((tramo) => ({
+      ...tramo,
+      start: tramo.start + desde,
+      end: tramo.end + desde,
+    }));
+  }
+
   function tramosAlrededorDeLaRaiz(texto, termino) {
     const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
     const tramos = [];
@@ -146,17 +157,25 @@
 
     while (posicion !== -1) {
       const { desde, hasta } = palabraQueContiene(comparable, posicion, posicion + termino.stem.length);
-      const desplazados = MentorAI.wordSpans(texto.slice(desde, hasta)).map((tramo) => ({
-        ...tramo,
-        start: tramo.start + desde,
-        end: tramo.end + desde,
-      }));
 
-      tramos.push(...desplazados);
+      tramos.push(...tramosDeLaPalabra(texto, desde, hasta));
       posicion = comparable.indexOf(termino.stem, hasta);
     }
 
     return tramos;
+  }
+
+  const soloCuentaEnteroEnElCuerpo = (termino) => termino.text.length < MINIMO_PARA_PREFIJO_EN_CUERPO;
+
+  function tramosDeLaPalabraCorta(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+    const entera = new RegExp(`${SIN_LETRA_ANTES}${[...termino.text].join(UNION_OPCIONAL)}${SIN_LETRA_DESPUES}`, "g");
+
+    return Array.from(comparable.matchAll(entera), (coincidencia) => {
+      const { desde, hasta } = palabraQueContiene(comparable, coincidencia.index, coincidencia.index + coincidencia[0].length);
+
+      return tramosDeLaPalabra(texto, desde, hasta);
+    }).flat();
   }
 
   function puedeEstarUnidoConGuiones(texto, termino) {
@@ -167,6 +186,8 @@
 
   function tramosDelTermino(texto, termino) {
     if (!termino.isPlainWord) return tramosDeSimbolo(texto, termino);
+
+    if (soloCuentaEnteroEnElCuerpo(termino)) return tramosQueCoinciden(tramosDeLaPalabraCorta(texto, termino), termino);
 
     const candidatos = tramosAlrededorDeLaRaiz(texto, termino);
     const encontrados = tramosQueCoinciden(candidatos, termino);
@@ -188,7 +209,7 @@
 
     const exactos = [...porTipo[WHOLE], ...porTipo[END]];
 
-    if (exactos.length > 0 || termino.text.length < MINIMO_PARA_PREFIJO_EN_CUERPO) return exactos;
+    if (exactos.length > 0 || soloCuentaEnteroEnElCuerpo(termino)) return exactos;
 
     return porTipo[PREFIX];
   }
