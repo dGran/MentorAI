@@ -3804,7 +3804,7 @@ window.MENTORAI_CHECKS = {
   "gk-behat-primeros-pasos": [
     { id: "cb0e107", q: "¿Qué configuración lee Behat 4?",
       o: ["Un behat.yml en la raíz del proyecto", "Un behat.php que devuelve un objeto Config", "Las anotaciones @Given de los docblocks"], a: 1,
-      w: "Behat 4 eliminó la configuración YAML y las anotaciones; solo behat.php y atributos." },
+      w: "Behat 4 eliminó la configuración YAML y las anotaciones; solo lee configuración en PHP (behat.php o behat.dist.php) y atributos." },
     { id: "cb0e108", q: "¿Qué código de salida devuelve Behat 4.1.1 si hay pasos indefinidos y ninguno fallido, sin opciones?",
       o: ["0, salvo que añadas --strict", "1, porque un paso indefinido es un fallo", "2, el código reservado para indefinidos"], a: 0,
       w: "Indefinidos y pendientes devuelven 0 sin --strict; con --strict, 1." },

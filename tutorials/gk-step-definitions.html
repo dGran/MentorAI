@@ -167,7 +167,7 @@ Característica: Cupones de descuento
       Y Ana pasa por caja
       Entonces el envío cuesta 4,95 €</code></pre>
 </div>
-<p>El dominio crece con un <code>Cupon</code> (de porcentaje o de importe fijo, con fecha de caducidad), la excepción <code>CuponRechazado</code> con los dos motivos de rechazo, y un <code>Carrito</code> que acepta un cupón y calcula el envío sobre el importe ya descontado. <code>Dinero</code> gana <code>restar()</code> y <code>porcentaje()</code>, que redondea los céntimos a la baja, y <code>ResumenDePedido</code> incluye el descuento.</p>
+<p>El dominio crece con un <code>Cupon</code> (de porcentaje o de importe fijo, con fecha de caducidad), la excepción <code>CuponRechazado</code> con los dos motivos de rechazo, y un <code>Carrito</code> que acepta un cupón y calcula el envío sobre el importe ya descontado. <code>Dinero</code> gana la constante <code>CIEN_POR_CIEN</code> y los métodos <code>restar()</code> y <code>porcentaje()</code>, que redondea los céntimos a la baja, y <code>ResumenDePedido</code> incluye el descuento.</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">php · src/Cupon.php</span>
@@ -352,13 +352,15 @@ final readonly class ResumenDePedido
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">php · src/Dinero.php (los dos métodos nuevos)</span>
+    <span class="code-block__lang">php · src/Dinero.php (la constante y los dos métodos nuevos)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="php">public function restar(self $otro): self
+  <pre><code data-lang="php">private const CIEN_POR_CIEN = 100;
+
+public function restar(self $otro): self
 {
     return new self($this-&gt;centimos - $otro-&gt;centimos);
 }
@@ -500,7 +502,7 @@ final class CarritoContext implements Context
     }
 }</code></pre>
 </div>
-<p><code>#[Transform(':importe')]</code> se aplica a todo argumento que se llame <code>:importe</code> en un patrón turnip, así que los pasos reciben directamente un <code>Dinero</code>. La transformación vale para toda la suite: en el laboratorio, el paso «el descuento del pedido es de :importe €», que vive en el contexto de cupones, también recibe un <code>Dinero</code>. La lectura del texto está en una clase de apoyo, para que la usen las transformaciones y las tablas:</p>
+<p><code>#[Transform(':importe')]</code> se aplica a los argumentos que se llaman <code>:importe</code> en un patrón turnip y cuyo parámetro pide un <code>Dinero</code>: al devolver una clase, Behat exige las dos cosas, y un <code>string $importe</code> seguiría llegando como texto. Así, esos pasos reciben directamente un <code>Dinero</code>. La transformación vale para toda la suite: en el laboratorio, el paso «el descuento del pedido es de :importe €», que vive en el contexto de cupones, también recibe un <code>Dinero</code>. La lectura del texto está en una clase de apoyo, para que la usen las transformaciones y las tablas:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">php · features/bootstrap/LectorDeImportes.php</span>
@@ -663,7 +665,7 @@ exit=0</code></pre>
       <tr><th>Patrón de <code>#[Transform]</code></th><th>Se aplica a</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>':importe'</code></td><td>Argumentos capturados con ese nombre</td></tr>
+      <tr><td><code>':importe'</code></td><td>Argumentos capturados con ese nombre (si el método devuelve una clase, solo cuando el parámetro es de esa clase)</td></tr>
       <tr><td>vacío</td><td>Parámetros cuyo tipo es la clase que devuelve el método</td></tr>
       <tr><td><code>'/^\d+ €$/'</code></td><td>Argumentos de texto que casan con la regex</td></tr>
       <tr><td><code>'table:producto,precio,unidades'</code></td><td>Una tabla entera con esas cabeceras, columna a columna</td></tr>
@@ -757,7 +759,7 @@ exit=1</code></pre>
   </table>
 </div>
 <p>Lo de <code>static</code> no es una recomendación: Behat lanza un error al cargar un hook de suite o de característica que sea un método de instancia (lo comprueban <code>RuntimeSuiteHook</code> y <code>RuntimeFeatureHook</code>). Tiene sentido, porque los contextos se crean por escenario y fuera de un escenario no hay instancia.</p>
-<p>Los hooks aceptan un filtro: <code>#[AfterScenario('@cupones')]</code> solo corre en escenarios con esa etiqueta (heredada de la característica, en este caso). Un ejemplo con los dos tipos:</p>
+<p>Los hooks de característica y de escenario aceptan un filtro de etiquetas: <code>#[AfterScenario('@cupones')]</code> solo corre en escenarios con esa etiqueta (heredada de la característica, en este caso). En los de paso, el filtro no es una etiqueta, sino un texto o una regex que se busca en el título de la característica o en la frase del paso. Un ejemplo con los dos tipos:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">php · features/bootstrap/AvisosContext.php</span>
@@ -789,6 +791,7 @@ final class AvisosContext implements Context
     }
 }</code></pre>
 </div>
+<p>Para que corra, regístralo en la suite junto a los otros contextos, en el <code>behat.php</code> que verás en <a href="#varios-contextos">varios contextos</a>: <code>-&gt;withContexts(CarritoContext::class, CuponesContext::class, AvisosContext::class)</code>.</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">salida · un escenario de cupones y uno de envío</span>
@@ -844,7 +847,7 @@ Característica: Envío gratis desde 50 €
 0m0.03s (10.76Mb)
 exit=0</code></pre>
 </div>
-<p>Un hook útil de verdad: cuando un paso falla, volcar el estado del pedido para no tener que reproducirlo a mano. <code>AfterStepScope</code> trae el resultado del paso:</p>
+<p>Un hook útil de verdad: cuando un paso falla, volcar el estado del pedido para no tener que reproducirlo a mano. <code>AfterStepScope</code> trae el resultado del paso. Añade a los <code>use</code> del fichero <code>Behat\Hook\AfterStep</code> y <code>Behat\Behat\Hook\Scope\AfterStepScope</code>:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">php · CarritoContext.php (hook añadido)</span>
@@ -1021,12 +1024,12 @@ Característica: Cupones de descuento
 0m0.06s (10.64Mb)
 exit=0</code></pre>
 </div>
-<p>La salida enseña también que Behat aplana las reglas: los escenarios dentro de <code>Rule:</code> aparecen como hijos directos de la característica. Es el comportamiento documentado del modo de compatibilidad GHERKIN_42 de Behat 4.</p>
+<p>La salida enseña también que Behat aplana las reglas: los escenarios dentro de <code>Rule:</code> aparecen como hijos directos de la característica. Es una limitación documentada de Behat 4 (el CHANGELOG de la 4.0 avisa de que formatters y hooks reciben la característica sin los nodos <code>Rule</code>), que anuncian mejorar en versiones futuras.</p>
 <div class="callout callout--info">
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
   <div class="callout__body">
     <p class="callout__title">La alternativa clásica: pedir el otro contexto en un hook</p>
-    <p>Antes del contenedor de servicios, la forma habitual era recoger el otro contexto en un <code>BeforeScenario</code> a través del entorno. Sigue funcionando en Behat 4.1.1 (la suite completa pasa así en el laboratorio), pero acopla un contexto a otro y obliga a exponer el carrito con un método público:</p>
+    <p>Antes del contenedor de servicios, la forma habitual era recoger el otro contexto en un <code>BeforeScenario</code> a través del entorno. Sigue funcionando en Behat 4.1.1 (la suite completa pasa así en el laboratorio), pero acopla un contexto a otro y obliga a exponer el carrito con un método público. Necesita en los <code>use</code> <code>Behat\Hook\BeforeScenario</code> y <code>Behat\Behat\Hook\Scope\BeforeScenarioScope</code>:</p>
   </div>
 </div>
 <div class="code-block">
@@ -1233,7 +1236,7 @@ final class Comprobar
     </li>
     <li>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-      <span>Hooks con atributos de <code>Behat\Hook</code>; los de suite y característica, <code>static</code>; los de escenario y paso aceptan un filtro como <code>'@cupones'</code>.</span>
+      <span>Hooks con atributos de <code>Behat\Hook</code>; los de suite y característica, <code>static</code>; los de característica y escenario aceptan un filtro de etiquetas como <code>'@cupones'</code>; el de los de paso es un texto o regex que se busca en el título de la característica o en la frase del paso.</span>
     </li>
     <li>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>

@@ -2853,7 +2853,7 @@ window.MENTORAI_QUIZZES = {
       w: "Los snippets lanzan PendingException; tras el primer paso que no pasa, el resto se salta.",
       lesson: "gk-behat-primeros-pasos" },
     { id: "qb0e10a", q: "CarritoContext añade productos y CuponesContext aplica cupones, pero cada uno trabaja sobre un carrito distinto. ¿Qué lo resuelve en Behat 4?",
-      o: ["Guardar el carrito en una propiedad estática compartida", "Juntar los dos contextos en un FeatureContext único", "Declarar el carrito como servicio de la suite con autowire", "Crear el carrito en un hook BeforeSuite estático en cada contexto"], a: 2,
+      o: ["Guardar el carrito en una propiedad estática compartida", "Registrar los dos contextos en la misma suite de behat.php", "Declarar el carrito como servicio de la suite con autowire", "Crear el carrito en un hook BeforeSuite estático en cada contexto"], a: 2,
       w: "El contenedor de la suite inyecta la misma instancia en ambos contextos y una nueva en cada escenario.",
       lesson: "gk-step-definitions" },
     { id: "qb0e10b", q: "Añades #[Transform('column:precio')] y el paso que recibe un DataTable sigue viendo los precios como texto. ¿Por qué?",
