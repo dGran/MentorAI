@@ -249,13 +249,14 @@
   function ventanaAlrededor(texto, ancla) {
     const desde = Math.max(0, ancla.start - CONTEXTO);
     const hasta = Math.min(texto.length, ancla.end + CONTEXTO);
-    const recorte = texto.slice(desde, hasta);
     const isRecortadoAlPrincipio = desde > 0;
     const isRecortadoAlFinal = hasta < texto.length;
+    const espacioAntes = texto.slice(desde, ancla.start).indexOf(" ");
+    const espacioDespues = texto.slice(ancla.end, hasta).lastIndexOf(" ");
 
     return {
-      inicio: desde + (isRecortadoAlPrincipio ? recorte.indexOf(" ") + 1 : 0),
-      fin: desde + (isRecortadoAlFinal ? recorte.lastIndexOf(" ") : recorte.length),
+      inicio: isRecortadoAlPrincipio && espacioAntes !== -1 ? desde + espacioAntes + 1 : desde,
+      fin: isRecortadoAlFinal && espacioDespues !== -1 ? ancla.end + espacioDespues : hasta,
       isRecortadoAlPrincipio,
       isRecortadoAlFinal,
     };
