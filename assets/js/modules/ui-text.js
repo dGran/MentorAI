@@ -51,8 +51,8 @@
       .replace(COMBINING_MARKS, "");
 
   const EMPTY_WORDS = new Set([
-    "a", "al", "como", "con", "cual", "de", "del", "el", "en", "es", "la", "las", "lo", "los", "o", "para", "por", "que", "se", "su",
-    "sus", "un", "una", "y",
+    "a", "al", "como", "con", "cual", "de", "del", "e", "el", "en", "es", "la", "las", "lo", "los", "o", "para", "por", "que", "se",
+    "su", "sus", "u", "un", "una", "y",
   ]);
 
   const PLAIN_N = "n";

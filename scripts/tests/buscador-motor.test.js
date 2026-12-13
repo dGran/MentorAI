@@ -46,7 +46,8 @@ test("a whole word ranks before a word that only starts with the term", () => {
 });
 
 test("the words of a query can be split between the metadata and the body", () => {
-  const tutorials = [tutorial("desplegar", { topic: "Kubernetes" }), tutorial("solo-docker", { title: "Docker" })];
+  const unrelated = ["redes", "tests", "colas", "cache"].map((slug) => tutorial(slug));
+  const tutorials = [tutorial("desplegar", { topic: "Kubernetes" }), tutorial("solo-docker", { title: "Docker" }), ...unrelated];
   const index = { desplegar: "construyes la imagen con docker y la subes" };
 
   assert.deepEqual(search({ tutorials, index }, "docker kubernetes").tutorials, ["desplegar"]);
@@ -133,6 +134,19 @@ test("question words are empty words", () => {
 
   assert.deepEqual(Array.from(MentorAI.searchTerms("¿Cómo es? ¿Qué? ¿Cuál?")), []);
   assert.deepEqual(Array.from(MentorAI.searchTerms("¿Cuál es el mejor índice?")), ["mejor", "indice"]);
+});
+
+test("one-letter conjunctions and prepositions are empty words", () => {
+  const { MentorAI } = loadSearchWith({ tutorials: [] });
+
+  assert.deepEqual(Array.from(MentorAI.searchTerms("a e o u y")), []);
+});
+
+test("the search says whether the body of the lessons was searched", () => {
+  const tutorials = [tutorial("pieza")];
+
+  assert.equal(loadSearchWith({ tutorials }).MentorAI.SearchEngine.search("pieza").isBodySearched, false);
+  assert.equal(loadSearchWith({ tutorials, index: { pieza: "texto" } }).MentorAI.SearchEngine.search("pieza").isBodySearched, true);
 });
 
 test("the fragment highlights every term present, not only the first", () => {

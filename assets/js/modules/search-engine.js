@@ -12,7 +12,6 @@
   const COMPOUND_END_FACTOR = 0.25;
   const OCCURRENCES_FOR_FULL_CONTENTS_WEIGHT = 5;
   const DOCUMENTS_THAT_MAKE_A_KNOWN_WORD = 3;
-  const SHORTEST_PREFIX_IN_CONTENTS = 3;
   const FREQUENT_TERM_SHARE = 1 / 3;
   const REQUIRED_TERM_FACTOR = 1;
   const FREQUENT_TERM_FACTOR = 0.25;
@@ -38,7 +37,7 @@
     contents: [...(course.modules ?? []).map((module) => module.summary), ...lessonsOf(course).map(titleIn(catalog.tutorials))],
   });
 
-  const stepTitle = (step, catalog) => titleIn(step.type === "course" ? catalog.courses : catalog.tutorials)(step.ref);
+  const stepTitle = (step, catalog) => titleIn(step.type === KINDS.COURSE ? catalog.courses : catalog.tutorials)(step.ref);
 
   const pathFields = (path, catalog) => ({
     title: [path.title],
@@ -102,15 +101,15 @@
 
   function matchesByPreference(field, rule) {
     const { WHOLE, PREFIX, END } = MentorAI.WORD_MATCH;
-    const isPrefixAllowedByTheTerm = rule.isPrefixAllowed && (field !== FIELDS.CONTENTS || rule.isLongEnoughForContents);
-    const isPrefixAllowed = FIELDS_THAT_ALWAYS_COMPLETE_A_PREFIX.includes(field) || isPrefixAllowedByTheTerm;
+    const allowed = field === FIELDS.CONTENTS ? rule.contents : rule.metadata;
+    const isPrefixAllowed = FIELDS_THAT_ALWAYS_COMPLETE_A_PREFIX.includes(field) || allowed.isPrefixAllowed;
     const preference = [
       { match: WHOLE, factor: WHOLE_WORD_FACTOR },
       { match: PREFIX, factor: PREFIX_FACTOR },
       { match: END, factor: COMPOUND_END_FACTOR },
     ];
 
-    return preference.filter(({ match }) => match !== PREFIX || isPrefixAllowed);
+    return preference.filter(({ match }) => (match !== PREFIX || isPrefixAllowed) && (match !== END || allowed.isEndAllowed));
   }
 
   function fieldScore(counts, field, rule) {
@@ -149,22 +148,47 @@
     return scores;
   }
 
-  function ruleFor(term, tutorialMatches) {
-    const keysWithTheWholeWord = new Set();
+  function documentsByMatch(matchesByKey) {
+    const { WHOLE, PREFIX, END } = MentorAI.WORD_MATCH;
+    const documents = { [WHOLE]: new Set(), [PREFIX]: new Set(), [END]: new Set() };
 
-    for (const byKey of tutorialMatches.values()) {
+    for (const byKey of matchesByKey) {
       for (const [key, counts] of byKey) {
-        if (counts[MentorAI.WORD_MATCH.WHOLE] > 0) keysWithTheWholeWord.add(key);
+        const best = [WHOLE, PREFIX, END].find((match) => counts[match] > 0);
+
+        documents[best].add(key);
       }
     }
 
+    return { whole: documents[WHOLE].size, onlyPrefix: documents[PREFIX].size, onlyEnd: documents[END].size };
+  }
+
+  function expansions(matchesByKey) {
+    const { whole, onlyPrefix, onlyEnd } = documentsByMatch(matchesByKey);
+    const isTheWholeWordCommon = whole >= DOCUMENTS_THAT_MAKE_A_KNOWN_WORD && whole >= onlyPrefix;
+    const isTheEndingCommon = onlyEnd >= DOCUMENTS_THAT_MAKE_A_KNOWN_WORD && onlyEnd > whole;
+
+    return { isPrefixAllowed: !isTheWholeWordCommon, isEndAllowed: !isTheEndingCommon };
+  }
+
+  function ruleFor(term, tutorialMatches) {
+    const everything = { isPrefixAllowed: true, isEndAllowed: true };
+
+    if (!term.isPlainWord) return { metadata: everything, contents: everything };
+
+    const inMetadata = [...tutorialMatches].filter(([field]) => field !== FIELDS.CONTENTS).map(([, byKey]) => byKey);
+    const inContents = expansions(tutorialMatches.values());
+    const isLongEnoughForContents = term.text.length >= MentorAI.Search.MINIMO_PARA_PREFIJO_EN_CUERPO;
+
     return {
-      isPrefixAllowed: !term.isPlainWord || keysWithTheWholeWord.size < DOCUMENTS_THAT_MAKE_A_KNOWN_WORD,
-      isLongEnoughForContents: !term.isPlainWord || term.text.length >= SHORTEST_PREFIX_IN_CONTENTS,
+      metadata: expansions(inMetadata),
+      contents: { ...inContents, isPrefixAllowed: isLongEnoughForContents && inContents.isPrefixAllowed },
     };
   }
 
-  function scoredTerms(terms) {
+  const collectionRule = (rule) => ({ ...rule, contents: rule.metadata });
+
+  function scoredTerms(terms, isEveryTermRequired) {
     const tutorialCount = Math.max(prepared(KINDS.TUTORIAL).items.length, 1);
 
     const scored = terms.map((term) => {
@@ -176,15 +200,13 @@
         isFrequent: tutorialScores.size / tutorialCount > FREQUENT_TERM_SHARE,
         scores: {
           [KINDS.TUTORIAL]: tutorialScores,
-          [KINDS.COURSE]: termScores(matchesByField(KINDS.COURSE, term), rule),
-          [KINDS.PATH]: termScores(matchesByField(KINDS.PATH, term), rule),
+          [KINDS.COURSE]: termScores(matchesByField(KINDS.COURSE, term), collectionRule(rule)),
+          [KINDS.PATH]: termScores(matchesByField(KINDS.PATH, term), collectionRule(rule)),
         },
       };
     });
 
-    const isEveryTermFrequent = scored.every((term) => term.isFrequent);
-
-    return scored.map((term) => ({ ...term, isRequired: isEveryTermFrequent || !term.isFrequent }));
+    return scored.map((term) => ({ ...term, isRequired: isEveryTermRequired || !term.isFrequent }));
   }
 
   const weightedScore = ({ term, match }) =>
@@ -199,23 +221,27 @@
     if (isMissingARequiredTerm) return null;
 
     const found = termMatches.filter(({ match }) => match);
+
+    if (found.length === 0) return null;
+
     const score = found.reduce((total, termMatch) => total + weightedScore(termMatch), 0);
 
     return { kind, item, score, isContentMatch: found.some(isFoundOnlyInContents) };
   }
 
-  function search(query) {
+  function search(query, { isEveryTermRequired = false } = {}) {
     const words = [...new Set(MentorAI.searchTerms(String(query ?? "").trim()))];
+    const isBodySearched = MentorAI.Search.estaListo();
 
-    if (words.length === 0) return { terms: [], results: [] };
+    if (words.length === 0) return { terms: [], results: [], isBodySearched };
 
-    const terms = scoredTerms(words.map(MentorAI.searchTerm));
+    const terms = scoredTerms(words.map(MentorAI.searchTerm), isEveryTermRequired);
     const results = Object.values(KINDS)
       .flatMap((kind) => prepared(kind).items.map((item) => resultFor(kind, item, terms)))
       .filter(Boolean)
       .sort((one, other) => other.score - one.score);
 
-    return { terms: words, results };
+    return { terms: words, results, isBodySearched };
   }
 
   function groupByKind(results) {

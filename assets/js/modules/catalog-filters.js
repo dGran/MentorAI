@@ -62,7 +62,7 @@
 
   function slugsFoundByTheEngine() {
     const { SearchEngine } = MentorAI;
-    const tutorials = SearchEngine.groupByKind(SearchEngine.search(state.query).results)[SearchEngine.KINDS.TUTORIAL];
+    const tutorials = SearchEngine.groupByKind(SearchEngine.search(state.query, { isEveryTermRequired: true }).results)[SearchEngine.KINDS.TUTORIAL];
 
     return new Set(tutorials.map((result) => result.item.slug));
   }

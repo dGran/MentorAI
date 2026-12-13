@@ -258,5 +258,5 @@
     });
   }
 
-  MentorAI.Search = { cargar, estaListo, cuerpo, indexar, coincidencias, fragmento, alBuscar };
+  MentorAI.Search = { MINIMO_PARA_PREFIJO_EN_CUERPO, cargar, estaListo, cuerpo, indexar, coincidencias, fragmento, alBuscar };
 })();

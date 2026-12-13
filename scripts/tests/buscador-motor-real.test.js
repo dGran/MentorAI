@@ -11,7 +11,7 @@ const run = (query) => searchIn(site, query);
 
 const MAXIMUM_MILLISECONDS_PER_QUERY = 50;
 const RUNS_PER_QUERY = 3;
-const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes"];
+const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes", "x", "c", "e"];
 
 const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
 const metadataOf = (item) =>
