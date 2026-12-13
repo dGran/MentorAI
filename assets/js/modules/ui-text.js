@@ -76,7 +76,8 @@
 
   MentorAI.withoutEnye = (text) => text.replace(ENYE_ANYWHERE, PLAIN_N);
 
-  const withoutPluralEnding = (word) => (word.endsWith(PLURAL_ENDING) && !word.endsWith(DOUBLE_S) ? word.slice(0, -1) : word);
+  const withoutPluralEnding = (word) =>
+    word.endsWith(PLURAL_ENDING) && !word.endsWith(DOUBLE_S) ? word.slice(0, -1) : word;
 
   const withoutFinalE = (word) =>
     word.length >= SHORTEST_WORD_TO_STEM && FINAL_E_AFTER_CONSONANT.test(word) ? word.slice(0, -1) : word;
@@ -101,6 +102,23 @@
 
     return counts;
   };
+
+  const PART_OF_WORD = /[a-z0-9ñ]+/g;
+
+  MentorAI.wordSpans = (normalizedText) =>
+    Array.from(normalizedText.matchAll(WORD_WITH_JOINERS), (compound) => {
+      const parts = Array.from(compound[0].matchAll(PART_OF_WORD), (part) => ({
+        start: compound.index + part.index,
+        end: compound.index + part.index + part[0].length,
+        word: part[0],
+      }));
+
+      if (parts.length === 1) return parts;
+
+      const joined = { start: compound.index, end: compound.index + compound[0].length, word: parts.map((part) => part.word).join("") };
+
+      return [...parts, joined];
+    }).flat();
 
   MentorAI.wordEntry = (word) => {
     const folded = MentorAI.withoutEnye(word);

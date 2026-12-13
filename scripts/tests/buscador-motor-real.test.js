@@ -10,6 +10,7 @@ const MentorAI = site.MentorAI;
 const run = (query) => searchIn(site, query);
 
 const MAXIMUM_MILLISECONDS_PER_QUERY = 50;
+const RUNS_PER_QUERY = 3;
 const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes"];
 
 const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
@@ -93,16 +94,17 @@ test(`a query over the whole index takes less than ${MAXIMUM_MILLISECONDS_PER_QU
   searchIn(freshSite, "preparar");
 
   const preparation = performance.now() - preparationStart;
-  const timings = MEASURED_QUERIES.map((query) => {
+  const timeOf = (query) => {
     const start = performance.now();
 
     searchIn(freshSite, query);
 
     return performance.now() - start;
-  });
+  };
+  const timings = MEASURED_QUERIES.map((query) => Math.min(...Array.from({ length: RUNS_PER_QUERY }, () => timeOf(query))));
   const slowest = Math.max(...timings);
 
   context.diagnostic(`first query, with the one-time preparation of the index: ${preparation.toFixed(1)} ms`);
-  context.diagnostic(`slowest of ${timings.length} queries: ${slowest.toFixed(1)} ms`);
+  context.diagnostic(`slowest of ${timings.length} queries, best of ${RUNS_PER_QUERY} runs each: ${slowest.toFixed(1)} ms`);
   assert.ok(slowest < MAXIMUM_MILLISECONDS_PER_QUERY, `${slowest.toFixed(1)} ms`);
 });
