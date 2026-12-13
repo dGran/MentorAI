@@ -318,10 +318,9 @@
     cambiarEstado("inactivo");
   }
 
-  /* ---------- Refresco de las vistas tras una fusión con cambios ---------- */
-
   function repintarTodo() {
     MentorAI.Home?.render?.();
+    MentorAI.Home?.renderPaths?.();
     MentorAI.Exams?.renderHome?.();
     MentorAI.Repaso?.renderHome?.();
     MentorAI.Repaso?.renderPage?.();
@@ -332,7 +331,6 @@
     MentorAI.Offline?.initCourseButtons?.();
     MentorAI.Courses?.renderCoursePage?.();
     MentorAI.Paths?.render?.();
-    MentorAI.Paths?.renderHome?.();
   }
 
   /* ---------- Panel en la página de repaso ---------- */
