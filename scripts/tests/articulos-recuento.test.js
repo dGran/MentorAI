@@ -22,7 +22,18 @@ site.Event = class {
 
 const lessonsOf = (course) => course.lessons ?? (course.modules ?? []).flatMap((module) => module.lessons ?? []);
 const LESSONS = new Set(site.MENTORAI_COURSES.flatMap(lessonsOf));
-const STANDALONE = site.ACADEMIA_TUTORIALS.filter((tutorial) => !LESSONS.has(tutorial.slug));
+const standaloneTutorials = () => site.ACADEMIA_TUTORIALS.filter((tutorial) => !LESSONS.has(tutorial.slug));
+const UNPUBLISHED_ARTICLE = {
+  slug: "docker-en-produccion",
+  title: "Docker en producción",
+  description: "Imágenes, healthchecks y despliegues con Docker",
+  categories: ["infra"],
+  tags: ["docker"],
+  level: "Intermedio",
+  minutes: 15,
+  href: "tutorials/docker-en-produccion.html",
+  status: "soon",
+};
 
 function fakeCard(tutorial) {
   const classes = new Set();
@@ -49,7 +60,7 @@ function cardsOnTheArticlesPage(query) {
     },
     dispatchEvent: (event) => listeners.forEach((listener) => listener(event)),
   };
-  const cards = STANDALONE.map(fakeCard);
+  const cards = standaloneTutorials().map(fakeCard);
 
   site.location.search = `?${CatalogFilters.QUERY_PARAM}=${encodeURIComponent(query)}`;
   site.document.getElementById = (id) => (id === "catalog-search" ? input : null);
@@ -103,4 +114,20 @@ test("«api rest» announces the cards the page shows and leaves out workers-php
 
   assert.equal(palette.total, cardsOnTheArticlesPage(QUERY_FROM_THE_MEN_95_REVIEW).length);
   assert.ok(!palette.shown.includes("workers-php"), "workers-php is not on the page, so the palette does not show it");
+});
+
+test("an unpublished article that matches the query counts the same in the palette and on the page", () => {
+  const realCatalog = site.ACADEMIA_TUTORIALS;
+
+  site.ACADEMIA_TUTORIALS = [...realCatalog, UNPUBLISHED_ARTICLE];
+
+  try {
+    const onThePage = cardsOnTheArticlesPage("docker");
+    const palette = articlesInThePalette("docker");
+
+    assert.equal(palette.total, onThePage.length, JSON.stringify({ palette, onThePage }));
+    assert.ok(!palette.shown.includes(UNPUBLISHED_ARTICLE.slug), "the palette never links to a piece that has no page yet");
+  } finally {
+    site.ACADEMIA_TUTORIALS = realCatalog;
+  }
 });

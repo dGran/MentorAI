@@ -57,16 +57,22 @@
     return SearchEngine.groupByKind(SearchEngine.search(query, { isEveryTermRequired: true }).results)[SearchEngine.KINDS.TUTORIAL];
   }
 
+  function unpublishedSlugs() {
+    return new Set((window.ACADEMIA_TUTORIALS ?? []).filter(MentorAI.CatalogCard.isSoon).map((tutorial) => tutorial.slug));
+  }
+
   function queryMatcher(query) {
     const terms = MentorAI.searchTerms(String(query ?? ""));
     const hasTerms = terms.length > 0;
     const results = hasTerms ? tutorialsFoundByTheEngine(query) : [];
     const foundSlugs = new Set(results.map((result) => result.item.slug));
+    const unpublished = hasTerms ? unpublishedSlugs() : new Set();
+    const isFound = (slug, searchText) => foundSlugs.has(slug) || MentorAI.containsAllTerms(searchText, terms);
 
     return {
       hasTerms,
       results,
-      matches: (slug, searchText) => !hasTerms || foundSlugs.has(slug) || MentorAI.containsAllTerms(searchText, terms),
+      matches: (slug, searchText) => !hasTerms || (!unpublished.has(slug) && isFound(slug, searchText)),
     };
   }
 
@@ -79,7 +85,6 @@
     const ranked = matcher.results.filter((result) => !isLesson(result.item.slug));
     const rankedSlugs = new Set(ranked.map((result) => result.item.slug));
     const isUnrankedArticle = (tutorial) =>
-      !CatalogCard.isSoon(tutorial) &&
       !isLesson(tutorial.slug) &&
       !rankedSlugs.has(tutorial.slug) &&
       matcher.matches(tutorial.slug, CatalogCard.searchText(tutorial));

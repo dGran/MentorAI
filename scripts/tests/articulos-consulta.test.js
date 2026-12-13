@@ -7,7 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
-const MODULES_IN_PAGE_ORDER = ["core.js", "ui-text.js", "catalog-filters.js", "search.js", "search-engine.js"];
+const MODULES_IN_PAGE_ORDER = ["core.js", "ui-text.js", "catalog-card.js", "catalog-filters.js", "search.js", "search-engine.js"];
 const INPUT_EVENT = "input";
 
 const TUTORIALS = [
