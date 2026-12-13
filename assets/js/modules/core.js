@@ -161,14 +161,48 @@
   ];
 
   const DRAWER_ID = "nav-drawer";
+  const LESSONS_FOLDER = "/tutorials/";
+  const COURSES_SECTION = "cursos";
+  const ARTICLES_SECTION = "articulos";
+  const SECTION_OF_PAGE = { curso: COURSES_SECTION };
+  const SECTION_LINKS = ".nav__actions .nav__link, .nav-drawer__link";
+
+  function currentPageId() {
+    const { pathname } = window.location;
+
+    return pathname.slice(pathname.lastIndexOf("/") + 1).replace(/\.html$/, "");
+  }
+
+  function currentSectionId() {
+    const page = currentPageId();
+
+    if (SECTION_OF_PAGE[page]) return SECTION_OF_PAGE[page];
+
+    if (!window.location.pathname.includes(LESSONS_FOLDER)) return null;
+
+    return MentorAI.TutorialNav?.courseOfSlug(page) ? COURSES_SECTION : ARTICLES_SECTION;
+  }
+
+  function initNavSection() {
+    const section = currentSectionId();
+
+    if (!section) return;
+
+    const sectionFile = `${section}.html`;
+
+    for (const link of document.querySelectorAll(SECTION_LINKS)) {
+      const href = link.getAttribute("href") ?? "";
+
+      if (href.slice(href.lastIndexOf("/") + 1) === sectionFile) link.classList.add("is-active");
+    }
+  }
 
   function initMobileNav() {
     const navActions = document.querySelector(".nav__actions");
 
     if (!navActions || navActions.querySelector(".nav__burger")) return;
 
-    const { pathname } = window.location;
-    const page = pathname.slice(pathname.lastIndexOf("/") + 1).replace(/\.html$/, "");
+    const page = currentPageId();
     const isRoot = page === "" || page === "index";
     const prefix = MentorAI.basePath();
 
@@ -294,6 +328,7 @@
     initCopyButtons,
     initYear,
     initMobileNav,
+    initNavSection,
     initSkipLink,
   });
 })();
