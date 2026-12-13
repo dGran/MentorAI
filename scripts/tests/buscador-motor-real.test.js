@@ -11,7 +11,8 @@ const run = (query) => searchIn(site, query);
 
 const MAXIMUM_MILLISECONDS_PER_QUERY = 50;
 const RUNS_PER_QUERY = 3;
-const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes", "x", "c", "e"];
+const TOP_RESULTS = 10;
+const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes", "x", "c", "s"];
 
 const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
 const metadataOf = (item) =>
@@ -44,6 +45,31 @@ test("a word typed halfway keeps finding the titles that start with it, even whe
   assert.deepEqual(missingFrom(run("serv").tutorials, ["pr-sse", "inf-servidor-por-dentro"]), []);
   assert.deepEqual(missingFrom(run("sent").tutorials, ["sentry-a-fondo"]), []);
   assert.deepEqual(missingFrom(run("resp").tutorials, ["pr-streaming-http"]), []);
+});
+
+test("abajo does not find the lessons that only say trabajo", () => {
+  const onlyTrabajo = slugsWhere((item) => {
+    const text = `${metadataOf(item)} ${bodyOf(item)}`;
+
+    return wholeWord("trabajos?").test(text) && !wholeWord("abajo").test(text);
+  });
+  const found = run("abajo").tutorials;
+
+  assert.ok(onlyTrabajo.length > 0);
+  assert.deepEqual(onlyTrabajo.filter((slug) => found.includes(slug)), []);
+});
+
+test("when every term is frequent, the lessons with every term come first", () => {
+  for (const query of ["errores en produccion", "api rest", "base de datos", "tipos en php"]) {
+    const withEveryTerm = Array.from(MentorAI.searchTerms(query))
+      .map((term) => run(term).tutorials)
+      .reduce((common, found) => common.filter((slug) => found.includes(slug)));
+    const topResults = run(query).tutorials.slice(0, TOP_RESULTS);
+    const withoutEveryTerm = topResults.filter((slug) => !withEveryTerm.includes(slug));
+
+    assert.ok(withEveryTerm.length >= TOP_RESULTS, query);
+    assert.deepEqual(withoutEveryTerm, [], query);
+  }
 });
 
 test("sql finds the lessons that only say MySQL or PostgreSQL", () => {

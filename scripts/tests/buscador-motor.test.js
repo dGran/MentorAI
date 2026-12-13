@@ -46,8 +46,12 @@ test("a whole word ranks before a word that only starts with the term", () => {
 });
 
 test("the words of a query can be split between the metadata and the body", () => {
-  const unrelated = ["redes", "tests", "colas", "cache"].map((slug) => tutorial(slug));
-  const tutorials = [tutorial("desplegar", { topic: "Kubernetes" }), tutorial("solo-docker", { title: "Docker" }), ...unrelated];
+  const fillerSoNeitherTermIsFrequent = ["redes", "tests", "colas", "cache"].map((slug) => tutorial(slug));
+  const tutorials = [
+    tutorial("desplegar", { topic: "Kubernetes" }),
+    tutorial("solo-docker", { title: "Docker" }),
+    ...fillerSoNeitherTermIsFrequent,
+  ];
   const index = { desplegar: "construyes la imagen con docker y la subes" };
 
   assert.deepEqual(search({ tutorials, index }, "docker kubernetes").tutorials, ["desplegar"]);
