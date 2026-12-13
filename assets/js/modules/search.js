@@ -178,10 +178,22 @@
     }).flat();
   }
 
-  function puedeEstarUnidoConGuiones(texto, termino) {
+  function vecesQueAparece(texto, raiz) {
+    let veces = 0;
+    let posicion = texto.indexOf(raiz);
+
+    while (posicion !== -1) {
+      veces += 1;
+      posicion = texto.indexOf(raiz, posicion + raiz.length);
+    }
+
+    return veces;
+  }
+
+  function apareceAlQuitarLosGuiones(texto, termino) {
     const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
 
-    return comparable.replace(UNIONES, "").includes(termino.stem);
+    return vecesQueAparece(comparable.replace(UNIONES, ""), termino.stem) > vecesQueAparece(comparable, termino.stem);
   }
 
   function tramosDelTermino(texto, termino, regla) {
@@ -192,7 +204,7 @@
     const candidatos = tramosAlrededorDeLaRaiz(texto, termino);
     const encontrados = tramosQueCoinciden(candidatos, termino, regla);
 
-    if (encontrados.length > 0 || !puedeEstarUnidoConGuiones(texto, termino)) return encontrados;
+    if (encontrados.length > 0 || !apareceAlQuitarLosGuiones(texto, termino)) return encontrados;
 
     return tramosQueCoinciden(MentorAI.wordSpans(texto), termino, regla);
   }

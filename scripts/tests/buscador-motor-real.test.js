@@ -27,6 +27,7 @@ const MEASURED_QUERIES = [
   "CI/C/D",
   "CI/C",
   "contenedor c",
+  "X-Acce",
 ];
 
 const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
