@@ -226,8 +226,12 @@
 
     const score = found.reduce((total, termMatch) => total + weightedScore(termMatch), 0);
 
-    return { kind, item, score, isContentMatch: found.some(isFoundOnlyInContents) };
+    return { kind, item, score, hasEveryTerm: found.length === terms.length, isContentMatch: found.some(isFoundOnlyInContents) };
   }
+
+  const byScore = (one, other) => other.score - one.score;
+
+  const byCoverageThenScore = (one, other) => Number(other.hasEveryTerm) - Number(one.hasEveryTerm) || byScore(one, other);
 
   function search(query, { isEveryTermRequired = false } = {}) {
     const words = [...new Set(MentorAI.searchTerms(String(query ?? "").trim()))];
@@ -239,7 +243,7 @@
     const results = Object.values(KINDS)
       .flatMap((kind) => prepared(kind).items.map((item) => resultFor(kind, item, terms)))
       .filter(Boolean)
-      .sort((one, other) => other.score - one.score);
+      .sort(terms.some((term) => term.isRequired) ? byScore : byCoverageThenScore);
 
     return { terms: words, results, isBodySearched };
   }
