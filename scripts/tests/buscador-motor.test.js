@@ -144,6 +144,12 @@ test("the fragment highlights every term present, not only the first", () => {
   );
 });
 
+test("the fragment highlights a hyphenated word found by its terms written together", () => {
+  const { MentorAI } = loadSearchWith({ tutorials: [], index: { arbol: "un índice B-tree ordena las claves" } });
+
+  assert.equal(MentorAI.Search.fragmento("arbol", ["btree"]), "un índice <mark>B-tree</mark> ordena las claves");
+});
+
 test("a query with ñ only finds ñ, and one without ñ finds both n and ñ", () => {
   const tutorials = [
     tutorial("anos", { title: "Diez años de PHP" }),

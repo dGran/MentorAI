@@ -6,6 +6,7 @@
   const KINDS = { PATH: "path", COURSE: "course", TUTORIAL: "tutorial" };
   const FIELDS = { TITLE: "title", KEYS: "keys", DESCRIPTION: "description", CONTENTS: "contents" };
   const FIELD_WEIGHTS = { [FIELDS.TITLE]: 8, [FIELDS.KEYS]: 5, [FIELDS.DESCRIPTION]: 3, [FIELDS.CONTENTS]: 2 };
+  const FIELDS_THAT_ALWAYS_COMPLETE_A_PREFIX = [FIELDS.TITLE, FIELDS.KEYS];
   const WHOLE_WORD_FACTOR = 1;
   const PREFIX_FACTOR = 0.5;
   const COMPOUND_END_FACTOR = 0.25;
@@ -101,7 +102,8 @@
 
   function matchesByPreference(field, rule) {
     const { WHOLE, PREFIX, END } = MentorAI.WORD_MATCH;
-    const isPrefixAllowed = rule.isPrefixAllowed && (field !== FIELDS.CONTENTS || rule.isLongEnoughForContents);
+    const isPrefixAllowedByTheTerm = rule.isPrefixAllowed && (field !== FIELDS.CONTENTS || rule.isLongEnoughForContents);
+    const isPrefixAllowed = FIELDS_THAT_ALWAYS_COMPLETE_A_PREFIX.includes(field) || isPrefixAllowedByTheTerm;
     const preference = [
       { match: WHOLE, factor: WHOLE_WORD_FACTOR },
       { match: PREFIX, factor: PREFIX_FACTOR },

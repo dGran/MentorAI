@@ -6,6 +6,8 @@
   const FICHERO = "tutorials/search-index.js";
   const CONTEXTO = 70;
   const MINIMO_PARA_PREFIJO_EN_CUERPO = 3;
+  const CARACTER_DE_PALABRA = /[a-z0-9ñ_-]/;
+  const UNIONES = /[-_]/g;
 
   let promesaDeCarga = null;
 
@@ -126,9 +128,55 @@
     });
   }
 
-  function tramosDelTermino(texto, tramos, termino) {
+  function palabraQueContiene(texto, inicio, fin) {
+    let desde = inicio;
+    let hasta = fin;
+
+    while (desde > 0 && CARACTER_DE_PALABRA.test(texto[desde - 1])) desde -= 1;
+
+    while (hasta < texto.length && CARACTER_DE_PALABRA.test(texto[hasta])) hasta += 1;
+
+    return { desde, hasta };
+  }
+
+  function tramosAlrededorDeLaRaiz(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+    const tramos = [];
+    let posicion = comparable.indexOf(termino.stem);
+
+    while (posicion !== -1) {
+      const { desde, hasta } = palabraQueContiene(comparable, posicion, posicion + termino.stem.length);
+      const desplazados = MentorAI.wordSpans(texto.slice(desde, hasta)).map((tramo) => ({
+        ...tramo,
+        start: tramo.start + desde,
+        end: tramo.end + desde,
+      }));
+
+      tramos.push(...desplazados);
+      posicion = comparable.indexOf(termino.stem, hasta);
+    }
+
+    return tramos;
+  }
+
+  function puedeEstarUnidoConGuiones(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+
+    return comparable.replace(UNIONES, "").includes(termino.stem);
+  }
+
+  function tramosDelTermino(texto, termino) {
     if (!termino.isPlainWord) return tramosDeSimbolo(texto, termino);
 
+    const candidatos = tramosAlrededorDeLaRaiz(texto, termino);
+    const encontrados = tramosQueCoinciden(candidatos, termino);
+
+    if (encontrados.length > 0 || !puedeEstarUnidoConGuiones(texto, termino)) return encontrados;
+
+    return tramosQueCoinciden(MentorAI.wordSpans(texto), termino);
+  }
+
+  function tramosQueCoinciden(tramos, termino) {
     const { WHOLE, END, PREFIX } = MentorAI.WORD_MATCH;
     const porTipo = { [WHOLE]: [], [END]: [], [PREFIX]: [] };
 
@@ -187,9 +235,8 @@
 
     const original = indice()[slug];
     const texto = original.length === normalizado.length ? original : normalizado;
-    const tramos = MentorAI.wordSpans(normalizado);
     const porTermino = terminos
-      .map((termino) => tramosDelTermino(normalizado, tramos, MentorAI.searchTerm(termino)))
+      .map((termino) => tramosDelTermino(normalizado, MentorAI.searchTerm(termino)))
       .filter((encontrados) => encontrados.length > 0);
 
     if (porTermino.length === 0) return "";

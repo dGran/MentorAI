@@ -40,6 +40,12 @@ test("cola finds every lesson that talks about colas and leaves the longer words
   assert.deepEqual(behind, []);
 });
 
+test("a word typed halfway keeps finding the titles that start with it, even when it is also a whole word", () => {
+  assert.deepEqual(missingFrom(run("serv").tutorials, ["pr-sse", "inf-servidor-por-dentro"]), []);
+  assert.deepEqual(missingFrom(run("sent").tutorials, ["sentry-a-fondo"]), []);
+  assert.deepEqual(missingFrom(run("resp").tutorials, ["pr-streaming-http"]), []);
+});
+
 test("sql finds the lessons that only say MySQL or PostgreSQL", () => {
   const onlyCompounds = slugsWhere((item) => {
     const text = `${metadataOf(item)} ${bodyOf(item)}`;
@@ -87,17 +93,21 @@ test("diseno and espanol, typed without ñ, find the lessons about diseño and e
   assert.deepEqual(missingFrom(run("espanol").tutorials, aboutSpanish), []);
 });
 
-test(`a query over the whole index takes less than ${MAXIMUM_MILLISECONDS_PER_QUERY} ms`, (context) => {
+test(`a query over the whole index, with its fragments, takes less than ${MAXIMUM_MILLISECONDS_PER_QUERY} ms`, (context) => {
   const freshSite = loadRealSite();
   const preparationStart = performance.now();
 
   searchIn(freshSite, "preparar");
 
   const preparation = performance.now() - preparationStart;
+  const { SearchEngine, Search } = freshSite.MentorAI;
   const timeOf = (query) => {
     const start = performance.now();
+    const found = SearchEngine.search(query);
 
-    searchIn(freshSite, query);
+    for (const { item, isContentMatch } of found.results) {
+      if (isContentMatch) Search.fragmento(item.slug, found.terms);
+    }
 
     return performance.now() - start;
   };
