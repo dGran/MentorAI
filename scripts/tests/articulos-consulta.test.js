@@ -47,6 +47,8 @@ function openArticles(search) {
         this.type = type;
       }
     },
+    setTimeout: () => null,
+    clearTimeout: () => {},
     location: { pathname: "/articulos.html", search },
     ACADEMIA_TUTORIALS: TUTORIALS,
     MENTORAI_COURSES: [],

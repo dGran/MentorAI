@@ -32,13 +32,16 @@ function paletteResults(query) {
   return { paths: slugsIn("paths"), courses: slugsIn("courses"), articles: slugsIn("articles"), lessons: slugsIn("lessons"), titles };
 }
 
+const ARTICLES_FOLLOW_THEIR_PAGE = { isEveryTermRequired: true };
+
 function engineResults(query) {
   const { paths, courses, tutorials } = searchIn(site, query);
+  const articles = searchIn(site, query, ARTICLES_FOLLOW_THEIR_PAGE).tutorials;
 
   return {
     paths,
     courses,
-    articles: tutorials.filter((slug) => !LESSONS.has(slug)),
+    articles: articles.filter((slug) => !LESSONS.has(slug)),
     lessons: tutorials.filter((slug) => LESSONS.has(slug)),
   };
 }
@@ -49,7 +52,7 @@ const withoutTitles = ({ titles, ...results }) => results;
 const hasWordStartingWith = (title, term) => normalize(title).split(/\s+/).some((word) => word.replace(/^[^\p{L}\p{N}#]+/u, "").startsWith(term));
 
 for (const { id, query } of CASES.filter((testCase) => PaletteResults.isContentQuery(testCase.query))) {
-  test(`${id} «${query}» gives the same results in the palette as the engine's default search`, () => {
+  test(`${id} «${query}» gives the same results in the palette as the engine's default search, except Artículos, which requires every term like articulos.html (MEN-100)`, () => {
     const palette = withoutTitles(paletteResults(query));
     const engine = engineResults(query);
 

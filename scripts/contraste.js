@@ -32,6 +32,8 @@ const PARES = [
   { texto: "--success", fondos: ["--surface", "--success-soft"], minimo: NO_TEXTO },
   { texto: "--danger", fondos: ["--surface", "--danger-soft"], minimo: NO_TEXTO },
   { texto: "--on-success", fondos: ["--success"], minimo: NO_TEXTO },
+  { texto: "--field-border", fondos: ["--bg", "--surface"], minimo: NO_TEXTO },
+  { texto: "--field-placeholder", fondos: ["--surface"], minimo: TEXTO },
 ];
 
 const BLOQUES_DE_TEMA = {

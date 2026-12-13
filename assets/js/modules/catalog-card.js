@@ -51,8 +51,6 @@
     )}" aria-label="Guardar tutorial" title="Guardar">${Icons.star}</button>`;
   }
 
-  /* Texto sobre el que busca el buscador del catálogo, precalculado en un
-     data-* para no recorrer el manifiesto en cada pulsación. */
   function searchText(tutorial) {
     return MentorAI.normalize(
       [
@@ -102,5 +100,5 @@
     </article>`;
   }
 
-  MentorAI.CatalogCard = { build: buildCard, isSoon };
+  MentorAI.CatalogCard = { build: buildCard, isSoon, searchText };
 })();

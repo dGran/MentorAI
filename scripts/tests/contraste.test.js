@@ -27,3 +27,24 @@ test("a token that falls below its minimum is reported", () => {
 
   assert.ok(matrizDeContraste(faded).some((row) => !row.isValida && row.texto === "--text-muted"));
 });
+
+const FIELD_PAIRS = [
+  { token: "--field-border", backgrounds: ["--bg", "--surface"], minimum: 3 },
+  { token: "--field-placeholder", backgrounds: ["--surface"], minimum: 4.5 },
+];
+
+for (const { token, backgrounds, minimum } of FIELD_PAIRS) {
+  test(`the matrix measures ${token} in both themes against ${backgrounds.join(" and ")} with a minimum of ${minimum}`, () => {
+    const rows = matrizDeContraste(STYLES).filter((row) => row.texto === token);
+    const measured = rows.map((row) => `${row.tema} ${row.fondo} ${row.minimo}`).sort();
+    const expected = ["claro", "oscuro"].flatMap((theme) => backgrounds.map((background) => `${theme} ${background} ${minimum}`)).sort();
+
+    assert.deepEqual(measured, expected);
+    assert.ok(rows.every((row) => row.isValida), JSON.stringify(rows));
+  });
+}
+
+test("the catalog search field draws its border and placeholder with the field tokens", () => {
+  assert.match(STYLES, /\.catalog-search__input\s*\{[^}]*border:\s*1px solid var\(--field-border\)/);
+  assert.match(STYLES, /\.catalog-search__input::placeholder\s*\{[^}]*color:\s*var\(--field-placeholder\)/);
+});

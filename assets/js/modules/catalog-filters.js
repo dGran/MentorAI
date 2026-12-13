@@ -1,11 +1,3 @@
-/* ============================================================
-   MentorAI — Filtrado del catálogo
-   Chips de categoría, subfiltros (nivel, duración, tema), buscador,
-   marcadores y el cajón lateral en móvil. Todo el filtrado ocurre sobre
-   los data-* que deja catalog-card.js, sin volver a tocar el manifiesto.
-   Sin dependencias. Funciona por file://. Parte de window.MentorAI.
-   ============================================================ */
-
 (function () {
   "use strict";
 
@@ -17,6 +9,7 @@
   const LEVEL_ORDER = ["Principiante", "Intermedio", "Avanzado"];
   const CATEGORY_PARAM = "categoria";
   const QUERY_PARAM = "q";
+  const INDEX_TIMEOUT_MS = 20000;
 
   const CATEGORY_LABELS = {
     php: "PHP",
@@ -47,31 +40,74 @@
     python: "Python",
   };
 
-  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, query: "", terms: [], foundSlugs: new Set() };
+  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, query: "", terms: [], matcher: null };
 
   let cards = [];
-  let emptyEl = null;
+  let onApplied = null;
+  let loader = null;
   const chipContainers = [];
 
   function labelFor(category) {
     return CATEGORY_LABELS[category] ?? category[0].toUpperCase() + category.slice(1);
   }
 
-  function coincideConLaBusqueda(dataset) {
-    return state.foundSlugs.has(dataset.slug) || MentorAI.containsAllTerms(dataset.search, state.terms);
+  function tutorialsFoundByTheEngine(query) {
+    const { SearchEngine } = MentorAI;
+
+    return SearchEngine.groupByKind(SearchEngine.search(query, { isEveryTermRequired: true }).results)[SearchEngine.KINDS.TUTORIAL];
   }
 
-  function slugsFoundByTheEngine() {
-    const { SearchEngine } = MentorAI;
-    const tutorials = SearchEngine.groupByKind(SearchEngine.search(state.query, { isEveryTermRequired: true }).results)[SearchEngine.KINDS.TUTORIAL];
+  function queryMatcher(query) {
+    const terms = MentorAI.searchTerms(String(query ?? ""));
+    const hasTerms = terms.length > 0;
+    const results = hasTerms ? tutorialsFoundByTheEngine(query) : [];
+    const foundSlugs = new Set(results.map((result) => result.item.slug));
 
-    return new Set(tutorials.map((result) => result.item.slug));
+    return {
+      hasTerms,
+      results,
+      matches: (slug, searchText) => !hasTerms || foundSlugs.has(slug) || MentorAI.containsAllTerms(searchText, terms),
+    };
+  }
+
+  function articleResults(query, isLesson) {
+    const { CatalogCard, SearchEngine } = MentorAI;
+    const matcher = queryMatcher(query);
+
+    if (!matcher.hasTerms) return [];
+
+    const ranked = matcher.results.filter((result) => !isLesson(result.item.slug));
+    const rankedSlugs = new Set(ranked.map((result) => result.item.slug));
+    const isUnrankedArticle = (tutorial) =>
+      !CatalogCard.isSoon(tutorial) &&
+      !isLesson(tutorial.slug) &&
+      !rankedSlugs.has(tutorial.slug) &&
+      matcher.matches(tutorial.slug, CatalogCard.searchText(tutorial));
+    const unranked = (window.ACADEMIA_TUTORIALS ?? [])
+      .filter(isUnrankedArticle)
+      .map((item) => ({ kind: SearchEngine.KINDS.TUTORIAL, item, score: 0, hasEveryTerm: true, isContentMatch: false }));
+
+    return [...ranked, ...unranked];
+  }
+
+  function hasActiveFilters() {
+    return [state.category, state.level, state.duration, state.tag].some((value) => value !== ALL);
+  }
+
+  function summaryOf(visibleCount) {
+    return {
+      query: state.query.trim(),
+      hasTerms: state.terms.length > 0,
+      hasActiveFilters: hasActiveFilters(),
+      visibleCount,
+      loaderState: loader?.estado() ?? MentorAI.Search.ESTADOS_DE_CARGA.SIN_PEDIR,
+    };
   }
 
   function matches(card) {
     const { dataset } = card;
 
-    if (state.terms.length > 0 && !coincideConLaBusqueda(dataset)) return false;
+    if (!state.matcher.matches(dataset.slug, dataset.search)) return false;
 
     if (state.category === SAVED && !MentorAI.Bookmarks.has(dataset.slug)) return false;
 
@@ -100,7 +136,7 @@
   function apply() {
     let visible = 0;
 
-    state.foundSlugs = state.terms.length > 0 ? slugsFoundByTheEngine() : new Set();
+    state.matcher = queryMatcher(state.query);
 
     for (const card of cards) {
       const isVisible = matches(card);
@@ -110,7 +146,7 @@
       if (isVisible) visible += 1;
     }
 
-    if (emptyEl) emptyEl.hidden = visible !== 0;
+    onApplied?.(summaryOf(visible));
   }
 
   /* ---------- Chips de categoría ---------- */
@@ -200,7 +236,11 @@
     }
   }
 
-  /* ---------- Buscador y marcadores ---------- */
+  function contentLoader() {
+    loader ??= MentorAI.Search.crearCargador({ plazoMs: INDEX_TIMEOUT_MS, alCambiar: apply });
+
+    return loader;
+  }
 
   function wireSearch() {
     const input = document.getElementById("catalog-search");
@@ -210,10 +250,11 @@
     input.addEventListener("input", () => {
       state.query = input.value;
       state.terms = MentorAI.searchTerms(input.value);
+
+      if (state.terms.length > 0) contentLoader().pedir();
+
       apply();
     });
-
-    MentorAI.Search.alBuscar(input, apply);
 
     const requestedQuery = new URLSearchParams(window.location.search).get(QUERY_PARAM);
 
@@ -240,33 +281,6 @@
     }
   }
 
-  function wireDrawer() {
-    const openButton = document.getElementById("open-filters");
-    const closeButton = document.getElementById("close-filters");
-    const backdrop = document.getElementById("filter-drawer-backdrop");
-    const drawer = document.getElementById("filter-drawer");
-
-    if (!openButton || !drawer) return;
-
-    const setOpen = (isOpen) => {
-      drawer.classList.toggle("is-open", isOpen);
-      backdrop?.classList.toggle("is-open", isOpen);
-
-      if (isOpen) {
-        MentorAI.ScrollLock.lock(drawer);
-        return;
-      }
-
-      MentorAI.ScrollLock.release(drawer);
-    };
-
-    openButton.addEventListener("click", () => setOpen(true));
-    closeButton?.addEventListener("click", () => setOpen(false));
-    backdrop?.addEventListener("click", () => setOpen(false));
-  }
-
-  /* ---------- API pública ---------- */
-
   function selectCategory(category) {
     state.category = category;
     syncChips(category);
@@ -283,11 +297,12 @@
     wireChips,
     wireSearch,
     wireBookmarks,
-    wireDrawer,
     apply,
-    setCards(cardEls, empty) {
+    articleResults,
+    retrySearch: () => loader?.reintentar(),
+    setCards(cardEls, listener) {
       cards = cardEls;
-      emptyEl = empty;
+      onApplied = listener;
     },
   };
 })();

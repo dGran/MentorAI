@@ -21,7 +21,13 @@
 
   const search = (query) => MentorAI.SearchEngine.search(query, { isLimitedToTitles: !isContentQuery(query) });
 
-  function resultsByGroup(found, places) {
+  function articlesAsOnTheirPage(query, tutorials, places) {
+    if (!isContentQuery(query)) return tutorials.filter((result) => !places.has(result.item.slug));
+
+    return MentorAI.CatalogFilters.articleResults(query, (slug) => places.has(slug));
+  }
+
+  function resultsByGroup(found, { query, places }) {
     const { GROUP_IDS } = MentorAI.PaletteRows;
     const { KINDS, groupByKind } = MentorAI.SearchEngine;
     const byKind = groupByKind(found.results);
@@ -30,7 +36,7 @@
     return {
       [GROUP_IDS.PATHS]: byKind[KINDS.PATH],
       [GROUP_IDS.COURSES]: byKind[KINDS.COURSE],
-      [GROUP_IDS.ARTICLES]: tutorials.filter((result) => !places.has(result.item.slug)),
+      [GROUP_IDS.ARTICLES]: articlesAsOnTheirPage(query, tutorials, places),
       [GROUP_IDS.LESSONS]: tutorials.filter((result) => places.has(result.item.slug)),
     };
   }
@@ -50,7 +56,7 @@
   function groupsOf(found, { query, base, expandedGroups, isDone }) {
     const { PaletteRows } = MentorAI;
     const context = { base, isDone, ...PaletteRows.catalog() };
-    const grouped = resultsByGroup(found, context.places);
+    const grouped = resultsByGroup(found, { query, places: context.places });
 
     return PaletteRows.GROUPS.filter((group) => grouped[group.id].length > 0).map((group) => {
       const results = grouped[group.id];
