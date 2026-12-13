@@ -184,20 +184,20 @@
     return comparable.replace(UNIONES, "").includes(termino.stem);
   }
 
-  function tramosDelTermino(texto, termino) {
+  function tramosDelTermino(texto, termino, regla) {
     if (!termino.isPlainWord) return tramosDeSimbolo(texto, termino);
 
-    if (soloCuentaEnteroEnElCuerpo(termino)) return tramosQueCoinciden(tramosDeLaPalabraCorta(texto, termino), termino);
+    if (soloCuentaEnteroEnElCuerpo(termino)) return tramosQueCoinciden(tramosDeLaPalabraCorta(texto, termino), termino, regla);
 
     const candidatos = tramosAlrededorDeLaRaiz(texto, termino);
-    const encontrados = tramosQueCoinciden(candidatos, termino);
+    const encontrados = tramosQueCoinciden(candidatos, termino, regla);
 
     if (encontrados.length > 0 || !puedeEstarUnidoConGuiones(texto, termino)) return encontrados;
 
-    return tramosQueCoinciden(MentorAI.wordSpans(texto), termino);
+    return tramosQueCoinciden(MentorAI.wordSpans(texto), termino, regla);
   }
 
-  function tramosQueCoinciden(tramos, termino) {
+  function tramosQueCoinciden(tramos, termino, regla) {
     const { WHOLE, END, PREFIX } = MentorAI.WORD_MATCH;
     const porTipo = { [WHOLE]: [], [END]: [], [PREFIX]: [] };
 
@@ -207,12 +207,14 @@
       if (tipo !== null) porTipo[tipo].push(tramo);
     }
 
-    const exactos = [...porTipo[WHOLE], ...porTipo[END]];
+    const exactos = [...porTipo[WHOLE], ...(regla.isEndAllowed ? porTipo[END] : [])];
 
-    if (exactos.length > 0 || soloCuentaEnteroEnElCuerpo(termino)) return exactos;
+    if (exactos.length > 0 || !regla.isPrefixAllowed) return exactos;
 
     return porTipo[PREFIX];
   }
+
+  const reglaSinMotor = (termino) => ({ isPrefixAllowed: !soloCuentaEnteroEnElCuerpo(termino), isEndAllowed: true });
 
   function sinSolapes(tramos) {
     const ordenados = [...tramos].sort((uno, otro) => uno.start - otro.start || otro.end - uno.end);
@@ -249,7 +251,7 @@
     };
   }
 
-  function fragmento(slug, terminos) {
+  function fragmento(slug, terminos, reglasDelMotor = new Map()) {
     const normalizado = cuerpo()?.textos.get(slug);
 
     if (typeof normalizado !== "string" || terminos.length === 0) return "";
@@ -257,7 +259,8 @@
     const original = indice()[slug];
     const texto = original.length === normalizado.length ? original : normalizado;
     const porTermino = terminos
-      .map((termino) => tramosDelTermino(normalizado, MentorAI.searchTerm(termino)))
+      .map(MentorAI.searchTerm)
+      .map((termino) => tramosDelTermino(normalizado, termino, reglasDelMotor.get(termino.text) ?? reglaSinMotor(termino)))
       .filter((encontrados) => encontrados.length > 0);
 
     if (porTermino.length === 0) return "";

@@ -197,6 +197,8 @@
       const tutorialScores = termScores(tutorialMatches, rule);
 
       return {
+        text: term.text,
+        contentMatches: rule.contents,
         isFrequent: tutorialScores.size / tutorialCount > FREQUENT_TERM_SHARE,
         scores: {
           [KINDS.TUTORIAL]: tutorialScores,
@@ -237,7 +239,7 @@
     const words = [...new Set(MentorAI.searchTerms(String(query ?? "").trim()))];
     const isBodySearched = MentorAI.Search.estaListo();
 
-    if (words.length === 0) return { terms: [], results: [], isBodySearched };
+    if (words.length === 0) return { terms: [], results: [], isBodySearched, contentRules: new Map() };
 
     const terms = scoredTerms(words.map(MentorAI.searchTerm), isEveryTermRequired);
     const results = Object.values(KINDS)
@@ -245,7 +247,9 @@
       .filter(Boolean)
       .sort(terms.some((term) => term.isRequired) ? byScore : byCoverageThenScore);
 
-    return { terms: words, results, isBodySearched };
+    const contentRules = new Map(terms.map((term) => [term.text, term.contentMatches]));
+
+    return { terms: words, results, isBodySearched, contentRules };
   }
 
   function groupByKind(results) {
