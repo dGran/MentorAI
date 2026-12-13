@@ -1,6 +1,6 @@
 /* ============================================================
    MentorAI — Búsqueda dentro del contenido (full-text)
-   El índice (tutorials/search-index.js) pesa ~1,9 MB, así que no se
+   El índice (tutorials/search-index.js) pesa ~3 MB, así que no se
    carga con la página: se inyecta como <script> la primera vez que
    alguien escribe en un buscador. Inyectar un <script> sí funciona
    por file://, a diferencia de fetch.
@@ -51,27 +51,41 @@
   const indice = () => window.MENTORAI_SEARCH ?? null;
   const estaListo = () => indice() !== null;
 
-  /* ---------- Consulta ---------- */
+  let indiceYaNormalizado = null;
+  let indiceNormalizado = {};
+
+  function textoNormalizado(slug) {
+    const original = indice();
+
+    if (original === null) return undefined;
+
+    if (original !== indiceYaNormalizado) {
+      indiceNormalizado = Object.fromEntries(
+        Object.entries(original).map(([clave, texto]) => [clave, MentorAI.normalize(texto)])
+      );
+      indiceYaNormalizado = original;
+    }
+
+    return indiceNormalizado[slug];
+  }
 
   function coincide(slug, terminos) {
     if (terminos.join("").length < MINIMO_PARA_BUSCAR) return false;
 
-    const cuerpo = indice()?.[slug];
+    const cuerpo = textoNormalizado(slug);
 
     return typeof cuerpo === "string" && MentorAI.containsAllTerms(cuerpo, terminos);
   }
 
-  /* Fragmento con la coincidencia resaltada, cortado por espacios para
-     no partir palabras. El texto indexado ya viene normalizado, así que
-     lo que se muestra no lleva acentos: es un extracto para ubicarte,
-     no el texto del tutorial. */
   function fragmento(slug, terminos) {
-    const cuerpo = indice()?.[slug];
+    const normalizado = textoNormalizado(slug);
 
-    if (typeof cuerpo !== "string" || terminos.length === 0) return "";
+    if (typeof normalizado !== "string" || terminos.length === 0) return "";
 
+    const original = indice()[slug];
+    const cuerpo = original.length === normalizado.length ? original : normalizado;
     const consulta = terminos[0];
-    const posicion = MentorAI.termPosition(cuerpo, consulta);
+    const posicion = MentorAI.termPosition(normalizado, consulta);
 
     if (posicion === -1) return "";
 

@@ -39,11 +39,16 @@
     options[chosenIndex].append(answerTag(CHOSEN_LABEL, chosenIndex === correctIndex));
   };
 
+  const DECOMPOSED_ENYE = /n\u0303/g;
+  const ENYE = "ñ";
+  const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
   MentorAI.normalize = (text) =>
     String(text)
       .toLowerCase()
       .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "");
+      .replace(DECOMPOSED_ENYE, ENYE)
+      .replace(COMBINING_MARKS, "");
 
   const EMPTY_WORDS = new Set([
     "a", "al", "con", "de", "del", "el", "en", "la", "las", "lo", "los", "o", "para", "por", "que", "se", "su", "sus", "un", "una", "y",
