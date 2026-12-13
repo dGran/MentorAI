@@ -90,25 +90,29 @@ function construir() {
   return CABECERA + JSON.stringify(indice) + ";\n";
 }
 
-/* ---------- Ejecución ---------- */
+function ejecutar() {
+  const contenido = construir();
+  const comprobar = process.argv.includes("--comprobar");
+  const actual = fs.existsSync(DESTINO) ? fs.readFileSync(DESTINO, "utf8") : "";
 
-const contenido = construir();
-const comprobar = process.argv.includes("--comprobar");
-const actual = fs.existsSync(DESTINO) ? fs.readFileSync(DESTINO, "utf8") : "";
+  if (comprobar) {
+    if (actual === contenido) {
+      console.log("El índice de búsqueda está al día.");
+      process.exit(0);
+    }
 
-if (comprobar) {
-  if (actual === contenido) {
-    console.log("El índice de búsqueda está al día.");
-    process.exit(0);
+    console.error("El índice de búsqueda está desfasado. Ejecuta: node scripts/generar-indice.js");
+    process.exit(1);
   }
 
-  console.error("El índice de búsqueda está desfasado. Ejecuta: node scripts/generar-indice.js");
-  process.exit(1);
+  fs.writeFileSync(DESTINO, contenido);
+
+  const entradas = Object.keys(JSON.parse(contenido.slice(CABECERA.length, -2))).length;
+  const tamano = (Buffer.byteLength(contenido) / 1024).toFixed(0);
+
+  console.log(`Índice escrito: ${entradas} tutoriales, ${tamano} KB en tutorials/search-index.js`);
 }
 
-fs.writeFileSync(DESTINO, contenido);
+module.exports = { textoDelCuerpo, construir };
 
-const entradas = Object.keys(JSON.parse(contenido.slice(CABECERA.length, -2))).length;
-const tamano = (Buffer.byteLength(contenido) / 1024).toFixed(0);
-
-console.log(`Índice escrito: ${entradas} tutoriales, ${tamano} KB en tutorials/search-index.js`);
+if (require.main === module) ejecutar();
