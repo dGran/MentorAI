@@ -55,7 +55,7 @@
     trigger.setAttribute("aria-keyshortcuts", keys);
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-controls", IDS.DIALOG);
-    trigger.innerHTML = `${SEARCH_ICON}<span class="search-trigger__label">${TEXT.TRIGGER}</span><kbd class="search-trigger__shortcut" aria-hidden="true">${label}</kbd>`;
+    trigger.innerHTML = `${SEARCH_ICON}<span class="search-trigger__label visually-hidden">${TEXT.TRIGGER}</span><kbd class="search-trigger__shortcut" aria-hidden="true">${label}</kbd>`;
 
     return trigger;
   }

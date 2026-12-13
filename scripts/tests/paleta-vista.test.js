@@ -43,7 +43,7 @@ test("the header button is named by its visible «Buscar» and keeps the shortcu
   const trigger = loadView().createTrigger();
 
   assert.equal(trigger.attributes["aria-label"], undefined);
-  assert.match(trigger.innerHTML, /<span class="search-trigger__label">Buscar<\/span>/);
+  assert.match(trigger.innerHTML, /<span class="search-trigger__label visually-hidden">Buscar<\/span>/);
   assert.match(trigger.innerHTML, /<kbd class="search-trigger__shortcut" aria-hidden="true">/);
   assert.equal(trigger.attributes["aria-keyshortcuts"], "Control+K /");
 });
