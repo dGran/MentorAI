@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El componente completo: la tabla de pedidos de principio a fin — MentorAI</title>
+    <meta name="description" content="Cierre del curso. Construyes la tabla de pedidos del panel con filtros, búsqueda con debounce, cancelación con confirmación y aviso de stock en tiempo real por SSE; con HTML del servidor, controladores delgados, lógica pura, 23 tests con node:test y una prueba en navegador con Playwright." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">El componente completo: la tabla de pedidos de principio a fin</h1>
+        <p class="tutorial-hero__lead">
+          Todo lo del curso en una sola pantalla. La tabla de pedidos filtra, busca mientras escribes, cancela con confirmación y marca los pedidos afectados cuando un producto se agota, sin bundler ni dependencias en producción. Y cada pieza tiene su prueba.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            39 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#que-construimos">Qué vas a construir</a></li>
+            <li><a href="#estructura">La estructura</a></li>
+            <li><a href="#html">El HTML manda</a></li>
+            <li><a href="#logica">La lógica pura</a></li>
+            <li><a href="#controladores">Los controladores</a></li>
+            <li><a href="#tests">Cómo se prueba cada pieza</a></li>
+            <li><a href="#navegador">Probarlo en un navegador de verdad</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Has visto las piezas por separado: <a href="st-anatomia.html">la anatomía</a> de un controlador, <a href="st-ciclo-de-vida.html">su ciclo de vida</a>, <a href="st-eventos-y-comunicacion.html">los eventos</a>, <a href="st-renderizar-con-template.html">la confirmación como promesa</a>, <a href="st-controladores-delgados.html">los controladores delgados</a>, <a href="st-organizar-a-escala.html">las capas</a> y <a href="st-compatibilidad-y-rendimiento.html">el listón del navegador</a>. Esta lección las junta en la pantalla de pedidos del panel de la tienda. Todo el código está ejecutado: los 23 tests pasan con <code>node --test</code> y la pantalla se ha probado en Chromium con Playwright.</p>
+<h2 id="que-construimos">
+            Qué vas a construir
+            <a href="#que-construimos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La pantalla de pedidos de un backoffice: una tabla que pinta el servidor y que el personal de la tienda usa a diario. Los requisitos:</p>
+<ul>
+  <li><strong>Filtro por estado</strong> (pendientes, enviados, cancelados) y <strong>búsqueda por cliente o número</strong> que no recalcula en cada tecla, y que con Intro busca en el acto.</li>
+  <li><strong>Cancelar un pedido</strong> con un diálogo de confirmación «¿Cancelar el pedido?», un <code>POST</code> al servidor y un aviso claro si falla.</li>
+  <li><strong>Aviso de stock en tiempo real</strong>: cuando un producto se agota, un mensaje en la cabecera y una marca en los pedidos pendientes que lo incluyen.</li>
+  <li>Un <strong>contador de pendientes</strong> en la cabecera que se entera de las cancelaciones sin que nadie lo llame.</li>
+</ul>
+<p>Cada requisito se apoya en una lección anterior:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pieza</th><th>Fichero</th><th>Viene de</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>HTML con targets, values, params y acciones</td><td><code>pedidos.html</code></td><td><a href="st-anatomia.html">Anatomía</a></td></tr>
+      <tr><td>Carga con la UMD y un módulo de entrada</td><td><code>assets/js/application.js</code></td><td><a href="st-sin-bundler.html">Stimulus sin bundler</a></td></tr>
+      <tr><td>Filtros como estado inmutable</td><td><code>orders_filter.js</code></td><td><a href="st-controladores-delgados.html">Controladores delgados</a></td></tr>
+      <tr><td>Confirmación como promesa con <code>&lt;dialog&gt;</code></td><td><code>core/confirm_dialog.js</code></td><td><a href="st-renderizar-con-template.html">Renderizar con template</a></td></tr>
+      <tr><td>Bus <code>shop:</code> y evento del buscador</td><td><code>core/shop_events.js</code></td><td><a href="st-eventos-y-comunicacion.html">Eventos y comunicación</a></td></tr>
+      <tr><td>Cerrar la conexión al desconectar</td><td><code>features/stock/stock_alert_controller.js</code></td><td><a href="st-ciclo-de-vida.html">Ciclo de vida</a></td></tr>
+      <tr><td>Capas y tests de estructura</td><td><code>test/architecture/</code></td><td><a href="st-organizar-a-escala.html">Organizar a escala</a></td></tr>
+      <tr><td>Debounce y listón del navegador</td><td><code>core/debounce.js</code></td><td><a href="st-compatibilidad-y-rendimiento.html">Compatibilidad y rendimiento</a></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El recorrido más largo, cancelar un pedido, atraviesa casi todas las piezas:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Clic en «Cancelar»</b><small>data-action="orders#cancel" con data-orders-id-param</small></span>
+    </div>
+    <div class="flow__arrow" data-label="acción"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>cancelOrder()</b><small>función pura con confirm y send inyectados</small></span>
+    </div>
+    <div class="flow__arrow" data-label="await"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Diálogo y POST</b><small>confirmDialog() y postJson()</small></span>
+    </div>
+    <div class="flow__arrow" data-label="resultado"></div>
+    <div class="flow__node">
+      <span class="flow__num">4</span>
+      <span><b>Repintar la fila</b><small>estado, aviso y botón</small></span>
+    </div>
+    <div class="flow__arrow" data-label="shop:order-cancelled"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">5</span>
+      <span><b>El contador descuenta</b><small>pending-count#decrement escucha en window</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Solo el paso 2 tiene lógica de negocio, y es el único que no toca el DOM.</p>
+</div>
+<h2 id="estructura">
+            La estructura
+            <a href="#estructura" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las capas de <a href="st-organizar-a-escala.html">Organizar a escala</a>, en pequeño. El buscador es el único componente: no sabe nada de pedidos. El stock es una pantalla aparte: la tabla de pedidos no importa nada de <code>features/stock/</code>, solo escucha su evento.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · árbol del laboratorio</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">tienda/
+├── package.json                  solo "type": "module" y el alias #app/* de los tests
+├── pedidos.html                  lo que pintaría el servidor
+├── vendor/stimulus.umd.js        Stimulus 3.2.2 vendorizado
+├── assets/js/
+│   ├── application.js
+│   ├── core/
+│   │   ├── confirm_dialog.js
+│   │   ├── debounce.js
+│   │   ├── shop_events.js
+│   │   └── request.js
+│   ├── components/search/search_controller.js
+│   └── features/
+│       ├── orders/
+│       │   ├── cancel_order.js        puro
+│       │   ├── orders_filter.js       puro
+│       │   ├── orders_controller.js
+│       │   └── pending_count_controller.js
+│       └── stock/
+│           ├── stock_level.js         puro
+│           └── stock_alert_controller.js
+└── test/                         7 ficheros, 23 tests, con las mismas capas
+    ├── architecture/             capas, registro y listón
+    ├── core/
+    └── features/{orders,stock}/</code></pre>
+</div>
+<h2 id="html">
+            El HTML manda
+            <a href="#html" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La página entera es HTML que pinta el servidor. Sin JavaScript se lee igual: seis pedidos, sus estados, un contador. Stimulus añade comportamiento encima, y todo lo que necesita lo encuentra en atributos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · pedidos.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Pedidos · Panel de la tienda&lt;/title&gt;
+  &lt;script src="vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+  &lt;script type="module" src="assets/js/application.js"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;header&gt;
+    &lt;h1&gt;Pedidos&lt;/h1&gt;
+    &lt;p&gt;
+      &lt;span data-controller="pending-count"
+            data-pending-count-count-value="3"
+            data-action="shop:order-cancelled@window-&gt;pending-count#decrement"&gt;3 pendientes&lt;/span&gt;
+    &lt;/p&gt;
+    &lt;p role="status"
+       data-controller="stock-alert"
+       data-stock-alert-url-value="api/stock/stream"
+       data-stock-alert-target="message"&gt;&lt;/p&gt;
+  &lt;/header&gt;
+
+  &lt;main data-controller="orders"
+        data-orders-cancel-url-value="api/pedidos/cancelar"
+        data-action="search:changed-&gt;orders#search shop:stock-changed@window-&gt;orders#markStock"&gt;
+    &lt;form role="search" data-controller="search" data-action="submit-&gt;search#submitNow:prevent"&gt;
+      &lt;label for="order-search"&gt;Buscar por cliente o número&lt;/label&gt;
+      &lt;input id="order-search" type="search" autocomplete="off"
+             data-search-target="input" data-action="search#type"&gt;
+    &lt;/form&gt;
+
+    &lt;label for="order-status"&gt;Estado&lt;/label&gt;
+    &lt;select id="order-status" data-action="orders#filterStatus"&gt;
+      &lt;option value="all"&gt;Todos&lt;/option&gt;
+      &lt;option value="pending"&gt;Pendientes&lt;/option&gt;
+      &lt;option value="shipped"&gt;Enviados&lt;/option&gt;
+      &lt;option value="cancelled"&gt;Cancelados&lt;/option&gt;
+    &lt;/select&gt;
+
+    &lt;p data-orders-target="count"&gt;6 pedidos&lt;/p&gt;
+    &lt;p role="status" data-orders-target="feedback"&gt;&lt;/p&gt;
+
+    &lt;table&gt;
+      &lt;thead&gt;
+        &lt;tr&gt;&lt;th&gt;Pedido&lt;/th&gt;&lt;th&gt;Cliente&lt;/th&gt;&lt;th&gt;Estado&lt;/th&gt;&lt;th&gt;Artículos&lt;/th&gt;&lt;th&gt;Total&lt;/th&gt;&lt;th&gt;Acciones&lt;/th&gt;&lt;/tr&gt;
+      &lt;/thead&gt;
+      &lt;tbody&gt;
+        &lt;tr data-orders-target="row" data-order-id="1042" data-customer="Lucía Martín" data-status="pending" data-skus="CAMI-03 TAZA-01"&gt;
+          &lt;td&gt;#1042&lt;/td&gt;&lt;td&gt;Lucía Martín&lt;/td&gt;&lt;td data-order-status&gt;Pendiente&lt;/td&gt;
+          &lt;td&gt;2 artículos &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;32,40 €&lt;/td&gt;
+          &lt;td&gt;&lt;button type="button" data-action="orders#cancel" data-orders-id-param="1042"&gt;Cancelar&lt;/button&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr data-orders-target="row" data-order-id="1043" data-customer="Óscar Núñez" data-status="shipped" data-skus="LIB-220"&gt;
+          &lt;td&gt;#1043&lt;/td&gt;&lt;td&gt;Óscar Núñez&lt;/td&gt;&lt;td data-order-status&gt;Enviado&lt;/td&gt;
+          &lt;td&gt;1 artículo &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;19,95 €&lt;/td&gt;
+          &lt;td&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr data-orders-target="row" data-order-id="1044" data-customer="Ana Ibáñez" data-status="pending" data-skus="CAMI-03"&gt;
+          &lt;td&gt;#1044&lt;/td&gt;&lt;td&gt;Ana Ibáñez&lt;/td&gt;&lt;td data-order-status&gt;Pendiente&lt;/td&gt;
+          &lt;td&gt;1 artículo &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;19,90 €&lt;/td&gt;
+          &lt;td&gt;&lt;button type="button" data-action="orders#cancel" data-orders-id-param="1044"&gt;Cancelar&lt;/button&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr data-orders-target="row" data-order-id="1045" data-customer="Jorge Peña" data-status="cancelled" data-skus="TAZA-01"&gt;
+          &lt;td&gt;#1045&lt;/td&gt;&lt;td&gt;Jorge Peña&lt;/td&gt;&lt;td data-order-status&gt;Cancelado&lt;/td&gt;
+          &lt;td&gt;1 artículo &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;12,50 €&lt;/td&gt;
+          &lt;td&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr data-orders-target="row" data-order-id="1046" data-customer="Marta Gómez" data-status="pending" data-skus="MOC-310 LIB-220"&gt;
+          &lt;td&gt;#1046&lt;/td&gt;&lt;td&gt;Marta Gómez&lt;/td&gt;&lt;td data-order-status&gt;Pendiente&lt;/td&gt;
+          &lt;td&gt;2 artículos &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;64,40 €&lt;/td&gt;
+          &lt;td&gt;&lt;button type="button" data-action="orders#cancel" data-orders-id-param="1046"&gt;Cancelar&lt;/button&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr data-orders-target="row" data-order-id="1047" data-customer="Andrés Ruiz" data-status="shipped" data-skus="CAMI-03 MOC-310"&gt;
+          &lt;td&gt;#1047&lt;/td&gt;&lt;td&gt;Andrés Ruiz&lt;/td&gt;&lt;td data-order-status&gt;Enviado&lt;/td&gt;
+          &lt;td&gt;2 artículos &lt;span data-stock-note hidden&gt;Sin stock&lt;/span&gt;&lt;/td&gt;&lt;td&gt;64,35 €&lt;/td&gt;
+          &lt;td&gt;&lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+    &lt;p data-orders-target="empty" hidden&gt;Ningún pedido coincide con los filtros.&lt;/p&gt;
+
+    &lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message" data-orders-target="dialog"&gt;
+      &lt;form method="dialog"&gt;
+        &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+        &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+        &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+      &lt;/form&gt;
+    &lt;/dialog&gt;
+  &lt;/main&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<p>Lo que merece una segunda mirada:</p>
+<ul>
+  <li><strong>Cada fila lleva sus datos</strong> en <code>data-order-id</code>, <code>data-customer</code>, <code>data-status</code> (el código, <code>pending</code>; la etiqueta en español la pinta el servidor) y <code>data-skus</code>. El controlador no pide los pedidos a ninguna API: el estado vive en el DOM.</li>
+  <li><strong>Los botones solo existen en los pedidos pendientes.</strong> Qué se puede cancelar lo decide el servidor, que es quien conoce las reglas.</li>
+  <li><strong>La conexión entre piezas está en el HTML.</strong> <code>&lt;main&gt;</code> escucha <code>search:changed</code> del buscador (que burbujea desde dentro) y <code>shop:stock-changed@window</code> del aviso de stock (que está fuera, en la cabecera). El contador escucha <code>shop:order-cancelled@window</code>.</li>
+  <li><strong>Los mensajes que cambian van en <code>role="status"</code></strong>, para que un lector de pantalla anuncie «Pedido #1042 cancelado.» o el aviso de stock sin mover el foco.</li>
+  <li><strong>El diálogo usa <code>&lt;form method="dialog"&gt;</code></strong>: cada botón cierra el diálogo y deja su <code>value</code> en <code>returnValue</code>, sin una línea de JavaScript. Es el marcado de <a href="st-renderizar-con-template.html">Renderizar con template</a>, una vez por página: el foco cae en «Volver» y el texto del botón de aceptar lo pone quien pregunta («Cancelar el pedido»).</li>
+</ul>
+<h2 id="logica">
+            La lógica pura
+            <a href="#logica" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo lo que es decidir va en funciones sin DOM, sin <code>window</code> y sin Stimulus. Se pueden importar desde Node tal cual, y ahí es donde vive la mayoría de los tests.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_filter.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const ALL_STATUSES = 'all';
+
+export const normalizeText = (text) =&gt; text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+export const emptyCriteria = () =&gt; ({ status: ALL_STATUSES, query: '' });
+
+export const withStatus = (criteria, status) =&gt; ({ ...criteria, status });
+
+export const withQuery = (criteria, query) =&gt; ({ ...criteria, query: normalizeText(query) });
+
+const hasStatus = (order, status) =&gt; status === ALL_STATUSES || order.status === status;
+
+const mentions = (order, query) =&gt; query === '' || normalizeText(`${order.id} ${order.customer}`).includes(query);
+
+export const matchesOrder = (order, criteria) =&gt; hasStatus(order, criteria.status) &amp;&amp; mentions(order, criteria.query);
+
+export const visibleOrderIds = (orders, criteria) =&gt; orders.filter((order) =&gt; matchesOrder(order, criteria)).map((order) =&gt; order.id);
+
+export function countLabel(count) {
+  if (count === 0) {
+    return 'Ningún pedido coincide';
+  }
+
+  if (count === 1) {
+    return '1 pedido';
+  }
+
+  return `${count} pedidos`;
+}</code></pre>
+</div>
+<p>Los criterios son un objeto inmutable: <code>withStatus</code> y <code>withQuery</code> devuelven uno nuevo. La búsqueda normaliza con <code>normalize('NFD')</code> y quita las marcas diacríticas, así que «nunez» encuentra a «Óscar Núñez».</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/cancel_order.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const CancelOutcome = Object.freeze({
+  DECLINED: 'declined',
+  CANCELLED: 'cancelled',
+  FAILED: 'failed',
+});
+
+export async function cancelOrder({ orderId, confirm, send }) {
+  const isConfirmed = await confirm(`¿Cancelar el pedido #${orderId}?`);
+
+  if (!isConfirmed) {
+    return CancelOutcome.DECLINED;
+  }
+
+  try {
+    const response = await send(orderId);
+
+    return response.ok ? CancelOutcome.CANCELLED : CancelOutcome.FAILED;
+  } catch (error) {
+    return CancelOutcome.FAILED;
+  }
+}</code></pre>
+</div>
+<p><code>cancelOrder</code> es el flujo de cancelar entero, pero no sabe cómo se pregunta ni cómo se envía: recibe <code>confirm</code> y <code>send</code>. En el navegador serán el diálogo y un <code>fetch</code>; en un test, dos funciones de tres líneas. Un error de red no sale como excepción: es otro resultado, <code>FAILED</code>, que el controlador sabe pintar.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/stock/stock_level.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const StockLevel = Object.freeze({
+  OUT: 'out',
+  LOW: 'low',
+  OK: 'ok',
+});
+
+export function stockLevel(units, lowThreshold) {
+  if (units &lt;= 0) {
+    return StockLevel.OUT;
+  }
+
+  return units &lt;= lowThreshold ? StockLevel.LOW : StockLevel.OK;
+}
+
+export function stockMessage({ name, units }, lowThreshold) {
+  const level = stockLevel(units, lowThreshold);
+
+  if (level === StockLevel.OUT) {
+    return `${name}: sin stock. Revisa los pedidos pendientes que lo incluyen.`;
+  }
+
+  if (level === StockLevel.LOW) {
+    return `${name}: quedan ${units} unidades.`;
+  }
+
+  return '';
+}
+
+export function parseStockChange(data) {
+  try {
+    const change = JSON.parse(data);
+
+    return typeof change.sku === 'string' &amp;&amp; Number.isInteger(change.units) ? change : null;
+  } catch (error) {
+    return null;
+  }
+}</code></pre>
+</div>
+<p><code>parseStockChange</code> existe por un motivo concreto: Stimulus envuelve en <code>try/catch</code> las acciones y los callbacks de ciclo de vida, pero no el oyente de un <code>EventSource</code>. Un <code>JSON.parse</code> que lanza ahí acaba en la consola como error sin capturar. Mejor descartar el mensaje malformado.</p>
+<h2 id="controladores">
+            Los controladores
+            <a href="#controladores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con la lógica fuera, cada controlador traduce: lee el DOM, llama a una función pura y pinta el resultado.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { SHOP_PREFIX, ShopEvent } from '../../core/shop_events.js';
+import { confirmDialog } from '../../core/confirm_dialog.js';
+import { postJson } from '../../core/request.js';
+import { emptyCriteria, withStatus, withQuery, visibleOrderIds, countLabel } from './orders_filter.js';
+import { cancelOrder, CancelOutcome } from './cancel_order.js';
+
+const { Controller } = window.Stimulus;
+
+const PENDING_STATUS = 'pending';
+const CANCELLED_STATUS = 'cancelled';
+const OUT_OF_STOCK_LEVEL = 'out';
+const CANCEL_LABEL = 'Cancelar el pedido';
+const CANCELLED_LABEL = 'Cancelado';
+const CANCEL_FAILED_MESSAGE = 'No se pudo cancelar el pedido. Inténtalo de nuevo.';
+
+const readOrder = (row) =&gt; ({
+  id: Number(row.dataset.orderId),
+  customer: row.dataset.customer,
+  status: row.dataset.status,
+});
+
+export default class extends Controller {
+  static targets = ['row', 'count', 'empty', 'dialog', 'feedback'];
+  static values = { cancelUrl: String };
+
+  connect() {
+    this.criteria = emptyCriteria();
+    this.apply();
+  }
+
+  filterStatus({ currentTarget }) {
+    this.criteria = withStatus(this.criteria, currentTarget.value);
+    this.apply();
+  }
+
+  search({ detail: { query } }) {
+    this.criteria = withQuery(this.criteria, query);
+    this.apply();
+  }
+
+  async cancel({ params: { id }, currentTarget }) {
+    currentTarget.disabled = true;
+
+    const outcome = await cancelOrder({
+      orderId: id,
+      confirm: (message) =&gt; confirmDialog(this.dialogTarget, message, { acceptLabel: CANCEL_LABEL }),
+      send: (orderId) =&gt; postJson(this.cancelUrlValue, { id: orderId }),
+    });
+
+    currentTarget.disabled = outcome === CancelOutcome.CANCELLED;
+    this.report(outcome, id);
+
+    return outcome;
+  }
+
+  markStock({ detail: { sku, level } }) {
+    for (const row of this.pendingRowsWith(sku)) {
+      row.dataset.stock = level;
+      row.querySelector('[data-stock-note]').hidden = level !== OUT_OF_STOCK_LEVEL;
+    }
+  }
+
+  apply() {
+    const visibleIds = new Set(visibleOrderIds(this.rowTargets.map(readOrder), this.criteria));
+
+    for (const row of this.rowTargets) {
+      row.hidden = !visibleIds.has(readOrder(row).id);
+    }
+
+    this.countTarget.textContent = countLabel(visibleIds.size);
+    this.emptyTarget.hidden = visibleIds.size &gt; 0;
+  }
+
+  report(outcome, orderId) {
+    if (outcome === CancelOutcome.FAILED) {
+      this.feedbackTarget.textContent = CANCEL_FAILED_MESSAGE;
+      return;
+    }
+
+    if (outcome !== CancelOutcome.CANCELLED) {
+      return;
+    }
+
+    this.markCancelled(this.rowFor(orderId));
+    this.feedbackTarget.textContent = `Pedido #${orderId} cancelado.`;
+    this.dispatch(ShopEvent.ORDER_CANCELLED, { prefix: SHOP_PREFIX, detail: { orderId } });
+    this.apply();
+  }
+
+  markCancelled(row) {
+    row.dataset.status = CANCELLED_STATUS;
+    row.querySelector('[data-order-status]').textContent = CANCELLED_LABEL;
+    row.querySelector('[data-stock-note]').hidden = true;
+  }
+
+  rowFor(orderId) {
+    return this.rowTargets.find((row) =&gt; readOrder(row).id === orderId);
+  }
+
+  pendingRowsWith(sku) {
+    return this.rowTargets.filter((row) =&gt; row.dataset.status === PENDING_STATUS &amp;&amp; row.dataset.skus.split(' ').includes(sku));
+  }
+}</code></pre>
+</div>
+<p>Algunos detalles que no se ven a primera vista:</p>
+<ul>
+  <li><strong><code>data-orders-id-param="1042"</code> llega como número.</strong> Stimulus convierte los params con <code>JSON.parse</code> cuando puede, así que <code>params.id</code> es <code>1042</code>, no <code>"1042"</code>. Por eso <code>readOrder</code> pasa el id de la fila a <code>Number</code>: para comparar igual con igual.</li>
+  <li><strong>El botón se desactiva mientras dura la operación</strong> y se queda desactivado si el pedido se canceló. Un doble clic no manda dos <code>POST</code>.</li>
+  <li><strong>El evento de bus sale con <code>prefix: SHOP_PREFIX</code></strong>, el prefijo de aplicación del enum. Sin él, <code>this.dispatch</code> pondría el del identificador y emitiría <code>orders:order-cancelled</code>, que el contador de la cabecera no escucha.</li>
+  <li><strong>El nivel de stock llega como dato.</strong> <code>markStock</code> no importa <code>StockLevel</code> de <code>features/stock/</code>, porque eso sería que una pantalla entrase en otra: lee <code>detail.level</code> del evento, lo deja en <code>data-stock</code> de la fila y solo distingue <code>'out'</code>, que forma parte del contrato del evento igual que su nombre.</li>
+  <li><strong><code>cancel</code> devuelve el resultado.</strong> Al navegador le da igual, pero un test que monte el controlador puede hacer <code>await controller.cancel(...)</code> y afirmar sin esperar a ciegas (<a href="tj-asincronia-y-tiempo.html">Asincronía y tiempo</a>).</li>
+</ul>
+<p>El aviso de stock abre una conexión <a href="pr-sse.html">Server-Sent Events</a> en <code>connect</code> y la cierra en <code>disconnect</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/stock/stock_alert_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { SHOP_PREFIX, ShopEvent } from '../../core/shop_events.js';
+import { parseStockChange, stockLevel, stockMessage } from './stock_level.js';
+
+const { Controller } = window.Stimulus;
+
+const STOCK_EVENT = 'stock';
+
+export default class extends Controller {
+  static targets = ['message'];
+  static values = { url: String, lowThreshold: { type: Number, default: 3 } };
+
+  connect() {
+    this.source = new EventSource(this.urlValue);
+    this.source.addEventListener(STOCK_EVENT, (event) =&gt; this.receive(event.data));
+  }
+
+  disconnect() {
+    this.source.close();
+  }
+
+  receive(data) {
+    const change = parseStockChange(data);
+
+    if (change === null) {
+      return;
+    }
+
+    const message = stockMessage(change, this.lowThresholdValue);
+
+    if (message !== '') {
+      this.messageTarget.textContent = message;
+    }
+
+    this.dispatch(ShopEvent.STOCK_CHANGED, {
+      prefix: SHOP_PREFIX,
+      detail: { sku: change.sku, level: stockLevel(change.units, this.lowThresholdValue) },
+    });
+  }
+}</code></pre>
+</div>
+<p>El contador de la cabecera es el controlador más pequeño posible. Usa un value y su callback <code>countValueChanged</code>: cambiar <code>countValue</code> reescribe el atributo y Stimulus llama al callback, que repinta.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/pending_count_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static values = { count: Number };
+
+  decrement() {
+    this.countValue = Math.max(0, this.countValue - 1);
+  }
+
+  countValueChanged() {
+    this.element.textContent = `${this.countValue} pendientes`;
+  }
+}</code></pre>
+</div>
+<p>El buscador es el de <a href="st-compatibilidad-y-rendimiento.html">Compatibilidad y rendimiento</a>: debounce creado en <code>connect</code>, cancelado en <code>disconnect</code>, y <code>submitNow</code> para que Intro no espere.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/components/search/search_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { debounce } from '../../core/debounce.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['input'];
+  static values = { delay: { type: Number, default: 300 } };
+
+  connect() {
+    this.emitLater = debounce((query) =&gt; this.emit(query), this.delayValue);
+  }
+
+  disconnect() {
+    this.emitLater.cancel();
+  }
+
+  type() {
+    this.emitLater(this.inputTarget.value);
+  }
+
+  submitNow() {
+    this.emitLater.cancel();
+    this.emit(this.inputTarget.value);
+  }
+
+  emit(query) {
+    this.dispatch('changed', { detail: { query } });
+  }
+}</code></pre>
+</div>
+<p>El marco aporta cuatro módulos pequeños. El diálogo devuelve una promesa que se resuelve al cerrarse, también con Escape (que no fija <code>returnValue</code> y, en Firefox y Safari, deja el de la vez anterior; por eso se vacía antes de abrir):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/confirm_dialog.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const CONFIRM_VALUE = 'confirm';
+
+export function confirmDialog(dialog, message, { acceptLabel = 'Aceptar' } = {}) {
+  dialog.querySelector('[data-dialog-message]').textContent = message;
+  dialog.querySelector('[data-dialog-accept]').textContent = acceptLabel;
+  dialog.returnValue = '';
+
+  return new Promise((resolve) =&gt; {
+    dialog.addEventListener('close', () =&gt; resolve(dialog.returnValue === CONFIRM_VALUE), { once: true });
+    dialog.showModal();
+  });
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/request.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export async function postJson(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  return { ok: response.ok, status: response.status };
+}</code></pre>
+</div>
+<p>Y la raíz de composición registra los cuatro controladores. Con cuatro no hace falta <a href="st-registro-perezoso.html">registro perezoso</a>. El orden de los <code>register</code> no importa: se hacen justo después de <code>start()</code>, antes de que la aplicación termine de arrancar, y los controladores conectan en el orden del DOM. Lo comprobé en Chromium registrando al revés (<code>stock-alert</code> primero, <code>orders</code> el último): conectaron <code>pending-count</code>, <code>stock-alert</code>, <code>orders</code> y <code>search</code>, como siempre, y el primer aviso de stock marcó igual el pedido #1042, porque llega por la red cuando todos están conectados.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/application.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import OrdersController from './features/orders/orders_controller.js';
+import PendingCountController from './features/orders/pending_count_controller.js';
+import StockAlertController from './features/stock/stock_alert_controller.js';
+import SearchController from './components/search/search_controller.js';
+
+const application = window.Stimulus.Application.start();
+
+application.register('orders', OrdersController);
+application.register('pending-count', PendingCountController);
+application.register('stock-alert', StockAlertController);
+application.register('search', SearchController);</code></pre>
+</div>
+<h2 id="tests">
+            Cómo se prueba cada pieza
+            <a href="#tests" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada pieza tiene la prueba más barata que la cubre. Así se reparte en este componente, con la lección del curso de tests que lo explica:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pieza</th><th>Prueba</th><th>Cómo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Filtros, stock</td><td>Funciones puras con tablas de casos</td><td><a href="tj-logica-pura.html">Lógica pura</a></td></tr>
+      <tr><td>Flujo de cancelar</td><td>Dobles a mano para <code>confirm</code> y <code>send</code></td><td><a href="tj-dobles-a-mano.html">Dobles a mano</a></td></tr>
+      <tr><td>Debounce</td><td>Temporizadores simulados de <code>node:test</code></td><td><a href="tj-asincronia-y-tiempo.html">Asincronía y tiempo</a></td></tr>
+      <tr><td>Capas, eventos, registro, listón</td><td>Tests estáticos que leen ficheros</td><td>Los de este panel, en <a href="st-organizar-a-escala.html">Organizar a escala</a> y <a href="st-compatibilidad-y-rendimiento.html">Compatibilidad y rendimiento</a>; la técnica, en <a href="tj-tests-de-arquitectura.html">Tests de arquitectura</a></td></tr>
+      <tr><td>Controladores</td><td>Montarlos sin Stimulus sobre un DOM mínimo</td><td><a href="tj-montar-controladores.html">Montar controladores</a> y <a href="tj-dom-minimo.html">DOM mínimo</a></td></tr>
+      <tr><td>Que todo junto funciona en un navegador</td><td>Playwright contra la página servida</td><td><a href="tests-e2e-playwright.html">Tests E2E con Playwright</a></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El flujo de cancelar se prueba con dos dobles que apuntan lo que pasa. No hay diálogo ni red: <code>confirm</code> contesta lo que el test quiera y <code>send</code> devuelve una respuesta o lanza un error.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/cancel_order.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cancelOrder, CancelOutcome } from '#app/features/orders/cancel_order.js';
+
+function setup({ answer = true, response = { ok: true, status: 200 } } = {}) {
+  const asked = [];
+  const sent = [];
+  const confirm = async (message) =&gt; {
+    asked.push(message);
+    return answer;
+  };
+  const send = async (orderId) =&gt; {
+    sent.push(orderId);
+    if (response instanceof Error) {
+      throw response;
+    }
+    return response;
+  };
+
+  return { asked, sent, confirm, send };
+}
+
+test('si el usuario se echa atrás no se envía nada', async () =&gt; {
+  const { asked, sent, confirm, send } = setup({ answer: false });
+
+  assert.equal(await cancelOrder({ orderId: 1042, confirm, send }), CancelOutcome.DECLINED);
+  assert.deepEqual(sent, []);
+  assert.match(asked[0], /#1042/);
+});
+
+test('confirmado y aceptado por el servidor, el pedido queda cancelado', async () =&gt; {
+  const { sent, confirm, send } = setup();
+
+  assert.equal(await cancelOrder({ orderId: 1042, confirm, send }), CancelOutcome.CANCELLED);
+  assert.deepEqual(sent, [1042]);
+});
+
+test('una respuesta 409 se informa como fallo', async () =&gt; {
+  const { confirm, send } = setup({ response: { ok: false, status: 409 } });
+
+  assert.equal(await cancelOrder({ orderId: 1044, confirm, send }), CancelOutcome.FAILED);
+});
+
+test('un error de red también es un fallo, no una excepción', async () =&gt; {
+  const { confirm, send } = setup({ response: new TypeError('Failed to fetch') });
+
+  assert.equal(await cancelOrder({ orderId: 1044, confirm, send }), CancelOutcome.FAILED);
+});</code></pre>
+</div>
+<p>Los filtros, con una tabla de casos que se lee como una especificación:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/orders_filter.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyCriteria, withStatus, withQuery, visibleOrderIds, countLabel } from '#app/features/orders/orders_filter.js';
+
+const ORDERS = [
+  { id: 1042, customer: 'Lucía Martín', status: 'pending' },
+  { id: 1043, customer: 'Óscar Núñez', status: 'shipped' },
+  { id: 1045, customer: 'Jorge Peña', status: 'cancelled' },
+];
+
+const CASES = [
+  { name: 'sin filtros se ven todos', criteria: emptyCriteria(), expected: [1042, 1043, 1045] },
+  { name: 'el estado filtra por igualdad', criteria: withStatus(emptyCriteria(), 'shipped'), expected: [1043] },
+  { name: 'la búsqueda ignora tildes y mayúsculas', criteria: withQuery(emptyCriteria(), 'NUNEZ'), expected: [1043] },
+  { name: 'la búsqueda encuentra por número de pedido', criteria: withQuery(emptyCriteria(), '1045'), expected: [1045] },
+  { name: 'estado y búsqueda se combinan', criteria: withQuery(withStatus(emptyCriteria(), 'pending'), 'peña'), expected: [] },
+];
+
+for (const { name, criteria, expected } of CASES) {
+  test(name, () =&gt; {
+    assert.deepEqual(visibleOrderIds(ORDERS, criteria), expected);
+  });
+}
+
+test('cambiar un criterio no muta el anterior', () =&gt; {
+  const before = emptyCriteria();
+  withStatus(before, 'shipped');
+
+  assert.deepEqual(before, emptyCriteria());
+});
+
+test('el contador habla en singular, plural y vacío', () =&gt; {
+  assert.deepEqual([0, 1, 4].map(countLabel), ['Ningún pedido coincide', '1 pedido', '4 pedidos']);
+});</code></pre>
+</div>
+<p>La suite completa, con los tests de arquitectura, registro y listón de las dos lecciones anteriores apuntando a este código:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · ejecutar los tests</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim node --test</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ el código del navegador no usa nada por encima de Chrome 98, Firefox 98, Safari 15.4 (8.72733ms)
+✔ cada excepción permitida sigue haciendo falta (1.427381ms)
+✔ las dependencias solo bajan de capa y las pantallas no se importan entre sí (4.576645ms)
+✔ los componentes no conocen el dominio (2.447427ms)
+✔ cada evento shop: que aparece en vistas o código existe en el enum (1.93605ms)
+✔ cada data-controller de las vistas tiene un controlador registrado (6.906864ms)
+✔ cada data-action apunta a un método que existe (5.915693ms)
+✔ solo dispara una vez, con el último valor, cuando dejas de teclear (1.327298ms)
+✔ cancel descarta la llamada pendiente (0.164084ms)
+✔ si el usuario se echa atrás no se envía nada (2.278635ms)
+✔ confirmado y aceptado por el servidor, el pedido queda cancelado (0.621544ms)
+✔ una respuesta 409 se informa como fallo (0.076001ms)
+✔ un error de red también es un fallo, no una excepción (0.129834ms)
+✔ sin filtros se ven todos (1.556924ms)
+✔ el estado filtra por igualdad (0.0915ms)
+✔ la búsqueda ignora tildes y mayúsculas (0.0955ms)
+✔ la búsqueda encuentra por número de pedido (0.148043ms)
+✔ estado y búsqueda se combinan (0.04375ms)
+✔ cambiar un criterio no muta el anterior (0.102375ms)
+✔ el contador habla en singular, plural y vacío (0.101584ms)
+✔ cero o menos es agotado, hasta el umbral es bajo, por encima está bien (1.710674ms)
+✔ el aviso nombra el producto y no dice nada si hay stock de sobra (0.172042ms)
+✔ un mensaje malformado del servidor se descarta en vez de romper (0.135251ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 105.967046</code></pre>
+</div>
+<p>Los controladores no tienen test unitario en esta lección, y es deliberado: son finos, y su comportamiento lo cubre la prueba en navegador de abajo. En un panel con cientos de controladores, esa prueba sería lenta para todos; ahí entra montarlos sin navegador, como enseña <a href="tj-montar-controladores.html">Montar controladores</a>.</p>
+<h2 id="navegador">
+            Probarlo en un navegador de verdad
+            <a href="#navegador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Lo que ningún test de Node ve: que Stimulus enruta de verdad <code>data-action</code> a los métodos, que el <code>&lt;dialog&gt;</code> se abre y se cierra con Escape, que los eventos burbujean hasta <code>window</code> y que el <code>EventSource</code> se cierra al quitar el elemento. Para eso, la página servida por HTTP (Chrome no carga módulos desde <code>file://</code>) y Playwright:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · servir el laboratorio en un puerto libre</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">lsof -iTCP:8732 -sTCP:LISTEN || echo "8732 libre"
+docker run --rm -p 127.0.0.1:8732:8000 -v "$PWD":/srv -w /srv python:3.12-slim python -m http.server 8000</code></pre>
+</div>
+<p>El servidor no sabe nada de pedidos ni de stock: Playwright intercepta esas dos URLs con <code>page.route</code>. El stream de stock responde con un evento <code>stock</code> y un <code>retry</code> largo para que el navegador no reconecte durante la prueba; la cancelación acepta el pedido 1042 y responde 409 a cualquier otro.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · pedidos.e2e.mjs (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  await page.route('**/api/stock/stream', (route) =&gt; route.fulfill({ status: 200, contentType: 'text/event-stream', body: STOCK_STREAM }));
+  await page.route('**/api/pedidos/cancelar', async (route) =&gt; {
+    const body = route.request().postDataJSON();
+    cancelRequests.push(body);
+    await route.fulfill({ status: body.id === 1042 ? 200 : 409, contentType: 'application/json', body: '{}' });
+  });</code></pre>
+</div>
+<p>La prueba del debounce comprueba las dos mitades: justo después de teclear, la tabla no ha cambiado; tras la pausa, sí.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · pedidos.e2e.mjs (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  await check('la búsqueda espera a que dejes de teclear', async () =&gt; {
+    await search.pressSequentially('nunez', { delay: 40 });
+    const rightAfterTyping = await count.textContent();
+    await page.waitForTimeout(400);
+    assert.equal(rightAfterTyping, '6 pedidos');
+    assert.equal(await count.textContent(), '1 pedido');
+  });</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · pedidos.e2e.mjs (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  await check('confirmar cancela el pedido, avisa por el bus y descuenta un pendiente', async () =&gt; {
+    await row(1042).getByRole('button', { name: 'Cancelar' }).click();
+    await page.locator('dialog').getByRole('button', { name: 'Cancelar el pedido' }).click();
+    await page.waitForFunction(() =&gt; document.querySelector('[data-orders-target="feedback"]').textContent !== '');
+    assert.deepEqual(cancelRequests, [{ id: 1042 }]);
+    assert.equal(await row(1042).locator('[data-order-status]').textContent(), 'Cancelado');
+    assert.equal(await row(1042).locator('[data-stock-note]').isVisible(), false);
+    assert.equal(await page.locator('[data-orders-target="feedback"]').textContent(), 'Pedido #1042 cancelado.');
+    assert.equal(await pending.textContent(), '2 pendientes');
+    assert.equal(await row(1042).getByRole('button', { name: 'Cancelar' }).isDisabled(), true);
+  });</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real (Playwright 1.65.1, Chromium headless)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ok - todos los módulos llegan y los controladores conectan
+ok - el aviso de stock llega por SSE y marca los pedidos pendientes afectados
+ok - el filtro de estado deja solo los pendientes
+ok - la búsqueda espera a que dejes de teclear
+ok - sin coincidencias se ve el estado vacío
+ok - Intro busca en el acto, sin esperar al debounce
+ok - volver atrás en el diálogo no envía nada
+ok - Escape también cuenta como no
+ok - confirmar cancela el pedido, avisa por el bus y descuenta un pendiente
+ok - un 409 del servidor deja el pedido como estaba y lo dice
+ok - al quitar el aviso del DOM se cierra la conexión SSE
+ok - en consola solo aparece el 409 provocado a propósito</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El servidor de desarrollo también falla</p>
+    <p>La primera versión de esta prueba servía la página con el <code>python3</code> del sistema en macOS (Python 3.9). Una de cada tres o cuatro ejecuciones fallaba: uno o dos módulos llegaban con <code>net::ERR_CONNECTION_RESET</code>, y por <a href="st-compatibilidad-y-rendimiento.html">lo que ya sabes del grafo estático</a>, ningún controlador se registraba. La página se veía perfecta y no respondía a nada. El servidor de desarrollo de Python atiende con una cola de solo 5 conexiones pendientes y la página pide una docena de módulos a la vez; servido desde el contenedor de <code>python:3.12-slim</code>, no volvió a pasar en decenas de ejecuciones. Por eso la primera comprobación de la prueba es que ninguna petición falló: un fallo de carga no deja otro rastro.</p>
+  </div>
+</div>
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que suele salir mal en una pantalla así</p>
+    <p><strong>Repintar la tabla con <code>innerHTML</code> al filtrar.</strong> Pierdes el marcado del servidor, los atributos de cada fila y, si interpolas datos, abres la puerta al XSS. Para filtrar basta con <code>hidden</code>.</p>
+    <p><strong>No desactivar el botón durante la petición.</strong> Un doble clic con la red lenta manda dos cancelaciones; la segunda falla y el mensaje de error confunde a quien ve el pedido ya cancelado.</p>
+    <p><strong>No cerrar el <code>EventSource</code> en <code>disconnect</code>.</strong> Si el bloque se reemplaza (un fragmento por <code>fetch</code>, Turbo), cada versión deja su conexión abierta. Sobre HTTP/1.1 el navegador solo permite 6 conexiones de este tipo por dominio, sumando todas las pestañas: la séptima se queda esperando.</p>
+    <p><strong>Lanzar dentro de un oyente que no es una acción.</strong> Stimulus solo captura errores en acciones y callbacks; en el oyente del <code>EventSource</code>, un <code>JSON.parse</code> sin red de seguridad acaba como error sin capturar.</p>
+    <p><strong>Escuchar sin <code>@window</code> un evento que se emite fuera.</strong> El aviso de stock está en la cabecera, fuera de <code>&lt;main&gt;</code>: su evento nunca burbujea a través de la tabla. Sin <code>@window</code> no llega, y no hay error.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Construido y probado en diciembre de 2026 con Stimulus 3.2.2 (UMD vendorizada desde npm), Node 26.15.0 (imagen <code>node:lts-bookworm-slim</code>) para los tests y Playwright 1.65.1 con su Chromium para la prueba en navegador. El listón del panel es Chrome 98, Firefox 98 y Safari 15.4, y el código lo cumple según su propio test.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Este diseño encaja cuando…</h4>
+    <ul>
+      <li>La tabla cabe en una página (decenas o pocos cientos de filas) y filtrar en el cliente es instantáneo</li>
+      <li>El servidor ya pinta el HTML y conoce las reglas de negocio (qué se puede cancelar)</li>
+      <li>Los avisos llegan del servidor al cliente y no al revés: SSE basta, sin WebSockets</li>
+      <li>Quieres que cada pieza se pruebe por separado y en milisegundos</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Cámbialo cuando…</h4>
+    <ul>
+      <li>Hay miles de pedidos: la búsqueda va al servidor (el debounce sigue igual, pero en vez de ocultar filas se pide un fragmento HTML)</li>
+      <li>El estado es tan rico que el DOM deja de ser un buen sitio para guardarlo (un editor colaborativo, un tablero con arrastre): ahí un framework de componentes compensa</li>
+      <li>El servidor no puede mantener conexiones abiertas: usa <a href="pr-polling.html">polling</a> con el mismo controlador y otra fuente</li>
+    </ul>
+  </div>
+</div>
+<p>Si llegaste hasta aquí desde la primera lección, ya tienes el criterio completo: el HTML del servidor manda, los controladores traducen, la lógica vive en funciones puras, la estructura la vigila un test y el navegador real se prueba al final, con lo mínimo. El curso hermano, <a href="tj-por-que-sin-build.html">Testear JavaScript de frontend sin build</a>, desarrolla cada una de esas pruebas a fondo.</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La pantalla es HTML del servidor con el estado en atributos: filtrar es ocultar filas con <code>hidden</code>, no repintar la tabla.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La lógica de negocio (filtros, flujo de cancelar, niveles de stock) va en funciones puras con sus colaboradores inyectados; los controladores solo leen el DOM, llaman y pintan.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las piezas se conectan en el HTML: eventos en burbuja para lo de dentro, <code>@window</code> para lo de fuera y nombres de bus del enum con el prefijo <code>shop</code> de la aplicación.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Lo que se abre en <code>connect</code> se cierra en <code>disconnect</code>: el debounce, el <code>EventSource</code> y cualquier observer.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Cada pieza con su prueba más barata: 23 tests de Node en menos de un segundo, y una sola prueba en navegador para lo que solo el navegador ve.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En la prueba de navegador, comprueba primero que ningún módulo falló al cargar: un grafo roto deja la página bonita y muda.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-compatibilidad-y-rendimiento.html">
+              <small>← Anterior</small>
+              <b>Compatibilidad y rendimiento sin build: el listón del navegador, debounce y observers</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

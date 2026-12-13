@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Organizar la suite: setup() con opciones, fixtures y mil ficheros rápidos — MentorAI</title>
+    <meta name="description" content="Una función setup() con opciones en vez de hooks, fixtures por componente, carpetas que reflejan el código, nombres que se leen como especificación, cuándo partir un fichero y qué hace lenta una suite de mil ficheros (medido)." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Organizar la suite: setup() con opciones, fixtures y mil ficheros rápidos</h1>
+        <p class="tutorial-hero__lead">
+          Con diez ficheros de test cualquier organización vale. Con mil, la forma de preparar cada test, dónde vive cada fichero y cómo los lanza Node deciden si la suite se lee, se mantiene y corre en un segundo o en un minuto y medio.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            27 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#setup">setup() con opciones en vez de hooks</a></li>
+            <li><a href="#nombres">test() plano y nombres que se leen como especificación</a></li>
+            <li><a href="#fixtures">Fixtures por componente</a></li>
+            <li><a href="#carpetas">Carpetas que reflejan el código</a></li>
+            <li><a href="#partir">Cuándo partir un fichero</a></li>
+            <li><a href="#velocidad">Mil ficheros rápidos: lo que de verdad cuesta</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Ya sabes <a href="tj-montar-controladores.html">montar un controlador</a>, sustituir lo que lo rodea con <a href="tj-dobles-a-mano.html">dobles hechos a mano</a> y <a href="tj-asincronia-y-tiempo.html">controlar el tiempo</a>. Esta lección mira la suite desde arriba: cómo se prepara cada test, cómo se reparten los ficheros y qué la hace rápida o lenta cuando pasa de mil. Los números son del backoffice real de unos 320 controladores que inspira el curso (1.122 ficheros, 10.529 tests) y de mediciones propias en el laboratorio.</p>
+
+<h2 id="setup">
+            setup() con opciones en vez de hooks
+            <a href="#setup" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>node:test</code> trae <code>beforeEach</code> y <code>afterEach</code>, y la forma habitual de usarlos es esta: variables con <code>let</code> arriba, un hook que las rellena y tests que las leen.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · con hooks y estado compartido</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">let controller;
+let calls;
+let dialogs;
+let reloads;
+
+beforeEach(() =&gt; {
+  dom.document.body.replaceChildren();
+  dom.html(CONFIRM_DIALOG);
+  const element = dom.html(`
+    &lt;div data-controller="cancel-order" data-cancel-order-url-value="/pedidos/cancelar"&gt;
+      &lt;p data-cancel-order-target="error" hidden&gt;&lt;/p&gt;
+    &lt;/div&gt;`);
+  calls = fakeFetch([['POST /pedidos/cancelar', { status: 204 }]]);
+  dialogs = answerDialogs(true);
+  reloads = 0;
+  window.location = { reload: () =&gt; { reloads += 1; } };
+  controller = mount(CancelOrderController, 'cancel-order', element);
+});
+
+afterEach(() =&gt; {
+  calls.restore();
+  dialogs.restore();
+});
+
+test('al confirmar, cancela el pedido y recarga la página', async () =&gt; {
+  await controller.cancel(action(controller.element, { params: { orderId: 1042 } }));
+
+  assert.equal(calls.length, 1);
+  assert.equal(reloads, 1);
+});
+
+test('si el usuario se echa atrás, no pide nada ni recarga', async () =&gt; {
+  dialogs.restore();
+  dialogs = answerDialogs(false);
+
+  await controller.cancel(action(controller.element, { params: { orderId: 1042 } }));
+
+  assert.equal(calls.length, 0);
+  assert.equal(reloads, 0);
+});</code></pre>
+</div>
+<p>Funciona, pero mira el segundo test: necesita que el usuario cancele, y como el hook ya preparó un diálogo que acepta, tiene que deshacerlo y rehacerlo dentro del test. Cada variación que no es la de por defecto acaba así: el test deshace parte de lo que el hook hizo. Y para entender un test hay que leer el hook, las variables y el test, en tres sitios.</p>
+<p>La alternativa es una función normal que prepara lo que el test le pide y le devuelve lo que necesita:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/cancel_order_controller.test.mjs (setup)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">function setup(t, { answer = true, reply = { status: 204 } } = {}) {
+  Object.assign(globalThis, { document: dom.document, window: dom.window });
+  dom.document.body.replaceChildren();
+  dom.html(CONFIRM_DIALOG);
+  const element = dom.html(`
+    &lt;div data-controller="cancel-order" data-cancel-order-url-value="/pedidos/cancelar"&gt;
+      &lt;button data-action="cancel-order#cancel" data-cancel-order-order-id-param="1042"&gt;Cancelar&lt;/button&gt;
+      &lt;p data-cancel-order-target="error" hidden&gt;&lt;/p&gt;
+    &lt;/div&gt;`);
+  const calls = fakeFetch([['POST /pedidos/cancelar', reply]]);
+  const dialogs = answerDialogs(answer);
+  const reloads = [];
+  window.location = { reload: () =&gt; reloads.push('recarga') };
+  t.after(() =&gt; {
+    calls.restore();
+    dialogs.restore();
+  });
+  const controller = mount(CancelOrderController, 'cancel-order', element);
+  const cancel = () =&gt; controller.cancel(action(element.querySelector('button'), { params: { orderId: 1042 } }));
+  return { controller, cancel, calls, dialogs, reloads };
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · el mismo caso, pidiendo lo que cambia</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('si el usuario se echa atrás, no pide nada ni recarga', async (t) =&gt; {
+  const { cancel, calls, reloads } = setup(t, { answer: false });
+
+  await cancel();
+
+  assert.equal(calls.length, 0);
+  assert.equal(reloads.length, 0);
+});</code></pre>
+</div>
+<p>Las reglas de un buen <code>setup()</code>, sacadas de cómo lo usa el backoffice real (donde hay 1 <code>beforeEach</code> en toda la suite):</p>
+<ul>
+  <li><strong>Empieza limpiando.</strong> <code>dom.document.body.replaceChildren()</code> y registros a cero, y si el código lee <code>document</code> o <code>window</code> globales, vuelve a apuntarlos al DOM de tu fichero (<code>Object.assign(globalThis, { document: dom.document, window: dom.window })</code>). Cada test arranca del mismo sitio aunque el anterior dejara basura.</li>
+  <li><strong>Opciones con valores por defecto que describen el caso feliz.</strong> El test solo nombra lo que lo hace distinto: <code>{ answer: false }</code>, <code>{ reply: { status: 500 } }</code>.</li>
+  <li><strong>Devuelve un objeto con lo que el test usa.</strong> El controlador, los registros de los dobles y pequeñas acciones con nombre (<code>cancel()</code>, <code>type(text)</code>, <code>rows()</code>) que hacen que el test se lea como lo que el usuario hace.</li>
+  <li><strong>Recibe <code>t</code> si toca globales</strong> y registra la limpieza con <code>t.after</code>. La limpieza queda junto a lo que la necesita, no en un <code>afterEach</code> lejano.</li>
+</ul>
+<p>Los hooks tienen su sitio: un <code>after</code> que cierra algo caro abierto una vez por fichero, o un <code>afterEach</code> que comprueba una invariante de todos los tests (que no quedó ningún diálogo abierto, por ejemplo). Lo que no hacen bien es preparar casos que varían.</p>
+
+<h2 id="nombres">
+            test() plano y nombres que se leen como especificación
+            <a href="#nombres" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El backoffice real tiene 10.529 llamadas a <code>test(</code> y ninguna a <code>describe</code>, <code>it</code> ni <code>t.test</code> anidado. La agrupación es el fichero, y la carpeta cuando un componente necesita varios. Con un fichero por controlador, un <code>describe</code> que repite el nombre del fichero no añade nada, y anidar niveles obliga a leer hacia arriba para saber qué se está probando.</p>
+<p>Lo que sí importa es el nombre del test. Una frase completa que describe el comportamiento observable, en el idioma de quien lo pidió:</p>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Se lee como especificación</h4>
+    <ul>
+      <li>si el usuario se echa atrás, no pide nada ni recarga</li>
+      <li>teclear dentro de la espera reinicia el plazo y busca solo lo último</li>
+      <li>una respuesta lenta de una búsqueda anterior no pisa la última</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Describe el código, no el comportamiento</h4>
+    <ul>
+      <li>cancel() con answer false</li>
+      <li>search debounce test 2</li>
+      <li>latestRequest funciona</li>
+    </ul>
+  </div>
+</div>
+<p>Esos nombres también son la forma de ejecutar un subconjunto: <code>node --test --test-name-pattern="desconectar" "test/**/*.test.mjs"</code> corre solo los tests cuyo nombre contiene esa palabra, en todos los ficheros. Con frases bien escritas, buscar «recarga» o «cupón» funciona como un índice. <code>describe</code> tiene sentido cuando un fichero prueba varias funciones independientes (una librería de formatos, por ejemplo) y el informe se lee mejor agrupado; no como costumbre. El detalle de las opciones del runner está en <a href="tj-node-test.html">node:test</a>.</p>
+
+<h2 id="fixtures">
+            Fixtures por componente
+            <a href="#fixtures" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cuando los tests de un componente no caben en un fichero, el <code>setup()</code> y los datos de ejemplo se repiten en cada uno. La respuesta del backoffice real son los <em>fixtures</em>: un módulo por componente grande (19 en toda la suite) que instala el DOM, importa el controlador, completa lo que el DOM mínimo no trae para ese componente y exporta el <code>setup()</code> y los datos comunes. No es un fichero de test (no acaba en <code>.test.mjs</code>), así que el runner no lo ejecuta por su cuenta.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search_fixture.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { installDom } from '../../support/mini-dom.mjs';
+import { mount } from '../../support/mini-stimulus.mjs';
+import { fakeFetch } from '../../support/fake-fetch.mjs';
+
+export const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: OrderSearchController } = await import('#app/features/orders/order_search_controller.js');
+
+export const NOW = new Date('2026-07-02T08:00:00Z');
+export const ORDERS = [
+  { id: 1042, deliveredAt: '2026-07-01T22:30:00Z' },
+  { id: 1043, deliveredAt: '2026-06-28T09:15:00Z' },
+];
+
+export function setup(t, { now = NOW, orders = ORDERS, routes = [[/^GET \/pedidos\/buscar/, { json: orders }]] } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
+  dom.document.body.replaceChildren();
+  const element = dom.html(`
+    &lt;section data-controller="order-search" data-order-search-url-value="/pedidos/buscar"&gt;
+      &lt;input data-order-search-target="query"&gt;
+      &lt;p data-order-search-target="status"&gt;&lt;/p&gt;
+      &lt;ul data-order-search-target="results"&gt;&lt;/ul&gt;
+    &lt;/section&gt;`);
+  const calls = fakeFetch(routes);
+  t.after(calls.restore);
+  const controller = mount(OrderSearchController, 'order-search', element);
+  const type = (text) =&gt; {
+    controller.queryTarget.value = text;
+    controller.search();
+  };
+  const rows = () =&gt; [...controller.resultsTarget.children].map((row) =&gt; row.textContent);
+  return { controller, calls, type, rows };
+}</code></pre>
+</div>
+<p>Cada fichero de la carpeta del componente importa solo lo que usa, y queda reducido a sus tests:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search/rendering.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup } from '../order_search_fixture.mjs';
+
+test('una entrega de hoy se describe con la hora', async (t) =&gt; {
+  const { controller, rows } = setup(t);
+
+  await controller.connected;
+
+  assert.equal(rows()[0], '#1042 · hoy, 00:30');
+});
+
+test('sin resultados lo dice en vez de dejar la lista vacía', async (t) =&gt; {
+  const { controller, rows } = setup(t, { orders: [] });
+
+  await controller.connected;
+
+  assert.deepEqual(rows(), []);
+  assert.equal(controller.statusTarget.textContent, 'No hay pedidos que coincidan.');
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test 'test/features/orders/**/*.test.mjs'</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ espera 300 ms sin teclear antes de buscar (35.750799ms)
+✔ desconectar cancela la búsqueda pendiente (1.05734ms)
+✔ una entrega de hoy se describe con la hora (32.952449ms)
+✔ sin resultados lo dice en vez de dejar la lista vacía (1.538676ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0</code></pre>
+</div>
+<p>Un fixture no es un cajón de sastre: si algo lo usa un solo fichero, se queda en ese fichero. Y lo que usan todos los componentes (el montador, el <code>fetch</code> falso, los diálogos) no va en un fixture sino en <code>test/support/</code>.</p>
+
+<h2 id="carpetas">
+            Carpetas que reflejan el código
+            <a href="#carpetas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La forma más fácil de encontrar un test es que esté donde esperas. La carpeta de tests refleja la de código, capa a capa (las de <a href="st-organizar-a-escala.html">organizar Stimulus a escala</a>), con <code>support/</code> aparte:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · un árbol de tests que refleja el código</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">assets/js/                             test/
+  core/                                  core/
+    confirm_dialog.js                      confirm_dialog.test.mjs
+    money.js                               money.test.mjs
+  features/                              features/
+    cart/                                  cart/
+      coupon_code.js                         coupon_code.test.mjs
+      coupon_controller.js                   coupon_controller.test.mjs
+                                             coupon_template.test.mjs
+    orders/                                orders/
+      delivery_dates.js                      delivery_dates.test.mjs
+      order_search_controller.js             order_search_fixture.mjs
+                                             order_search/
+                                               debounce.test.mjs
+                                               rendering.test.mjs
+      cancel_order_controller.js             cancel_order_controller.test.mjs
+                                         support/
+                                           mini-dom.mjs, mini-stimulus.mjs
+                                           fake-fetch.mjs, fake-dialogs.mjs
+                                           async.mjs, mini-stimulus.test.mjs</code></pre>
+</div>
+<p>Tres convenciones que sostienen la estructura cuando crece:</p>
+<ul>
+  <li><strong>Un controlador partido en partes tiene una carpeta de tests por parte.</strong> Si el carrito reparte su controlador en partes (<code>cart_parts/cart_lines.js</code>, <code>cart_parts/cart_coupon.js</code>, <code>cart_parts/cart_render.js</code>, lo cuenta <a href="st-controladores-delgados.html">controladores delgados</a>), sus tests van en <code>cart_parts/cart_lines.test.mjs</code>, <code>cart_parts/cart_coupon.test.mjs</code> y <code>cart_parts/cart_render.test.mjs</code>, con un fixture común. La tabla del backoffice real tiene 15 ficheros así.</li>
+  <li><strong>Los soportes tienen sus propios tests.</strong> <code>mini-stimulus.test.mjs</code> vive junto a <code>mini-stimulus.mjs</code>. Si el soporte miente, mienten todos los tests que lo usan.</li>
+  <li><strong>Los tests que leen ficheros van aparte.</strong> Los contratos sobre plantillas y la arquitectura no prueban un módulo, prueban el repositorio; se reúnen en su propia carpeta (los cuenta <a href="tj-tests-de-arquitectura.html">tests de arquitectura</a>).</li>
+</ul>
+<p>Los <em>subpath imports</em> del <code>package.json</code> (<code>"#app/*": "./assets/js/*"</code>, explicados en <a href="tj-node-test.html">node:test</a>) son lo que permite mover un fichero de test de carpeta sin reescribir sus imports de producción.</p>
+
+<h2 id="partir">
+            Cuándo partir un fichero
+            <a href="#partir" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>No hay un número mágico de líneas. Hay señales:</p>
+<ul>
+  <li><strong><code>setup()</code> empieza a tener dos formas.</strong> Opciones que solo usan unos tests y opciones que solo usan otros, o un HTML que cambia de estructura según el caso: son dos ficheros que comparten nombre.</li>
+  <li><strong>Los tests se agrupan solos por tema.</strong> Debounce por un lado, pintado por otro, errores por otro. Si te sale escribir un <code>describe</code>, probablemente es una carpeta.</li>
+  <li><strong>El código ya está partido.</strong> Si el controlador tiene partes o módulos de lógica, los tests siguen esa división.</li>
+  <li><strong>Buscas con el editor dentro del propio fichero</strong> para encontrar el test que quieres. Ese es el síntoma de que el fichero ya no se lee entero.</li>
+</ul>
+<p>Lo que no es una señal: que un fichero tenga muchos tests cortos y homogéneos. Treinta casos de una función de formato en una tabla se leen mejor juntos.</p>
+
+<h2 id="velocidad">
+            Mil ficheros rápidos: lo que de verdad cuesta
+            <a href="#velocidad" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Para saber qué hace lenta una suite así hay que medir. En el laboratorio del curso se generaron 1.000 copias del fichero del cupón, cada una con 5 tests que instalan el DOM, importan el controlador, montan y esperan un <code>fetch</code> falso: 5.000 tests. Se corrieron en un contenedor <code>node:lts-bookworm-slim</code> (Node 26.15.0, 10 CPU, Docker Desktop en un Mac) con los ficheros copiados dentro del contenedor, tres veces cada modo:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Modo</th><th>Ronda 1</th><th>Ronda 2</th><th>Ronda 3</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>node --test</code> (un proceso por fichero, en paralelo)</td><td>25,4 s</td><td>27,4 s</td><td>17,5 s</td></tr>
+      <tr><td><code>--test-concurrency=1</code> (un proceso por fichero, de uno en uno)</td><td>98,8 s</td><td>111,0 s</td><td>74,7 s</td></tr>
+      <tr><td><code>--test-isolation=none</code> (todo en un proceso)</td><td>1,0 s</td><td>1,9 s</td><td>1,1 s</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La dispersión entre rondas es ruido de la máquina (otros contenedores corrían a la vez); el orden de magnitud no cambia. La conclusión es clara: <strong>los 5.000 tests cuestan alrededor de un segundo; el resto es arrancar mil procesos de Node</strong>. Por defecto, <code>node --test</code> lanza un proceso por fichero y los reparte entre los núcleos; cada arranque, con la carga de módulos, cuesta del orden de cien milisegundos, y eso multiplicado por mil domina todo lo demás.</p>
+<h3>Aislamiento por proceso: lo que compras con esos segundos</h3>
+<p><code>--test-isolation=none</code> carga todos los ficheros en el mismo proceso. Es mucho más rápido, y también cambia las reglas: todo lo global se comparte. El DOM instalado, el <code>fetch</code> sustituido, el prototipo de <code>showModal</code> parcheado, <code>process.env.TZ</code>. Dos ficheros del laboratorio lo enseñan: uno fija <code>TZ</code> a Madrid en su cabecera y el otro no fija nada.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test 'demo/fuga/*.test.mjs' (un proceso por fichero)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ con Madrid fijada: la entrega de las 00:30 es el 2 de julio (14.672678ms)
+✖ sin fijar zona: la entrega de las 00:30 es el 2 de julio (15.475808ms)</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test --test-isolation=none 'demo/fuga/*.test.mjs'</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ con Madrid fijada: la entrega de las 00:30 es el 2 de julio (14.835798ms)
+✔ sin fijar zona: la entrega de las 00:30 es el 2 de julio (0.148293ms)</code></pre>
+</div>
+<p>El segundo test está mal (depende de la zona de la máquina), y con aislamiento lo ves. Sin aislamiento pasa, porque hereda la zona que fijó el primero. Mañana alguien borra el primer fichero, o el runner los carga en otro orden, y falla algo que nadie tocó. La suite del laboratorio no pasó a la primera: con <code>--test-isolation=none</code> fallaron los 6 tests de cancelar pedido, porque cada fichero instala su DOM en la cabecera y el <code>document</code> global acaba siendo el del último fichero cargado; el controlador buscaba el diálogo en ese otro documento y recibía <code>null</code>. Pasa en los dos modos (37 de 37) desde que su <code>setup()</code> reinstala también los globales, con la línea <code>Object.assign(globalThis, { document: dom.document, window: dom.window })</code>, y los dobles se restauran con <code>t.after</code>.</p>
+<p>Con eso, las palancas para que mil ficheros sigan siendo rápidos son estas:</p>
+<ul>
+  <li><strong>Mantén la mayoría de la suite pura.</strong> En el backoffice real, 431 ficheros son funciones puras (<a href="tj-logica-pura.html">lógica pura</a>): no instalan nada y no dependen del aislamiento.</li>
+  <li><strong>Haz que cada test se prepare entero.</strong> <code>setup()</code> que limpia e instala, globales restaurados con <code>t.after</code>, nada de <code>process.env.TZ</code> en la cabecera de un fichero. Es lo que te permite elegir el modo de ejecución sin miedo.</li>
+  <li><strong>Usa <code>--test-isolation=none</code> en el bucle de desarrollo</strong> cuando la suite ya cumple lo anterior, y el modo por defecto en CI como red: si algo pasa en un modo y falla en el otro, hay estado compartido que arreglar.</li>
+  <li><strong>Reparte en CI con <code>--test-shard=1/2</code> y <code>--test-shard=2/2</code></strong> en máquinas distintas, si el tiempo de pared importa más que el total.</li>
+  <li><strong>Lee los ficheros grandes una vez por fichero, no una vez por test.</strong> Un test de contrato que relee cien plantillas en cada test multiplica la E/S.</li>
+</ul>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al organizar la suite</p>
+    <ul>
+  <li><strong>Hooks que preparan el caso por defecto y tests que lo deshacen.</strong> Cada variación es un parche dentro del test; pasa las variaciones como opciones de <code>setup()</code>.</li>
+  <li><strong>Un fixture que lo contiene todo.</strong> Lo que usa un solo fichero se queda en ese fichero; lo que usa toda la suite va a <code>support/</code>.</li>
+  <li><strong>Estado global fijado en la cabecera del fichero.</strong> Con un proceso por fichero no se nota; en cuanto compartes proceso, contamina a los demás y hace que tests incorrectos pasen.</li>
+  <li><strong>Nombres que describen el código.</strong> «cancel() con answer false» no dice qué se espera; cuando falle, nadie sabrá si el fallo es del test o del código.</li>
+  <li><strong>Optimizar sin medir.</strong> La intuición dice que los tests son lo lento; la medición dice que lo lento es arrancar procesos.</li>
+</ul>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0. <code>--test-isolation</code> (antes <code>--experimental-test-isolation</code>, alias que el <code>--help</code> de esa versión aún lista) acepta <code>process</code> y <code>none</code> y no emitió ningún aviso experimental. Los tiempos son de una máquina concreta; repítelos en la tuya antes de decidir.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Merece la pena cuando…</h4>
+    <ul>
+      <li>La suite pasa de unas decenas de ficheros y varias personas la tocan</li>
+      <li>Los tests de un componente se reparten en varios ficheros con la misma preparación</li>
+      <li>El tiempo de la suite empieza a frenar el ciclo de <a href="tdd-ciclo.html">TDD</a></li>
+      <li>Quieres poder ejecutar la suite en un solo proceso sin sorpresas</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Es exceso cuando…</h4>
+    <ul>
+      <li>Tienes cinco ficheros: un <code>setup()</code> por fichero basta, sin fixtures ni carpetas por parte</li>
+      <li>Partes un fichero homogéneo solo porque tiene muchas líneas</li>
+      <li>Persigues el segundo de <code>--test-isolation=none</code> con una suite que comparte estado</li>
+      <li>Creas un fixture para un componente que tiene un solo fichero de tests</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un <code>setup()</code> con opciones por defecto para el caso feliz, que limpia, instala y devuelve lo que el test usa, sustituye a los hooks con estado compartido.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>test()</code> plano con nombres-frase de comportamiento: el fichero es la agrupación, y <code>--test-name-pattern</code> convierte los nombres en un índice.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un fixture por componente grande, una carpeta de tests por parte y soportes compartidos en <code>test/support/</code>, con sus propios tests.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Parte un fichero cuando <code>setup()</code> tiene dos formas o los tests se agrupan solos por tema, no por su número de líneas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En la medición, 5.000 tests costaron un segundo y arrancar 1.000 procesos el resto; <code>--test-isolation=none</code> es rápido solo si ningún test depende de estado global que otro haya cambiado.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-asincronia-y-tiempo.html">
+              <small>← Anterior</small>
+              <b>Asincronía y tiempo: promesas, debounce, relojes y zonas horarias</b>
+            </a>
+            <a href="tj-tests-de-arquitectura.html" class="next">
+              <small>Siguiente →</small>
+              <b>Tests de arquitectura: la suite que lee el código en vez de ejecutarlo</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

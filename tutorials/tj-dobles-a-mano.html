@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dobles hechos a mano: espías, fetch falso y diálogos que contestan — MentorAI</title>
+    <meta name="description" content="Espías que son arrays, un fetch falso con tabla de rutas que apunta cada llamada y falla ante lo imprevisto, un diálogo que contesta por el usuario y una recarga sustituida; y cuándo te conviene más mock.fn y mock.method de node:test." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Dobles hechos a mano: espías, fetch falso y diálogos que contestan</h1>
+        <p class="tutorial-hero__lead">
+          Un controlador habla con el servidor, con el usuario y con el navegador. En un test, cada una de esas conversaciones la sostiene un doble de diez o veinte líneas que puedes leer de un vistazo y que falla alto cuando el código pide algo que no esperabas.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            28 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#por-que-a-mano">Por qué a mano</a></li>
+            <li><a href="#espias">Espías: un array y un push</a></li>
+            <li><a href="#fake-fetch">fakeFetch: una tabla de rutas que apunta y falla alto</a></li>
+            <li><a href="#dialogos">Un diálogo que contesta por el usuario</a></li>
+            <li><a href="#ejemplo">Ejemplo completo: cancelar un pedido</a></li>
+            <li><a href="#mock-de-node">mock.fn y mock.method: lo que trae node:test</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="tj-montar-controladores.html">la lección anterior</a> montaste un controlador y llamaste a sus métodos. Esos métodos hacen peticiones, preguntan al usuario y recargan la página. Ninguna de esas cosas puede ocurrir de verdad en un test, y todas tienen que poder comprobarse. Esta lección construye los dobles que lo permiten, con el vocabulario de <a href="test-doubles.html">dobles de test</a>: espías, stubs y fakes, aquí escritos a mano.</p>
+
+<h2 id="por-que-a-mano">
+            Por qué a mano
+            <a href="#por-que-a-mano" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El backoffice real de unos 320 controladores tiene 1.122 ficheros de test y ni una sola llamada a <code>mock.fn</code> ni a <code>mock.method</code>. Sus espías son arrays y contadores en el cierre del test, sus fakes son clases mínimas (una clase de carrusel falso cuyo <code>destroy()</code> solo cuenta llamadas) y su <code>fetch</code> falso es una tabla de rutas. Lo único que toma del <code>mock</code> de <code>node:test</code> son los relojes, que verás en <a href="tj-asincronia-y-tiempo.html">la lección de asincronía</a>.</p>
+<p>No es purismo. Un doble a mano tiene tres propiedades que valen mucho en una suite de mil ficheros:</p>
+<ul>
+  <li><strong>Lo que apunta es un dato.</strong> Un array de llamadas con <code>method</code>, <code>path</code> y <code>params</code> se compara con <code>deepEqual</code>, y el fallo enseña la diferencia exacta.</li>
+  <li><strong>Habla el idioma del dominio.</strong> <code>dialogs.asked</code> dice qué se le preguntó al usuario; <code>fetch.mock.calls[0].arguments[1].body</code> dice cómo se llamó una función.</li>
+  <li><strong>Puede fallar alto.</strong> Un doble escrito por ti puede negarse a contestar lo que no está previsto, en vez de devolver <code>undefined</code> y dejar que el test pase por casualidad.</li>
+</ul>
+<p>El precio también existe: cada doble es código que mantener y que puede alejarse del comportamiento real. Por eso los dobles viven en <code>test/support/</code>, son pocos y se usan en todas partes, en vez de reinventarse en cada fichero.</p>
+
+<h2 id="espias">
+            Espías: un array y un push
+            <a href="#espias" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El espía más útil es el más tonto: un array donde el doble deja constancia de lo que pasó. Ya lo usaste sin llamarlo así en el test del cupón:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/coupon_controller.test.mjs (extracto)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('un cupón aceptado lo anuncia y marca el carrito como con cupón', async () =&gt; {
+  const { controller, element } = setup();
+  const announced = [];
+  element.addEventListener('coupon:applied', (event) =&gt; announced.push(event.detail));
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.match(controller.messageTarget.textContent, /^Cupón VERANO10 aplicado: -5,10\s€$/);
+  assert.equal(controller.messageTarget.hidden, false);
+  assert.equal(controller.appliedValue, true);
+  assert.deepEqual(announced, [{ code: 'VERANO10', discount: 510 }]);
+});</code></pre>
+</div>
+<p><code>announced</code> es un espía de eventos: escucha lo que el controlador emite y guarda el <code>detail</code>. La aserción no dice «se llamó a dispatch»; dice «se anunció este cupón con este descuento», que es lo que le importa a quien escuche. El outlet falso del mismo fichero hace lo mismo con <code>totals.push(total)</code>.</p>
+<p>Cuando lo que hay que contar es una llamada al navegador, sustituyes la función por otra que apunta. Es el caso de <code>window.location.reload</code>: en Node no hay navegación, y aunque la hubiera, un test que recarga deja de existir. El <code>window</code> del <a href="tj-dom-minimo.html">DOM mínimo</a> es un <code>EventTarget</code> sin <code>location</code>, así que el test le pone uno propio con un <code>reload</code> que apunta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · sustituir la recarga por un espía</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">const reloads = [];
+window.location = { reload: () =&gt; reloads.push('recarga') };</code></pre>
+</div>
+<p>Después afirmas <code>reloads.length</code>. No necesitas restaurarlo al acabar mientras cada <code>setup()</code> lo vuelva a sustituir y cada fichero corra en su propio proceso, que es lo que hace <code>node --test</code> por defecto. <a href="tj-organizar-la-suite.html">Organizar la suite</a> cuenta cuándo deja de ser así.</p>
+
+<h2 id="fake-fetch">
+            fakeFetch: una tabla de rutas que apunta y falla alto
+            <a href="#fake-fetch" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El <code>fetch</code> es la conversación más importante de un controlador, y el doble que la sustituye tiene que hacer tres cosas: contestar según la petición, apuntar cada petición de forma que se pueda afirmar sobre ella, y <strong>negarse</strong> a contestar lo que el test no previó.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/fake-fetch.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">const BASE_URL = 'http://tienda.test';
+
+function paramsOf(url, body) {
+  const fromBody = body instanceof URLSearchParams || body instanceof FormData ? Object.fromEntries(body) : {};
+  return { ...Object.fromEntries(url.searchParams), ...fromBody };
+}
+
+function isMatch(pattern, call) {
+  const key = `${call.method} ${call.path}`;
+  if (typeof pattern === 'string') return pattern === key;
+  if (pattern instanceof RegExp) return pattern.test(`${call.method} ${call.url}`);
+  return pattern(call);
+}
+
+function toResponse({ status = 200, json, text = null }) {
+  if (json === undefined) return new Response(text, { status });
+
+  return new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
+}
+
+export function fakeFetch(routes) {
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async (input, { method = 'GET', body = null, headers = {} } = {}) =&gt; {
+    const url = new URL(String(input), BASE_URL);
+    const call = { url: url.pathname + url.search, path: url.pathname, method, params: paramsOf(url, body), headers };
+    calls.push(call);
+    const route = routes.find(([pattern]) =&gt; isMatch(pattern, call));
+
+    if (!route) throw new Error(`fetch sin respuesta para ${method} ${call.url}`);
+
+    const [, reply] = route;
+    return toResponse(typeof reply === 'function' ? await reply(call) : reply);
+  };
+
+  return Object.assign(calls, { restore: () =&gt; { globalThis.fetch = originalFetch; } });
+}</code></pre>
+</div>
+<p>Las decisiones de diseño, una por una:</p>
+<ul>
+  <li><strong>La tabla es una lista de pares <code>[patrón, respuesta]</code>.</strong> El patrón puede ser un texto exacto (<code>'POST /pedidos/cancelar'</code>), una expresión regular sobre método y URL, o una función que recibe la llamada. La respuesta puede ser un objeto o una función de la llamada, que puede devolver una promesa: así controlas cuándo llega (lo aprovecha <a href="tj-asincronia-y-tiempo.html">la lección de asincronía</a> para probar respuestas que llegan desordenadas).</li>
+  <li><strong>Apunta los parámetros ya decodificados.</strong> Da igual que el controlador mande <code>URLSearchParams</code>, <code>FormData</code> o una query: el test afirma sobre <code>{ order_id: '1042' }</code>.</li>
+  <li><strong>Devuelve un <code>Response</code> nativo.</strong> Node trae <code>Response</code> como global; usarlo en vez de un objeto parecido hace que <code>response.ok</code>, <code>json()</code> y <code>text()</code> se comporten exactamente igual que en el navegador.</li>
+  <li><strong>Lanza ante lo imprevisto.</strong> Si el controlador pide una URL que no está en la tabla, el test falla con un mensaje que dice cuál.</li>
+</ul>
+<p>Esto último es lo que justifica todo el doble. Supón que la plantilla cambia la URL de cancelación a <code>/pedidos/1042/cancelar</code> y el test sigue esperando la antigua. Un doble que contestara 200 a todo dejaría pasar el test. Este no:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test (la URL no está en la tabla)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">test at demo/ruta-imprevista.test.mjs:12:1
+✖ al confirmar, cancela el pedido y recarga la página (6.420583ms)
+  Error: fetch sin respuesta para POST /pedidos/1042/cancelar
+      at globalThis.fetch (file:///app/test/support/fake-fetch.mjs:31:23)</code></pre>
+</div>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El Response nativo también te corrige a ti</p>
+    <p>Un <code>Response</code> nativo valida lo que construyes. Si tu doble contesta un 204 con un cuerpo, aunque sea una cadena vacía, Node lo rechaza, igual que haría un navegador: <code>TypeError: Response constructor: Invalid response status code 204</code>. Por eso <code>toResponse</code> usa <code>null</code> como cuerpo por defecto. Un objeto hecho a mano habría aceptado la combinación y el test habría pasado con una respuesta que ningún servidor puede dar.</p>
+  </div>
+</div>
+
+<h2 id="dialogos">
+            Un diálogo que contesta por el usuario
+            <a href="#dialogos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cancelar un pedido pregunta antes. En el panel de la tienda la pregunta no es un <code>window.confirm</code>, sino un <code>&lt;dialog&gt;</code> que el servidor pinta una vez por página (<code>#confirm-dialog</code>, con un <code>&lt;form method="dialog"&gt;</code> y dos botones) y una función que lo rellena, lo abre y devuelve una promesa con la respuesta. Es la misma pieza que construye <a href="st-renderizar-con-template.html">renderizar con template</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/confirm_dialog.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">const CONFIRM_VALUE = 'confirm';
+
+export function confirmDialog(dialog, message, { acceptLabel = 'Aceptar' } = {}) {
+  dialog.querySelector('[data-dialog-message]').textContent = message;
+  dialog.querySelector('[data-dialog-accept]').textContent = acceptLabel;
+  dialog.returnValue = '';
+
+  return new Promise((resolve) =&gt; {
+    dialog.addEventListener('close', () =&gt; resolve(dialog.returnValue === CONFIRM_VALUE), { once: true });
+    dialog.showModal();
+  });
+}</code></pre>
+</div>
+<p>Hay dos formas de sacarlo del test. La tentadora es sustituir el módulo <code>confirmDialog</code> por una función que devuelve <code>true</code>. La que usa el backoffice real es dejar que el módulo corra y <strong>contestar como lo haría el usuario</strong>: interceptar <code>showModal()</code>, apuntar qué se preguntó y pulsar el botón. Así el test cubre también el diálogo, y el doble no depende de cómo importa el controlador sus módulos.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/fake-dialogs.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">export function answerDialogs(answer) {
+  const asked = [];
+  const open = [];
+  const prototype = Object.getPrototypeOf(document.createElement('dialog'));
+  const originalShowModal = prototype.showModal;
+  const press = (dialog, isAccepted) =&gt; dialog.querySelector(isAccepted ? '[data-dialog-accept]' : '[data-dialog-cancel]').click();
+
+  prototype.showModal = function showModal() {
+    originalShowModal.call(this);
+    const message = this.querySelector('[data-dialog-message]').textContent;
+    asked.push({ message, acceptLabel: this.querySelector('[data-dialog-accept]').textContent });
+
+    if (answer === null) {
+      open.push(this);
+      return;
+    }
+
+    const isAccepted = typeof answer === 'function' ? answer(message) : answer;
+    queueMicrotask(() =&gt; press(this, isAccepted));
+  };
+
+  return {
+    asked,
+    respond: (isAccepted) =&gt; press(open.shift(), isAccepted),
+    restore: () =&gt; { prototype.showModal = originalShowModal; },
+  };
+}</code></pre>
+</div>
+<p><code>answer</code> admite tres formas: un booleano (acepta o cancela siempre), una función del mensaje (para flujos con varias preguntas) o <code>null</code>, que deja el diálogo abierto y te da <code>respond(isAccepted)</code> para cerrarlo cuando quieras. Esa tercera forma es la que permite probar el estado intermedio: con la pregunta en pantalla, todavía no ha salido ninguna petición.</p>
+<p>Pulsar el botón basta porque el DOM mínimo implementa <code>&lt;form method="dialog"&gt;</code> como el navegador: el clic envía el formulario y cierra el diálogo con el <code>value</code> del botón, que es lo que lee <code>confirmDialog</code>. Este doble conoce el marcado del diálogo (<code>[data-dialog-message]</code>, <code>[data-dialog-accept]</code> y <code>[data-dialog-cancel]</code>). Es un acoplamiento consciente: vive junto al módulo del diálogo, lo usan decenas de ficheros (97 en el backoffice real) y, si el marcado cambia, falla en todos a la vez con un error claro. Un acoplamiento que se rompe ruidosamente es aceptable; uno que se rompe en silencio no.</p>
+
+<h2 id="ejemplo">
+            Ejemplo completo: cancelar un pedido
+            <a href="#ejemplo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El controlador amplía el de <a href="st-renderizar-con-template.html">renderizar con template</a>, del curso de Stimulus: aquel solo preguntaba y marcaba el pedido como cancelado en la página; este, además, avisa al servidor y recarga, y por eso recibe la URL en un value, el número de pedido como <code>orderId</code> y un target <code>error</code> para cuando el servidor falla. Comparten ruta, pero son dos versiones del fichero.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/cancel_order_controller.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { confirmDialog } from '../../core/confirm_dialog.js';
+
+const { Controller } = window.Stimulus;
+
+const CONFIRM_DIALOG_ID = 'confirm-dialog';
+const FAILED = 'No se ha podido cancelar el pedido. Inténtalo de nuevo.';
+
+export default class CancelOrderController extends Controller {
+  static targets = ['error'];
+  static values = { url: String };
+
+  async cancel({ params: { orderId } }) {
+    const dialog = document.getElementById(CONFIRM_DIALOG_ID);
+    const isConfirmed = await confirmDialog(dialog, `¿Cancelar el pedido #${orderId}?`, { acceptLabel: 'Cancelar el pedido' });
+
+    if (!isConfirmed) return;
+
+    const body = new URLSearchParams({ order_id: String(orderId) });
+    const response = await fetch(this.urlValue, { method: 'POST', body });
+
+    if (!response.ok) {
+      this.errorTarget.textContent = FAILED;
+      this.errorTarget.hidden = false;
+      return;
+    }
+
+    window.location.reload();
+  }
+}</code></pre>
+</div>
+<p>El test junta los tres dobles y pinta, antes del controlador, la misma copia del diálogo que pondría el servidor. <code>setup()</code> recibe el contexto del test, <code>t</code>, para registrar con <code>t.after</code> la restauración de <code>fetch</code> y de <code>showModal</code>: son globales que otros ficheros también tocan.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/cancel_order_controller.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount, action } from '../../support/mini-stimulus.mjs';
+import { fakeFetch } from '../../support/fake-fetch.mjs';
+import { answerDialogs } from '../../support/fake-dialogs.mjs';
+import { flush } from '../../support/async.mjs';
+
+const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: CancelOrderController } = await import('#app/features/orders/cancel_order_controller.js');
+
+const CONFIRM_DIALOG = `
+  &lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message"&gt;
+    &lt;form method="dialog"&gt;
+      &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+      &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+      &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+    &lt;/form&gt;
+  &lt;/dialog&gt;`;
+
+function setup(t, { answer = true, reply = { status: 204 } } = {}) {
+  Object.assign(globalThis, { document: dom.document, window: dom.window });
+  dom.document.body.replaceChildren();
+  dom.html(CONFIRM_DIALOG);
+  const element = dom.html(`
+    &lt;div data-controller="cancel-order" data-cancel-order-url-value="/pedidos/cancelar"&gt;
+      &lt;button data-action="cancel-order#cancel" data-cancel-order-order-id-param="1042"&gt;Cancelar&lt;/button&gt;
+      &lt;p data-cancel-order-target="error" hidden&gt;&lt;/p&gt;
+    &lt;/div&gt;`);
+  const calls = fakeFetch([['POST /pedidos/cancelar', reply]]);
+  const dialogs = answerDialogs(answer);
+  const reloads = [];
+  window.location = { reload: () =&gt; reloads.push('recarga') };
+  t.after(() =&gt; {
+    calls.restore();
+    dialogs.restore();
+  });
+  const controller = mount(CancelOrderController, 'cancel-order', element);
+  const cancel = () =&gt; controller.cancel(action(element.querySelector('button'), { params: { orderId: 1042 } }));
+  return { controller, cancel, calls, dialogs, reloads };
+}
+
+test('pregunta antes de cancelar, con el botón que dice qué hace', async (t) =&gt; {
+  const { cancel, dialogs } = setup(t);
+
+  await cancel();
+
+  assert.deepEqual(dialogs.asked, [
+    { message: '¿Cancelar el pedido #1042?', acceptLabel: 'Cancelar el pedido' },
+  ]);
+});
+
+test('al confirmar, cancela el pedido y recarga la página', async (t) =&gt; {
+  const { cancel, calls, reloads } = setup(t);
+
+  await cancel();
+
+  assert.deepEqual(calls.map(({ method, path, params }) =&gt; ({ method, path, params })), [
+    { method: 'POST', path: '/pedidos/cancelar', params: { order_id: '1042' } },
+  ]);
+  assert.equal(reloads.length, 1);
+});
+
+test('si el usuario se echa atrás, no pide nada ni recarga', async (t) =&gt; {
+  const { cancel, calls, reloads } = setup(t, { answer: false });
+
+  await cancel();
+
+  assert.equal(calls.length, 0);
+  assert.equal(reloads.length, 0);
+});
+
+test('mientras el diálogo sigue abierto no se ha pedido nada', async (t) =&gt; {
+  const { cancel, calls, dialogs, reloads } = setup(t, { answer: null });
+
+  const cancelling = cancel();
+  await flush();
+
+  assert.equal(dialogs.asked.length, 1);
+  assert.equal(calls.length, 0);
+
+  dialogs.respond(true);
+  await cancelling;
+
+  assert.equal(calls.length, 1);
+  assert.equal(reloads.length, 1);
+});
+
+test('si el servidor falla, lo dice y no recarga', async (t) =&gt; {
+  const { controller, cancel, reloads } = setup(t, { reply: { status: 500 } });
+
+  await cancel();
+
+  assert.equal(controller.errorTarget.hidden, false);
+  assert.equal(controller.errorTarget.textContent, 'No se ha podido cancelar el pedido. Inténtalo de nuevo.');
+  assert.equal(reloads.length, 0);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test 'test/features/orders/cancel_order_*.test.mjs'</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ pregunta antes de cancelar, con el botón que dice qué hace (54.065557ms)
+✔ al confirmar, cancela el pedido y recarga la página (3.230521ms)
+✔ si el usuario se echa atrás, no pide nada ni recarga (1.724969ms)
+✔ mientras el diálogo sigue abierto no se ha pedido nada (1.201757ms)
+✔ si el servidor falla, lo dice y no recarga (3.17177ms)
+✔ al confirmar, cancela el pedido y recarga la página (con mock de node:test) (45.607086ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0</code></pre>
+</div>
+<p>Lee los nombres de los tests seguidos: son la especificación del flujo de cancelación, en el idioma de quien la pidió. Y cada aserción mira algo observable: lo que se preguntó, lo que se envió, si se recargó, qué texto ve el usuario.</p>
+
+<h2 id="mock-de-node">
+            mock.fn y mock.method: lo que trae node:test
+            <a href="#mock-de-node" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>node:test</code> trae su propio sistema de dobles, y conviene conocerlo aunque prefieras los tuyos. <code>mock.fn(impl)</code> crea una función espía; <code>mock.method(objeto, 'nombre', impl)</code> sustituye un método y apunta sus llamadas. Desde el contexto del test, <code>t.mock</code>, se deshacen solos al acabar el test; con el <code>mock</code> importado del módulo hay que llamar a <code>mock.restoreAll()</code> o a <code>.mock.restore()</code> de cada doble. En Node 26.15.0 se ve enseguida: el mismo <code>mock.method</code> hecho con <code>t.mock</code> desaparece en el test siguiente, y hecho con el <code>mock</code> global sigue activo hasta <code>restoreAll()</code>.</p>
+<p>Este es el test de «al confirmar, cancela y recarga» escrito con ellos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/cancel_order_with_mock.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount, action } from '../../support/mini-stimulus.mjs';
+import { answerDialogs } from '../../support/fake-dialogs.mjs';
+
+const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: CancelOrderController } = await import('#app/features/orders/cancel_order_controller.js');
+
+test('al confirmar, cancela el pedido y recarga la página (con mock de node:test)', async (t) =&gt; {
+  Object.assign(globalThis, { document: dom.document, window: dom.window });
+  dom.document.body.replaceChildren();
+  dom.html(`
+    &lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message"&gt;
+      &lt;form method="dialog"&gt;
+        &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+        &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+        &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+      &lt;/form&gt;
+    &lt;/dialog&gt;`);
+  const element = dom.html(`
+    &lt;div data-controller="cancel-order" data-cancel-order-url-value="/pedidos/cancelar"&gt;
+      &lt;p data-cancel-order-target="error" hidden&gt;&lt;/p&gt;
+    &lt;/div&gt;`);
+  const dialogs = answerDialogs(true);
+  t.after(dialogs.restore);
+  window.location = { reload() {} };
+  const fetch = t.mock.method(globalThis, 'fetch', async () =&gt; new Response(null, { status: 204 }));
+  const reload = t.mock.method(window.location, 'reload', () =&gt; {});
+  const controller = mount(CancelOrderController, 'cancel-order', element);
+
+  await controller.cancel(action(element, { params: { orderId: 1042 } }));
+
+  const [url, { method, body }] = fetch.mock.calls[0].arguments;
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(url, '/pedidos/cancelar');
+  assert.equal(method, 'POST');
+  assert.equal(body.get('order_id'), '1042');
+  assert.equal(reload.mock.callCount(), 1);
+});</code></pre>
+</div>
+<p>Funciona y pasa (es la última línea de la salida de arriba). Compáralo con el de la tabla de rutas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>Dobles a mano</th><th><code>t.mock</code> de node:test</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Restaurar</td><td>A tu cargo (<code>t.after</code>, o un <code>setup()</code> que reinstala)</td><td>Automático al acabar el test</td></tr>
+      <tr><td>Qué apunta</td><td>Lo que tú decidas, en forma de dominio (<code>params</code> decodificados)</td><td>Argumentos crudos: <code>mock.calls[0].arguments</code></td></tr>
+      <tr><td>Ante lo imprevisto</td><td>Puede lanzar con un mensaje propio</td><td>Ejecuta la implementación que le diste, sea cual sea la llamada</td></tr>
+      <tr><td>Código que mantener</td><td>Unas decenas de líneas en <code>test/support/</code></td><td>Ninguno</td></tr>
+      <tr><td>Extras</td><td>Los que escribas</td><td><code>callCount()</code>, <code>mockImplementationOnce</code>, <code>resetCalls</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La regla práctica: <strong>los colaboradores que aparecen en decenas de ficheros merecen un doble a mano</strong> con su vocabulario (<code>fetch</code>, diálogos, almacenamiento); <strong>lo que aparece una vez se resuelve con <code>t.mock.method</code></strong>, sin escribir soporte nuevo. Un <code>console.error</code> que un test provoca a propósito, por ejemplo, es un buen candidato para <code>t.mock.method(console, 'error', () =&gt; {})</code>: se silencia, se puede contar y se restaura solo.</p>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con dobles hechos a mano</p>
+    <ul>
+  <li><strong>Un fetch falso que contesta a todo.</strong> El test pasa aunque el controlador pida la URL equivocada. Haz que lo imprevisto lance.</li>
+  <li><strong>Afirmar llamadas en vez de efectos.</strong> «Se llamó a fetch» dice poco; «salió un POST a /pedidos/cancelar con order_id 1042 y la página se recargó» dice lo que importa.</li>
+  <li><strong>No restaurar globales compartidos.</strong> Con un proceso por fichero no se nota; en cuanto la suite corre en un solo proceso, un <code>showModal</code> sustituido contamina el fichero siguiente.</li>
+  <li><strong>Dobles que se alejan de la realidad.</strong> Un objeto «parecido a Response» acepta lo que el navegador rechazaría. Usa las piezas nativas que Node ya trae.</li>
+  <li><strong>Un doble distinto en cada fichero.</strong> Diez versiones de fetch falso son diez formas de equivocarse. Uno en <code>test/support/</code>, probado y compartido.</li>
+</ul>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0 (<code>node:lts-bookworm-slim</code>). <code>Response</code>, <code>FormData</code> y <code>URLSearchParams</code> globales, <code>t.mock.method</code>, <code>mock.calls</code>, <code>callCount()</code> y <code>mockImplementationOnce</code> se comprobaron en esa versión.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Escribe el doble a mano cuando…</h4>
+    <ul>
+      <li>El colaborador aparece en muchos ficheros (<code>fetch</code>, diálogos, almacenamiento)</li>
+      <li>Quieres afirmar en el lenguaje del dominio: qué se pidió, qué se preguntó</li>
+      <li>Lo imprevisto tiene que hacer fallar el test</li>
+      <li>El doble puede apoyarse en piezas nativas (<code>Response</code>, <code>EventTarget</code>)</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Usa t.mock cuando…</h4>
+    <ul>
+      <li>Es un caso suelto que no se repite en otros ficheros</li>
+      <li>Solo necesitas silenciar o contar algo, como un <code>console.error</code> esperado</li>
+      <li>Quieres que la restauración sea automática y no puedas olvidarla</li>
+      <li>El colaborador es una función con argumentos simples, sin vocabulario propio</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un espía puede ser un array: el doble apunta y el test compara con <code>deepEqual</code>, con un fallo que enseña la diferencia exacta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>fakeFetch</code> contesta según una tabla de rutas, apunta método, ruta y parámetros decodificados, devuelve un <code>Response</code> nativo y lanza ante una URL sin ruta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El diálogo se prueba dejando que el módulo real corra y contestando como el usuario: interceptar <code>showModal()</code>, apuntar la pregunta y pulsar el botón.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>window.location</code> lo pone el test, con un <code>reload</code> que apunta; restaurar los globales con <code>t.after</code> evita sorpresas cuando la suite comparte proceso.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>t.mock.fn</code> y <code>t.mock.method</code> se restauran solos y no piden código propio: úsalos para lo puntual y reserva los dobles a mano para lo que se repite.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-montar-controladores.html">
+              <small>← Anterior</small>
+              <b>Montar un controlador Stimulus sin Stimulus</b>
+            </a>
+            <a href="tj-asincronia-y-tiempo.html" class="next">
+              <small>Siguiente →</small>
+              <b>Asincronía y tiempo: promesas, debounce, relojes y zonas horarias</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

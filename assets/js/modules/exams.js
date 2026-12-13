@@ -12,6 +12,9 @@
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
   const PASS_RATIO = 0.7;
+  const HOME_LIMIT = 4;
+  const HOME_ORDER = { failed: 0, pending: 1, passed: 2 };
+  const ALL_EXAMS_HREF = "cursos.html";
 
   const TROPHY_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v4a6 6 0 0 1-12 0Z"/><path d="M6 6H4a2 2 0 0 0 2 4"/><path d="M18 6h2a2 2 0 0 1-2 4"/><path d="M9 20h6"/><path d="M12 14v6"/></svg>';
@@ -116,8 +119,6 @@
     </aside>`;
   }
 
-  /* ---------- Resumen del inicio ---------- */
-
   function summaryRow(course) {
     const status = statusOf(course);
     const href = examHref(course);
@@ -130,12 +131,26 @@
     </li>`;
   }
 
-  function hasStartedAnyCourse(courses) {
+  function isStarted(course, readSlugs) {
+    return lessonsOf(course).some((slug) => MentorAI.Progress.has(slug) || readSlugs.has(slug));
+  }
+
+  function hasFailedExam(course) {
+    return statusOf(course).state === "failed";
+  }
+
+  function examsWorthShowing(courses) {
     const readSlugs = new Set(MentorAI.Reading.list().map((entry) => entry.slug));
 
-    return courses.some((course) =>
-      lessonsOf(course).some((slug) => MentorAI.Progress.has(slug) || readSlugs.has(slug))
-    );
+    return courses
+      .filter((course) => isStarted(course, readSlugs) || hasFailedExam(course))
+      .sort((first, second) => HOME_ORDER[statusOf(first).state] - HOME_ORDER[statusOf(second).state]);
+  }
+
+  function seeAllHtml(shownCount) {
+    if (shownCount <= HOME_LIMIT) return "";
+
+    return `<p class="shelf__more"><a href="${ALL_EXAMS_HREF}">Ver todos</a></p>`;
   }
 
   function renderHome() {
@@ -143,19 +158,14 @@
 
     if (!host) return;
 
-    const courses = (window.MENTORAI_COURSES ?? []).filter((course) =>
-      hasExam(course.slug)
-    );
+    const courses = (window.MENTORAI_COURSES ?? []).filter((course) => hasExam(course.slug));
+    const shown = examsWorthShowing(courses);
 
-    if (courses.length === 0 || !hasStartedAnyCourse(courses)) {
+    if (shown.length === 0) {
       host.hidden = true;
       return;
     }
 
-    const order = { failed: 0, pending: 1, passed: 2 };
-    const sorted = [...courses].sort(
-      (a, b) => order[statusOf(a).state] - order[statusOf(b).state]
-    );
     const passed = courses.filter((course) => statusOf(course).state === "passed").length;
 
     host.innerHTML = `
@@ -163,7 +173,8 @@
         <h2 class="shelf__title">Exámenes</h2>
         <span class="shelf__hint">${passed} de ${courses.length} superados</span>
       </div>
-      <ul class="exam-list">${sorted.map(summaryRow).join("")}</ul>`;
+      <ul class="exam-list">${shown.slice(0, HOME_LIMIT).map(summaryRow).join("")}</ul>
+      ${seeAllHtml(shown.length)}`;
     host.hidden = false;
   }
 

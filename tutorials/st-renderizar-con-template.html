@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Renderizar con template: textContent, estados y confirmaciones — MentorAI</title>
+    <meta name="description" content="Pintar listas desde JSON con la etiqueta template y textContent en lugar de innerHTML, por qué eso cierra el XSS, los estados de carga, vacío y error, y una confirmación con dialog que devuelve una promesa." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Renderizar con template: textContent, estados y confirmaciones</h1>
+        <p class="tutorial-hero__lead">
+          Tarde o temprano un controlador tiene que pintar datos que no vienen en el HTML: resultados de búsqueda, la vista previa de un CSV, una lista de productos. Hacerlo con cadenas e innerHTML es cómodo y abre un agujero de XSS; hacerlo con template y textContent es igual de corto y no.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            22 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">Pintar datos que llegan después</a></li>
+            <li><a href="#xss">Lo que hace innerHTML con un dato malicioso</a></li>
+            <li><a href="#template">Template: la estructura la pone el servidor</a></li>
+            <li><a href="#atributos">Los atributos también son una puerta</a></li>
+            <li><a href="#estados">Estados de carga, vacío y error</a></li>
+            <li><a href="#confirmar">La confirmación como promesa con dialog</a></li>
+            <li><a href="#trampas">Trampas del renderizado</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Stimulus parte de que el servidor pinta el HTML y el JavaScript le añade comportamiento, como viste en <a href="st-que-es-stimulus.html">qué es Stimulus</a>. Pero hay datos que llegan después: el panel de la tienda pide el catálogo filtrado, enseña los productos de un CSV antes de importarlo o pregunta «¿Cancelar el pedido?». Esta lección enseña a pintar esos datos sin abandonar esa idea: el servidor sigue dando la estructura y el JavaScript solo rellena texto.</p>
+
+<h2 id="problema">
+            Pintar datos que llegan después
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El reflejo, viniendo de cualquier tutorial de JavaScript, es construir una cadena y asignarla a <code>innerHTML</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/catalog/unsafe_list_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static values = { url: String };
+
+  async connect() {
+    const products = await (await fetch(this.urlValue)).json();
+    this.element.innerHTML = products
+      .map((product) =&gt; `&lt;li&gt;${product.name} &lt;small&gt;${product.stock} uds.&lt;/small&gt;&lt;/li&gt;`)
+      .join('');
+  }
+}</code></pre>
+</div>
+<p>Es corto y se lee bien. También mezcla dos cosas que deberían ir separadas: la <strong>estructura</strong> (qué etiquetas hay) y los <strong>datos</strong> (qué texto va dentro). Mientras los datos sean tuyos, no pasa nada. El problema es que casi nunca lo son: el nombre de un producto viene de un proveedor que lo subió por CSV, el nombre de un cliente lo escribió el cliente.</p>
+<p>En un backoffice real de unos 320 controladores, el recuento dice cuál de las dos formas ganó: 796 asignaciones a <code>textContent</code> frente a 3 de <code>innerHTML</code>.</p>
+
+<h2 id="xss">
+            Lo que hace innerHTML con un dato malicioso
+            <a href="#xss" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un proveedor sube este producto. No hace falta que sea un atacante sofisticado; basta con que alguien pruebe:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · data/products.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">[
+  { "sku": "TAZA-01", "name": "Taza &lt;img src=x onerror=\"window.pwned = (window.pwned ?? 0) + 1\"&gt;", "stock": 3, "stockLevel": "low", "supplierUrl": "https://proveedor.example/tazas" },
+  { "sku": "CAFE-02", "name": "Café de tueste natural", "stock": 0, "stockLevel": "out", "supplierUrl": "javascript:window.pwned = 99" }
+]</code></pre>
+</div>
+<p>Con el controlador de arriba, Playwright cargó la página y leyó el resultado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">innerHTML: {"pwned":1,"html":"Taza &lt;img src=\"x\" onerror=\"window.pwned = (window.pwned ?? 0) + 1\"&gt; &lt;small&gt;3 uds.&lt;/small&gt;"}
+&lt;script&gt; por innerHTML se ejecuta: false</code></pre>
+</div>
+<p><code>window.pwned</code> vale 1: el navegador creó la imagen, la carga falló y ejecutó el <code>onerror</code>. Ese código corre con la sesión del administrador que mira el panel: puede leer la página, lanzar peticiones como él o cambiar precios. Es un XSS almacenado de manual (lo tienes contado a fondo en <a href="owasp.html">OWASP imprescindible</a>).</p>
+<p>La segunda línea desmonta una defensa habitual: un <code>&lt;script&gt;</code> metido por <code>innerHTML</code> <strong>no</strong> se ejecuta. Por eso «filtrar las etiquetas script» da sensación de seguridad y no protege de nada: los atributos <code>on…</code>, los <code>href</code> con <code>javascript:</code> y una docena de vectores más siguen abiertos.</p>
+
+<h2 id="template">
+            Template: la estructura la pone el servidor
+            <a href="#template" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La alternativa es que la estructura viva en el HTML, dentro de un <code>&lt;template&gt;</code>, y que el JavaScript solo copie y rellene texto. El contenido de un <code>&lt;template&gt;</code> es inerte: no se pinta, sus imágenes no se cargan y sus scripts no corren hasta que lo clonas e insertas.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · catalogo/productos.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;section data-controller="product-list" data-product-list-url-value="/admin/products.json"&gt;
+  &lt;p data-product-list-target="loading" role="status"&gt;Cargando productos…&lt;/p&gt;
+  &lt;p data-product-list-target="error" role="alert" hidden&gt;No se pudo cargar el catálogo.&lt;/p&gt;
+  &lt;p data-product-list-target="empty" hidden&gt;No hay productos que coincidan.&lt;/p&gt;
+  &lt;ul data-product-list-target="list" hidden&gt;&lt;/ul&gt;
+  &lt;template data-product-list-target="row"&gt;
+    &lt;li&gt;
+      &lt;span data-field="name"&gt;&lt;/span&gt;
+      &lt;small data-field="stock"&gt;&lt;/small&gt;
+      &lt;a data-field="supplier"&gt;Proveedor&lt;/a&gt;
+    &lt;/li&gt;
+  &lt;/template&gt;
+&lt;/section&gt;</code></pre>
+</div>
+<p>Dentro de la plantilla, los huecos se marcan con <code>data-field</code>, no con targets. La razón es sutil: los targets se buscan por atributo dentro del controlador, y una fila clonada e insertada lleva sus atributos consigo. En la prueba, insertar un <code>&lt;li data-product-list-target="row"&gt;</code> clonado sumó un target más: <code>rowTargets</code> pasó de 2 a 3. Con <code>data-field</code>, cada fila es solo una fila.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/catalog/product_list_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { safeUrl } from '../../core/safe_url.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['list', 'row', 'empty', 'loading', 'error'];
+  static values = { url: String };
+
+  connect() {
+    return this.load();
+  }
+
+  async load() {
+    this.showOnly(this.loadingTarget);
+    this.element.setAttribute('aria-busy', 'true');
+
+    try {
+      const response = await fetch(this.urlValue);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      this.render(await response.json());
+    } catch {
+      this.showOnly(this.errorTarget);
+    } finally {
+      this.element.removeAttribute('aria-busy');
+    }
+  }
+
+  render(products) {
+    this.listTarget.replaceChildren(...products.map((product) =&gt; this.rowFor(product)));
+    this.showOnly(products.length &gt; 0 ? this.listTarget : this.emptyTarget);
+  }
+
+  rowFor(product) {
+    const row = this.rowTarget.content.firstElementChild.cloneNode(true);
+    row.dataset.sku = product.sku;
+    row.dataset.stock = product.stockLevel;
+    row.querySelector('[data-field=name]').textContent = product.name;
+    row.querySelector('[data-field=stock]').textContent = `${product.stock} uds.`;
+    const supplier = row.querySelector('[data-field=supplier]');
+    const href = safeUrl(product.supplierUrl);
+
+    if (href === null) {
+      supplier.remove();
+      return row;
+    }
+
+    supplier.href = href;
+    return row;
+  }
+
+  showOnly(visible) {
+    [this.listTarget, this.emptyTarget, this.loadingTarget, this.errorTarget]
+      .forEach((element) =&gt; { element.hidden = element !== visible; });
+  }
+}</code></pre>
+</div>
+<p>El corazón es <code>rowFor</code>: clona el primer elemento del contenido con <code>cloneNode(true)</code>, busca cada hueco y le asigna <code>textContent</code>. <code>textContent</code> trata la cadena como texto, siempre: los <code>&lt;</code> se quedan como caracteres y nunca llegan al analizador de HTML. Con el mismo JSON malicioso, el resultado fue este:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">template: {"pwned":null,"busy":null,"rows":[{"sku":"TAZA-01","name":"Taza &lt;img src=x onerror=\"window.pwned = (window.pwned ?? 0) + 1\"&gt;","stock":"low","supplier":"https://proveedor.example/tazas"},{"sku":"CAFE-02","name":"Café de tueste natural","stock":"out","supplier":null}],"loadingHidden":true}</code></pre>
+</div>
+<p>El nombre se ve tal cual, con sus símbolos, y <code>pwned</code> sigue a <code>null</code>. <code>render</code> monta todas las filas y las cuelga de una vez con <code>replaceChildren(...filas)</code>, que además vacía la lista anterior: una sola operación sobre el DOM por repintado. El nivel de stock tampoco se calcula aquí: el servidor lo manda ya decidido (<code>"stockLevel": "out"</code> con 0 unidades, que es «sin stock», no «bajo») y la fila lo guarda en <code>data-stock</code>, de donde lo toma el CSS. Así el catálogo no importa nada de la pantalla de stock.</p>
+
+<h2 id="atributos">
+            Los atributos también son una puerta
+            <a href="#atributos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>textContent</code> cierra el texto, pero las filas también llevan atributos, y algunos ejecutan código. El enlace al proveedor es el caso típico. La prueba asignó <code>a.href = "javascript:window.pwned = 99"</code>, hizo clic, y <code>pwned</code> pasó a valer 99. Por eso el controlador no asigna la URL tal cual, sino a través de una lista blanca de protocolos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/safe_url.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
+
+export function safeUrl(raw) {
+  try {
+    const url = new URL(raw, document.baseURI);
+
+    return ALLOWED_PROTOCOLS.has(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}</code></pre>
+</div>
+<p>El segundo producto del JSON traía <code>javascript:</code> como URL del proveedor; su fila salió sin enlace (<code>"supplier": null</code>). Las reglas para el resto de atributos son cortas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Qué asignas</th><th>¿Seguro con datos de fuera?</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>textContent</code></td><td>Sí: siempre es texto</td></tr>
+      <tr><td><code>dataset.x</code>, <code>classList</code>, <code>hidden</code>, <code>value</code></td><td>Sí: no se interpretan como código</td></tr>
+      <tr><td><code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code></td><td>Solo tras validar el protocolo</td></tr>
+      <tr><td><code>setAttribute("on…")</code>, <code>style</code> con texto libre</td><td>No: no lo hagas con datos de fuera</td></tr>
+      <tr><td><code>innerHTML</code>, <code>outerHTML</code>, <code>insertAdjacentHTML</code></td><td>No: interpretan HTML</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Una política CSP que prohíba scripts en línea es la segunda red (la tienes en <a href="pr-cabeceras-que-importan.html">las cabeceras que importan</a>), pero no sustituye a escribir el renderizado bien: la CSP mitiga, el <code>textContent</code> evita.</p>
+
+<h2 id="estados">
+            Estados de carga, vacío y error
+            <a href="#estados" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una lista que se pinta desde JavaScript tiene cuatro estados, y si no los diseñas, el usuario ve el peor: un hueco en blanco que no sabe si está cargando, vacío o roto. El controlador los resuelve con un único método, <code>showOnly</code>, que deja visible un elemento y oculta los otros tres con el atributo <code>hidden</code>. Los tres casos, comprobados:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright (red lenta, JSON vacío y error 500)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">cargando: {"busy":"true","loadingHidden":false,"listHidden":true}
+vacío: {"empty":true,"list":false}
+error: {"error":true,"loading":false}</code></pre>
+</div>
+<p>Tres detalles de accesibilidad van gratis con el marcado. <code>role="status"</code> en el aviso de carga lo marca como región viva educada: lo que cambie dentro se anuncia sin interrumpir. <code>role="alert"</code> en el error lo anuncia en el acto. Un matiz: una región viva anuncia cambios en una región que ya estaba en la página, y un <code>role="status"</code> que pasa de <code>hidden</code> a visible con el texto ya puesto no se anuncia igual en todas las combinaciones de lector y navegador. Para mensajes que deben oírse, deja la región visible y vacía y cambia solo su texto, como hacen los avisos del <a href="st-componente-completo.html">componente completo</a>. Y <code>aria-busy="true"</code> en la sección mientras se pide el JSON avisa de que su contenido está cambiando; el <code>finally</code> lo quita pase lo que pase. Los textos están en el HTML del servidor, junto al resto de traducciones, y no repartidos por el JavaScript.</p>
+
+<h2 id="confirmar">
+            La confirmación como promesa con dialog
+            <a href="#confirmar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>«¿Cancelar el pedido #1042?» es una pregunta que el panel hace a menudo. <code>window.confirm</code> la resuelve en una línea, pero no puedes darle estilo, el botón dice «Aceptar» en vez de «Cancelar el pedido», bloquea todo el hilo y, en los tests, tienes que sustituir un global del navegador. Un <code>&lt;dialog&gt;</code> del propio layout, envuelto en una función que devuelve una promesa, conserva la comodidad de una línea:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · layout.html (una vez por página)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message"&gt;
+  &lt;form method="dialog"&gt;
+    &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+    &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+    &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+  &lt;/form&gt;
+&lt;/dialog&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/confirm_dialog.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const CONFIRM_VALUE = 'confirm';
+
+export function confirmDialog(dialog, message, { acceptLabel = 'Aceptar' } = {}) {
+  dialog.querySelector('[data-dialog-message]').textContent = message;
+  dialog.querySelector('[data-dialog-accept]').textContent = acceptLabel;
+  dialog.returnValue = '';
+
+  return new Promise((resolve) =&gt; {
+    dialog.addEventListener('close', () =&gt; resolve(dialog.returnValue === CONFIRM_VALUE), { once: true });
+    dialog.showModal();
+  });
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/cancel_order_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { confirmDialog } from '../../core/confirm_dialog.js';
+
+const { Controller } = window.Stimulus;
+const CONFIRM_DIALOG_ID = 'confirm-dialog';
+
+export default class extends Controller {
+  static targets = ['status'];
+
+  async cancel({ params: { id } }) {
+    const dialog = document.getElementById(CONFIRM_DIALOG_ID);
+    const isConfirmed = await confirmDialog(dialog, `¿Cancelar el pedido #${id}?`, { acceptLabel: 'Cancelar el pedido' });
+
+    if (!isConfirmed) {
+      return;
+    }
+
+    this.statusTarget.textContent = 'Cancelado';
+  }
+}</code></pre>
+</div>
+<p>El truco es <code>form method="dialog"</code>: pulsar un botón cierra el diálogo y copia el <code>value</code> del botón en <code>dialog.returnValue</code>, sin JavaScript. <code>showModal()</code> lo abre como modal (fondo inerte, foco atrapado) y Escape lo cierra. El evento <code>close</code> llega en los tres casos, y ahí se resuelve la promesa. <code>confirmDialog</code> recibe el diálogo como argumento en vez de buscarlo por id: el controlador decide cuál usa, y un test puede pasarle el suyo. Los atributos <code>data-dialog-message</code>, <code>data-dialog-accept</code> y <code>data-dialog-cancel</code> son el contrato entre la función y el marcado. Los cuatro recorridos, comprobados:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">diálogo abierto: {"open":true,"message":"¿Cancelar el pedido #1042?","focused":"Volver"}
+tras Volver: Pendiente
+tras Escape: Pendiente abierto: false
+tras confirmar: Cancelado</code></pre>
+</div>
+<p>Fíjate en <code>focused</code>: al abrir, el foco cae en «Volver», que lleva <code>autofocus</code> para no depender de qué elemento elija el navegador al abrir. Que el foco caiga en la opción que no destruye nada hace que un Enter distraído no cancele un pedido. Y como el mensaje va por <code>textContent</code>, un número de pedido con símbolos raros tampoco es una puerta.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Reinicia returnValue antes de cada apertura</p>
+<p><code>returnValue</code> sobrevive entre aperturas. Tras confirmar una vez y volver a abrir, <code>dialog.close()</code> sin argumento dejó <code>returnValue</code> en <code>"confirm"</code> en los tres motores: si algo cierra el diálogo por código (un clic fuera, un temporizador, otra pantalla), la promesa contestaría «sí» a una pregunta que nadie respondió. Con Escape, Chromium 159 lo vació, pero Firefox 159 y WebKit 27.2 lo conservaron: allí el propio Escape contestaría «sí» a «¿Cancelar el pedido?». Reinicia siempre, con <code>dialog.returnValue = ""</code> antes de <code>showModal()</code>. Con esa línea, <code>confirmDialog</code> devolvió <code>true</code> al aceptar y <code>false</code> con el Escape siguiente en los tres.</p>
+  </div>
+</div>
+<p>La función también hace testeable el flujo: en los tests, un doble que contesta por el usuario y apunta qué se preguntó sustituye al diálogo. Lo construyes en <a href="tj-dobles-a-mano.html">dobles hechos a mano</a>.</p>
+
+<h2 id="trampas">
+            Trampas del renderizado
+            <a href="#trampas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+  <li><strong>«Estos datos son nuestros».</strong> Nombres de producto, notas de pedido, direcciones: casi todo lo que pintas lo escribió alguien de fuera en algún momento.</li>
+  <li><strong>Escapar a mano.</strong> Una función <code>escapeHtml</code> casera se olvida en el sitio que importa. <code>textContent</code> no se olvida.</li>
+  <li><strong>Validar el texto y olvidar el <code>href</code>.</strong> <code>javascript:</code> se ejecuta al hacer clic aunque el texto del enlace sea inocente.</li>
+  <li><strong>Targets dentro de la plantilla.</strong> Cada fila insertada se suma a los targets del controlador.</li>
+  <li><strong>Un solo estado.</strong> Sin carga, vacío y error explícitos, el usuario ve un hueco.</li>
+  <li><strong>No reiniciar <code>returnValue</code>.</strong> La confirmación anterior contesta por la siguiente.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Comprobado con Stimulus 3.2.2, Chromium 159, Firefox 159 y WebKit 27.2 vía Playwright 1.65.1 y Node 26.15.0. El estándar dice que <code>close()</code> sin argumento y Escape conservan el <code>returnValue</code> anterior; Chromium 159 se aparta en Escape y lo vacía. El reinicio antes de abrir cubre los dos comportamientos.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Template y textContent cuando…</h4>
+    <ul>
+      <li>Pintas listas o filas a partir de JSON: búsquedas, vistas previas, paginación</li>
+      <li>Los datos vienen de usuarios, proveedores o cualquier sistema externo</li>
+      <li>Quieres que el diseño de la fila siga en la plantilla del servidor, con sus traducciones</li>
+      <li>Necesitas una confirmación con tu estilo, tu texto y testeable</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Mejor otra cosa cuando…</h4>
+    <ul>
+      <li>El servidor puede devolver el fragmento ya pintado y escapado: insértalo tal cual (y que el <a href="st-registro-perezoso.html">registro perezoso</a> conecte sus controladores)</li>
+      <li>La interfaz es casi toda estado de cliente con muchas vistas: quizá Stimulus no es la herramienta</li>
+      <li>Es un texto fijo que ya está en el HTML: no lo regeneres desde JavaScript</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El servidor pone la estructura en un <code>&lt;template&gt;</code> inerte; el controlador clona, rellena con <code>textContent</code> y cuelga todo con <code>replaceChildren</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Marca los huecos de la plantilla con <code>data-field</code>, no con targets, que se multiplican al insertar filas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los atributos con URL se validan por protocolo; <code>dataset</code>, <code>classList</code> y <code>hidden</code> son seguros.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Diseña carga, vacío y error con <code>hidden</code>, <code>role="status"</code>, <code>role="alert"</code> y <code>aria-busy</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una confirmación con <code>&lt;dialog&gt;</code> y <code>form method="dialog"</code> cabe en una promesa; reinicia <code>returnValue</code> antes de abrir.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-registro-perezoso.html">
+              <small>← Anterior</small>
+              <b>Registro perezoso: cargar solo los controladores que la página usa</b>
+            </a>
+            <a href="st-controladores-delgados.html" class="next">
+              <small>Siguiente →</small>
+              <b>Controladores delgados: lógica pura, partes y adaptadores</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

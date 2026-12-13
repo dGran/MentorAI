@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Stimulus sin bundler: UMD, módulos ES e import maps — MentorAI</title>
+    <meta name="description" content="Cómo cargar Stimulus y tus controladores sin build, con la UMD global o con módulos ES y un import map según tu listón de navegadores, cómo versionar las URLs para que la caché no mezcle módulos viejos y nuevos, y qué pasa por file://." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Stimulus sin bundler: UMD, módulos ES e import maps</h1>
+        <p class="tutorial-hero__lead">
+          Stimulus no necesita Webpack, Vite ni npm en producción. El navegador ya sabe cargar módulos ES; solo hay que decidir cómo llega Stimulus a la página y cómo evitar que la caché sirva un controlador de ayer junto a uno de hoy.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            32 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#piezas">Tres piezas: biblioteca, controladores y arranque</a></li>
+            <li><a href="#umd">Opción 1: la UMD global y módulos para lo tuyo</a></li>
+            <li><a href="#esm">Opción 2: el módulo ES y un import map</a></li>
+            <li><a href="#versionar">Versionar las URLs de los módulos</a></li>
+            <li><a href="#arranque">Arrancar: Application.start() y register</a></li>
+            <li><a href="#file">¿Y abriendo el HTML con doble clic?</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-que-es-stimulus.html">la lección anterior</a> viste un controlador de aviso de stock funcionando con tres etiquetas <code>&lt;script&gt;</code> y ningún paso de build. Aquí desmontas esas tres etiquetas: qué opciones hay para traer Stimulus, cómo se arranca la aplicación, cómo se versionan las URLs para que un despliegue no deje la página a medias y qué ocurre si abres el HTML con doble clic.</p>
+<h2 id="piezas">
+            Tres piezas: biblioteca, controladores y arranque
+            <a href="#piezas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Toda página con Stimulus necesita lo mismo, con o sin bundler:</p>
+<ol>
+  <li><strong>La biblioteca</strong>, que aporta las clases <code>Application</code> y <code>Controller</code>.</li>
+  <li><strong>Tus controladores</strong>, cada uno una clase que hereda de <code>Controller</code>, normalmente un fichero por controlador.</li>
+  <li><strong>Un arranque</strong> que crea la aplicación y registra cada controlador con su identificador: el nombre que usarás en <code>data-controller</code>.</li>
+</ol>
+<p>Sin bundler, el navegador hace el trabajo de juntar las piezas, y tienes dos formas de entregarle la biblioteca. El paquete de npm (<code>@hotwired/stimulus</code> 3.2.2) trae exactamente dos builds en <code>dist/</code>: <code>stimulus.js</code>, un módulo ES, y <code>stimulus.umd.js</code>, una build UMD que, cargada como script clásico, deja la biblioteca en <code>window.Stimulus</code>. No trae una versión minificada; si la quieres, minificas tú o la tomas de una CDN.</p>
+<h2 id="umd">
+            Opción 1: la UMD global y módulos para lo tuyo
+            <a href="#umd" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Es lo que hacía la página de la lección anterior. La cabecera tiene dos scripts:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · cabecera de l1-stock.html</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="html">&lt;script src="/vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+&lt;script type="module" src="/assets/js/application.js"&gt;&lt;/script&gt;</code></pre>
+</div>
+<p>El orden funciona por cómo carga el navegador. El script clásico sin <code>defer</code> se descarga y ejecuta en el acto, bloqueando el análisis del HTML, así que cuando el parser sigue, <code>window.Stimulus</code> ya existe. Los scripts de módulo se aplazan salvo que lleven <code>async</code>: se ejecutan cuando el documento está analizado. Por eso cada controlador puede leer el global en su primera línea:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/stock/stock_controller.js</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ["quantity", "warning"];
+  static values = { available: Number };
+
+  check() {
+    const requested = Number(this.quantityTarget.value);
+    const isAboveStock = requested &gt; this.availableValue;
+
+    this.warningTarget.hidden = !isAboveStock;
+    this.warningTarget.textContent = `Quedan ${this.availableValue} unidades`;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/application.js</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">import StockController from "./features/stock/stock_controller.js";
+
+const { Application } = window.Stimulus;
+const application = Application.start();
+
+application.register("stock", StockController);
+window.application = application;</code></pre>
+</div>
+<p>Tus ficheros siguen siendo módulos ES con <code>import</code> relativos entre ellos; lo único global es la biblioteca. Exponer la aplicación en <code>window</code> no es obligatorio, pero te deja inspeccionarla desde la consola (<code>application.controllers</code>) y la usan las pruebas del laboratorio.</p>
+<p>Es la forma que usa un backoffice real de unos 320 controladores: la UMD <strong>vendorizada</strong>, copiada en el propio repositorio, porque cuando la CDN fallaba la pantalla se quedaba sin ningún controlador. Una dependencia de 15 KB con gzip no merece un punto de fallo externo.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">No pises window.Stimulus</p>
+    <p>El manual, con módulos ES, hace <code>window.Stimulus = Application.start()</code> para tener la aplicación a mano en la consola. Si copias esa línea en una página que usa la UMD, sustituyes la biblioteca por la aplicación, y el siguiente controlador que haga <code>const { Controller } = window.Stimulus</code> recibe <code>undefined</code>. En el laboratorio, la página rompió al cargar con <code>Class extends value undefined is not a constructor or null</code>. Con la UMD, guarda la aplicación con otro nombre.</p>
+  </div>
+</div>
+<h2 id="esm">
+            Opción 2: el módulo ES y un import map
+            <a href="#esm" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La alternativa es tratar Stimulus como un módulo más. El manual lo hace importando desde una URL de unpkg; el problema es que escribir la URL completa en cada controlador ata tu código a esa CDN y a esa versión. Un <strong>import map</strong> resuelve eso: le dice al navegador a qué URL corresponde cada especificador, y tus controladores importan <code>@hotwired/stimulus</code> como si hubiera bundler.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Antes de elegirla, mira tu listón de navegadores</p>
+    <p>Los import maps llegaron en Chrome 89, Firefox 108 y Safari 16.4. El panel de la tienda da soporte a Chrome 98, Firefox 98 y Safari 15.4 (el porqué está en <a href="st-compatibilidad-y-rendimiento.html">compatibilidad y rendimiento</a>), así que para él esta opción no existe: en Firefox 98 o en Safari 15.4 el especificador <code>@hotwired/stimulus</code> no se resuelve y no arranca ningún controlador. La tienda usa la opción 1. Lo que sigue vale para el día en que tu listón llegue a esas versiones.</p>
+  </div>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · l2-importmap.html</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Panel de la tienda · import map&lt;/title&gt;
+  &lt;script type="importmap"&gt;
+    { "imports": { "@hotwired/stimulus": "/vendor/stimulus.js" } }
+  &lt;/script&gt;
+  &lt;script type="module" src="/assets/js/application.js"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div data-controller="stock" data-stock-available-value="3"&gt;
+    &lt;label for="quantity"&gt;Unidades de «Taza esmaltada»&lt;/label&gt;
+    &lt;input id="quantity" type="number" min="1" value="1"
+           data-stock-target="quantity" data-action="stock#check"&gt;
+    &lt;p data-stock-target="warning" role="status" hidden&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/stock/stock_controller.js (variante con import)</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">import { Controller } from "@hotwired/stimulus";
+
+export default class extends Controller {
+  static targets = ["quantity", "warning"];
+  static values = { available: Number };
+
+  check() {
+    const requested = Number(this.quantityTarget.value);
+    const isAboveStock = requested &gt; this.availableValue;
+
+    this.warningTarget.hidden = !isAboveStock;
+    this.warningTarget.textContent = `Quedan ${this.availableValue} unidades`;
+  }
+}</code></pre>
+</div>
+<p>Solo cambia la primera línea; el <code>application.js</code> de esta variante importa <code>Application</code> del mismo especificador. Recorrida con Playwright en Chromium, la página pidió exactamente esto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · peticiones .js de l2-importmap.html</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">L2 importmap aviso visible: true
+L2 importmap peticiones js: ["/assets/js/application.js","/vendor/stimulus.js","/assets/js/features/stock/stock_controller.js"]
+L2 importmap consola: []</code></pre>
+</div>
+<p><code>@hotwired/stimulus</code> se resolvió a <code>/vendor/stimulus.js</code>, y el import relativo del controlador salió tal cual. El import map va <strong>antes</strong> del primer script de módulo, y no es una manía. Con el mapa detrás del módulo (<code>l2-late-map.html</code>), Chromium 159 y WebKit 27.2 cargaron la página sin quejarse, pero Firefox 159 avisó <code>Import maps are not allowed after a module load or preload has started</code>, ignoró el mapa y falló al resolver <code>@hotwired/stimulus</code>. Con el mapa delante, funciona en los tres. Si solo pruebas en Chromium, no te enteras.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>UMD global</th><th>Módulo ES + import map</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Cómo obtiene un controlador la clase base</td><td><code>const { Controller } = window.Stimulus</code></td><td><code>import { Controller } from "@hotwired/stimulus"</code></td></tr>
+      <tr><td>Navegadores</td><td>Cualquiera con módulos ES y clases, también el listón de la tienda</td><td>Desde Chrome 89, Firefox 108 y Safari 16.4</td></tr>
+      <tr><td>Se parece al código con bundler</td><td>No: si un día añades build, cambias la primera línea de cada controlador</td><td>Sí: el mismo código sirve con y sin bundler</td></tr>
+      <tr><td>Montar un controlador en un test sin navegador</td><td>Fácil: pones una clase base falsa en el global y luego importas</td><td>Necesitas resolver el especificador también en Node</td></tr>
+      <tr><td>Funciona sin servidor (<code>file://</code>)</td><td>La biblioteca sí; tus módulos no (ver abajo)</td><td>No</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La fila de los tests pesa más de lo que parece. Si tus controladores leen la clase base de un global, un test puede instalar una clase vacía en ese global y después importar el controlador, sin Stimulus de por medio; es la técnica de <a href="tj-montar-controladores.html">montar controladores sin el framework</a>. Con el import, el test necesita además que Node resuelva el especificador.</p>
+<h2 id="versionar">
+            Versionar las URLs de los módulos
+            <a href="#versionar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Este es el problema que no sale en los tutoriales y que más disgustos da sin bundler. Piensa en un despliegue normal del panel:</p>
+<ol>
+  <li>Sirves los <code>.js</code> con caché larga, porque son estáticos.</li>
+  <li>Despliegas: <code>cart_controller.js</code> ahora importa una función nueva de <code>cart_totals.js</code>.</li>
+  <li>El navegador de un usuario pide <code>cart_controller.js</code> (la URL de la página cambió, o caducó su caché) pero tiene <code>cart_totals.js</code> fresco en caché, de la versión anterior.</li>
+  <li>El módulo falla al enlazar porque la exportación que busca no existe. El controlador no llega a registrarse y el carrito deja de funcionar, sin que el servidor vea un solo error.</li>
+</ol>
+<p>La solución clásica es cambiar la URL de cada fichero en cada despliegue, como cuenta <a href="cr-http-cache.html">la lección de caché HTTP</a>. El obstáculo sin bundler es que los <code>import</code> relativos están escritos en el código: <code>import … from "./cart_totals.js"</code> no lleva versión y nadie la va a reescribir. Y una versión en la query no se hereda: <code>./cart_totals.js</code> resuelto contra <code>cart_controller.js?v=abc</code> es <code>cart_totals.js</code>, sin query.</p>
+<p>Lo que sí se hereda es la <strong>ruta</strong>. Un import relativo se resuelve contra la carpeta del módulo que lo contiene, así que si el hash del despliegue va en la ruta del módulo de entrada, todos los demás lo arrastran solos. Hacen falta dos piezas en el servidor: la plantilla calcula el hash y lo pone en la URL de entrada, y una regla quita el hash al servir el fichero. En PHP plano:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">php · layout.php</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="php">&lt;?php
+
+declare(strict_types=1);
+
+const PUBLIC_ROOT = __DIR__ . '/public';
+const MODULES_URL = '/assets/js';
+const ENTRY_MODULE = 'application.js';
+const HASH_LENGTH = 8;
+
+function moduleFiles(string $modulesDirectory): array
+{
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($modulesDirectory, FilesystemIterator::SKIP_DOTS));
+    $paths = [];
+
+    foreach ($files as $file) {
+        if ($file-&gt;getExtension() !== 'js') {
+            continue;
+        }
+
+        $paths[] = $file-&gt;getPathname();
+    }
+
+    sort($paths);
+
+    return $paths;
+}
+
+function releaseHash(array $paths): string
+{
+    $contents = array_map(fn (string $path): string =&gt; hash_file('sha256', $path), $paths);
+
+    return substr(hash('sha256', implode('', $contents)), 0, HASH_LENGTH);
+}
+
+$release = releaseHash(moduleFiles(PUBLIC_ROOT . MODULES_URL));
+$entryUrl = MODULES_URL . '/' . $release . '/' . ENTRY_MODULE;
+?&gt;
+&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Panel de la tienda&lt;/title&gt;
+  &lt;script src="/vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+  &lt;script type="module" src="&lt;?= htmlspecialchars($entryUrl) ?&gt;"&gt;&lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div data-controller="stock" data-stock-available-value="3"&gt;
+    &lt;input id="quantity" type="number" min="1" value="1" data-stock-target="quantity" data-action="stock#check"&gt;
+    &lt;p data-stock-target="warning" role="status" hidden&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">php · router.php (para el servidor de desarrollo de PHP)</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="php">&lt;?php
+
+declare(strict_types=1);
+
+const MODULES_DIRECTORY = __DIR__ . '/public/assets/js';
+const RELEASE_URL = '#^/assets/js/[0-9a-f]{8}/(?&lt;file&gt;[\w/-]+\.js)$#';
+const ONE_YEAR_IN_SECONDS = 31536000;
+
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+
+if (preg_match(RELEASE_URL, $path, $match) !== 1) {
+    return false;
+}
+
+$modulesDirectory = realpath(MODULES_DIRECTORY);
+$file = realpath($modulesDirectory . '/' . $match['file']);
+
+if ($file === false || !str_starts_with($file, $modulesDirectory . '/')) {
+    http_response_code(404);
+
+    return true;
+}
+
+header('Content-Type: text/javascript; charset=utf-8');
+header('Cache-Control: public, max-age=' . ONE_YEAR_IN_SECONDS . ', immutable');
+readfile($file);
+
+return true;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · generar la página y servirla en Docker</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app php:8.4-cli php layout.php &gt; public/index.html
+grep -n "assets/js" public/index.html
+docker run --rm -p 8740:8740 -v "$PWD":/app -w /app php:8.4-cli php -S 0.0.0.0:8740 -t public router.php</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida del grep</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">7:  &lt;script type="module" src="/assets/js/fa9127a0/application.js"&gt;&lt;/script&gt;</code></pre>
+</div>
+<p>Abierta en Chromium con Playwright, la página recibió esto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · respuestas de la página generada</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">aviso visible: true
+respuestas: ["200 /index.html","200 /vendor/stimulus.umd.js","200 /assets/js/fa9127a0/application.js","200 /assets/js/fa9127a0/features/stock/stock_controller.js"]
+cache-control del controlador: public, max-age=31536000, immutable
+consola: []</code></pre>
+</div>
+<p>El <code>import "./features/stock/stock_controller.js"</code> de <code>application.js</code> salió con el hash aunque en el código no lo pone: lo heredó de la carpeta de su importador. Las decisiones del ejemplo tienen su porqué. El hash es <strong>del conjunto</strong> de módulos: cualquier despliegue cambia todas las URLs a la vez y nunca conviven módulos de dos versiones, que es justo el fallo que quieres evitar. Como la URL cambia con el contenido, la respuesta puede ser <code>immutable</code> y cachearse un año. El router resuelve la ruta con <code>realpath</code> y rechaza lo que caiga fuera de <code>assets/js</code>, para que el segmento del hash no se convierta en una puerta a otros ficheros. En producción, esa regla va en el servidor web (un <em>rewrite</em> de <code>/assets/js/&lt;hash&gt;/</code> a <code>/assets/js/</code>) y el hash se calcula una vez por despliegue, no en cada petición.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Si tu listón tiene import maps</p>
+    <p>Un import map con URLs como claves consigue lo mismo sin regla en el servidor: <code>"/assets/js/features/stock/stock_controller.js": "/assets/js/features/stock/stock_controller.js?v=…"</code> redirige cualquier import que se resuelva a esa URL. Tiene una excepción: el <code>src</code> de <code>&lt;script type="module"&gt;</code> no pasa por el mapa. En el laboratorio, con la entrada mapeada a <code>?v=entry</code>, el navegador pidió <code>/assets/js/application.js</code> sin versión, y solo los imports salieron con <code>?v=entry</code>. Con el hash en la ruta esa excepción no existe, y además funciona con el listón de la tienda.</p>
+  </div>
+</div>
+<h2 id="arranque">
+            Arrancar: Application.start() y register
+            <a href="#arranque" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El arranque son dos llamadas. <code>Application.start()</code> es un método estático que crea la aplicación, la arranca y te la devuelve <strong>en el acto</strong>; por dentro, el arranque real espera a <code>DOMContentLoaded</code> si el documento aún se está analizando. Por eso puedes registrar controladores justo después, sin esperar a nada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · lo que hace start() en Stimulus 3.2.2 (dist/stimulus.js, resumido)</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="js">static start(element, schema) {
+  const application = new this(element, schema);
+  application.start();
+  return application;
+}
+
+async start() {
+  await domReady();
+  this.dispatcher.start();
+  this.router.start();
+}</code></pre>
+</div>
+<ul>
+  <li><code>start(element)</code> acepta un elemento raíz: por defecto <code>document.documentElement</code>. Limitarlo a un contenedor sirve si Stimulus convive con otra cosa que gobierna el resto de la página.</li>
+  <li><code>register(identifier, ControllerClass)</code> asocia el identificador a la clase. Es azúcar de <code>load({ identifier, controllerConstructor })</code>, que también acepta una lista de definiciones.</li>
+  <li>Registrar un controlador cuando la aplicación ya está en marcha conecta los elementos que ya lo declaran <strong>dentro de la propia llamada</strong>: en el laboratorio, <code>connect</code> se había ejecutado en los dos elementos de la página antes de que <code>register</code> devolviera el control. Esa propiedad es la base del <a href="st-registro-perezoso.html">registro perezoso</a>, y también la razón de que, con la aplicación ya en marcha, el orden de registro decida el orden de los <code>connect</code>.</li>
+  <li><code>application.debug = true</code> escribe en la consola un grupo por cada callback (<code>probe #initialize</code>, <code>probe #connect</code>…) con el elemento y el controlador. Úsalo para depurar, no lo dejes puesto.</li>
+  <li>Los errores dentro de un controlador no rompen la página: Stimulus los captura y los pasa a <code>application.handleError</code>, que los escribe con <code>console.error</code> y avisa a <code>window.onerror</code>. Puedes redefinir <code>handleError</code> para enviarlos a tu servicio de errores.</li>
+</ul>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Con bundler, en una caja aparte</p>
+    <p>Si tu proyecto ya tiene esbuild o Vite, nada de esto cambia salvo la entrega: instalas <code>@hotwired/stimulus</code> con npm, importas <code>Application</code> y <code>Controller</code> del paquete y el bundler junta los módulos en uno o varios ficheros con hash en el nombre, que resuelve el versionado por ti. Algunos bundlers permiten además registrar todos los controladores de una carpeta con un glob (en Vite, <code>import.meta.glob</code>). Lo que pierdes sin bundler es eso; lo que ganas es que el código que escribes es el que se ejecuta, sin paso intermedio que mantener ni depurar.</p>
+  </div>
+</div>
+<h2 id="file">
+            ¿Y abriendo el HTML con doble clic?
+            <a href="#file" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con <code>file://</code> el navegador trata cada fichero como de origen <code>null</code>, y los scripts de módulo exigen CORS. Pasa en Chromium, en Safari y también en Firefox con su configuración de serie, donde la preferencia <code>security.fileuri.strict_origin_policy</code> vale <code>true</code>. Solo si alguien la desactiva carga Firefox los módulos desde disco, y ojo, porque el Firefox que trae Playwright la desactiva: un test que abra la página por <code>file://</code> con él pasará aunque tus usuarios vean la página rota. El laboratorio lo comprobó en Chromium con la misma página de stock abierta desde disco:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · consola al abrir la página de módulos por file://</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="text">error: Access to script at 'file:///lab/site/assets/js/application.js' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-untrusted, data, http, https.
+error: Failed to load resource: net::ERR_FAILED</code></pre>
+</div>
+<p>En cambio, la UMD con los controladores en un script clásico funcionó sin servidor:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · l2-file-classic.html</span>
+    <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Panel de la tienda · file://&lt;/title&gt;
+  &lt;script src="vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+  &lt;script&gt;
+    const application = Stimulus.Application.start();
+
+    application.register("stock", class extends Stimulus.Controller {
+      static targets = ["quantity", "warning"];
+      static values = { available: Number };
+
+      check() {
+        const isAboveStock = Number(this.quantityTarget.value) &gt; this.availableValue;
+
+        this.warningTarget.hidden = !isAboveStock;
+        this.warningTarget.textContent = `Quedan ${this.availableValue} unidades`;
+      }
+    });
+  &lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div data-controller="stock" data-stock-available-value="3"&gt;
+    &lt;input type="number" min="1" value="1" data-stock-target="quantity" data-action="stock#check"&gt;
+    &lt;p data-stock-target="warning" hidden&gt;&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<p>Es útil para una demo o un prototipo que mandas por correo, no para un proyecto: pierdes los módulos y vuelves a un fichero que crece sin límite. Para trabajar en local vale un servidor estático que aguante ráfagas de peticiones, como <code>python3 -m http.server 8000</code> desde la raíz del proyecto. Ojo con el <code>python3</code> que trae macOS (3.9): en <a href="st-componente-completo.html">el componente completo</a> cortaba conexiones cuando la página pedía muchos módulos a la vez, y servido desde un contenedor <code>python:3.12-slim</code> no volvió a pasar. Si lo notas, usa el contenedor o el servidor de tu backend.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al cargar sin bundler</p>
+    <p><strong>El import map después de un módulo</strong>: Firefox lo rechaza y el especificador queda sin resolver, mientras Chromium y WebKit lo toleran, así que solo falla en uno de los tres. <strong>Versionar con <code>?v=</code> en la query</strong>: los imports relativos no la heredan y solo cambia la URL de la entrada. <strong>Versionar por fichero a mano</strong> y dejarte uno: es el fichero que acabará mezclado. <strong>Cargar la biblioteca dos veces</strong>, una por UMD y otra por import, y arrancar dos aplicaciones: cada una conecta su propio controlador al mismo elemento, y en el laboratorio un solo clic ejecutó la acción dos veces. <strong>Depender de una CDN sin versión fija</strong>: <code>https://unpkg.com/@hotwired/stimulus/dist/stimulus.js</code> sirve la última que haya; si usas CDN, fija la versión (<code>@3.2.2</code>) o, mejor, vendoriza.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito en diciembre de 2026 contra <strong>Stimulus 3.2.2</strong> de npm, cuyas dos builds de <code>dist/</code> llevan en la cabecera el comentario «Stimulus 3.2.1» (un despiste del empaquetado: la versión del paquete es 3.2.2). Probado en Chromium 159, Firefox 159 y WebKit 27.2 con Playwright 1.65.1, PHP 8.4 y Node 26.15.0. Las versiones de los import maps (Chrome 89, Firefox 108, Safari 16.4) son de <code>@mdn/browser-compat-data</code> 8.1.13; que Firefox rechace un mapa tardío y los otros dos lo toleren es comportamiento de esas versiones.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Sin bundler compensa cuando…</h4>
+    <ul>
+      <li>El proyecto no tiene cadena de build de frontend y no quieres añadirla solo por Stimulus</li>
+      <li>Quieres que el código desplegado sea el que escribiste, depurable tal cual en el navegador</li>
+      <li>Eliges la UMD si tus tests montan controladores sin Stimulus o tu listón no llega a los import maps (el de la tienda no llega); el import map, si tu listón lo permite y prefieres el mismo código que con bundler</li>
+      <li>Pones el hash del despliegue en la ruta de los módulos para versionar todas las URLs a la vez</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Pásate a un bundler cuando…</h4>
+    <ul>
+      <li>Ya tienes uno para el CSS o para otras partes, y mantener dos caminos cuesta más</li>
+      <li>Usas TypeScript compilado, JSX o dependencias npm que no publican módulos ES utilizables en el navegador</li>
+      <li>La cascada de imports (un módulo descubre al siguiente) se nota en la carga y no quieres precargar el cierre de imports a mano</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El paquete trae dos builds: <code>stimulus.js</code> (módulo ES) y <code>stimulus.umd.js</code> (global <code>window.Stimulus</code>). Ninguna minificada.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>UMD como script clásico más tus controladores como módulos funciona por el orden de carga: el clásico se ejecuta antes que cualquier módulo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un import map resuelve <code>@hotwired/stimulus</code> sin bundler, pero exige Chrome 89, Firefox 108 y Safari 16.4, y va antes de cualquier módulo: con el listón de la tienda, UMD.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Versiona todo el conjunto con un solo hash en la ruta: los imports relativos lo heredan, cosa que una query no hace.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>Application.start()</code> devuelve la aplicación al momento y espera al DOM por dentro; <code>register</code> conecta lo que ya esté en la página.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Por <code>file://</code> los módulos fallan por CORS; solo la UMD con scripts clásicos funciona sin servidor.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-que-es-stimulus.html">
+              <small>← Anterior</small>
+              <b>Qué es Stimulus: HTML que se comporta</b>
+            </a>
+            <a href="st-anatomia.html" class="next">
+              <small>Siguiente →</small>
+              <b>Anatomía de un controlador Stimulus</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

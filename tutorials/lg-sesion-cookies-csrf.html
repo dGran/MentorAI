@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sesión, cookies, CSRF y límites: el carrito de la tienda — MentorAI</title>
+    <meta name="description" content="Guarda el carrito en la sesión, recuerda preferencias en cookies cifradas, entiende cómo frena Laravel Go los formularios falsificados y pon límites a quien prueba cupones a ciegas." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Sesión, cookies, CSRF y límites: el carrito de la tienda</h1>
+        <p class="tutorial-hero__lead">
+          HTTP no recuerda nada entre peticiones, y una tienda sin memoria no vende. Aquí montas el carrito sobre la sesión, guardas la moneda preferida en una cookie y ves, con peticiones reales, qué deja pasar la protección CSRF y cuándo responde un 429.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            34 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#donde-vive">Dónde vive el estado del visitante</a></li>
+            <li><a href="#configurar">Configurar la sesión</a></li>
+            <li><a href="#carrito">El carrito en la sesión</a></li>
+            <li><a href="#regenerar">Regenerar, invalidar y vaciar</a></li>
+            <li><a href="#cookies">Cookies cifradas: la moneda preferida</a></li>
+            <li><a href="#csrf">CSRF: quién puede enviar tus formularios</a></li>
+            <li><a href="#limites">Límites de peticiones: cupones a ciegas</a></li>
+            <li><a href="#probar">Probarlo sin levantar nada</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-peticiones-y-validacion.html">la lección de peticiones y validación</a> la tienda aprendió a recibir formularios y rechazar los malos. Falta que se acuerde de algo: quien añade una taza al carrito espera encontrarlo en la siguiente página. Esta lección pone esa memoria (sesión y cookies) y las dos defensas que van con ella, la protección CSRF y los límites de peticiones.</p>
+
+<h2 id="donde-vive">
+            Dónde vive el estado del visitante
+            <a href="#donde-vive" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Antes de escribir código conviene decidir dónde guardar cada dato, porque cada sitio tiene un coste distinto:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Sitio</th><th>Quién lo puede leer</th><th>Bueno para</th><th>Malo para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Sesión</td><td>Solo el servidor; el navegador lleva un identificador</td><td>Carrito de un invitado, mensajes flash, cupón aplicado</td><td>Datos que deben sobrevivir a otro dispositivo</td></tr>
+      <tr><td>Cookie</td><td>El navegador la guarda y la reenvía; en el grupo <code>web</code> va cifrada y firmada</td><td>Preferencias pequeñas: moneda, aviso de cookies aceptado</td><td>Cualquier cosa grande o que el servidor necesite en exclusiva</td></tr>
+      <tr><td>Base de datos</td><td>Solo el servidor</td><td>Pedidos, carritos de usuarios con cuenta</td><td>Estado efímero de cada visita</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La sesión y las cookies existen solo en las rutas de <code>routes/web.go</code>. Laravel Go monta en el grupo <code>web</code> tres middleware antes de los que añade el starter, y el orden importa:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>EncryptCookies</b><small>Descifra las cookies que llegan y cifra las que salen; descarta las manipuladas</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>StartSession</b><small>Carga la sesión antes del handler y la guarda después</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>ValidateCSRFToken</b><small>Frena los POST, PUT, PATCH y DELETE que no vienen de tus páginas</small></span>
+    </div>
+    <div class="flow__arrow" data-label="los que añade bootstrap/app.go"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>auth.Session, inertia.Middleware y tu handler</b><small>Ya pueden usar r.Session() y r.Cookie()</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El grupo web de Laravel Go v0.3.0 (laravel.go del framework). Las rutas de routes/api.go no pasan por ninguno de los tres.</p>
+</div>
+<p>Esa última frase tiene consecuencias: en una ruta de <code>routes/api.go</code>, <code>r.Session()</code> no devuelve una sesión vacía, <strong>hace panic</strong> y la petición acaba en un 500. Si escribes un middleware que puede correr en los dos grupos, pregunta antes con <code>r.HasSession()</code>.</p>
+
+<h2 id="configurar">
+            Configurar la sesión
+            <a href="#configurar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La sesión se configura con variables de entorno. Las del <code>.env.example</code> del starter son estas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · .env</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">SESSION_DRIVER=database
+SESSION_CONNECTION=
+SESSION_TABLE=sessions
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=false</code></pre>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Driver</th><th>Dónde guarda</th><th>Cuándo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>database</code></td><td>Tabla <code>sessions</code></td><td>El recomendado y el de las apps nuevas; además guarda usuario, IP y user agent de cada sesión</td></tr>
+      <tr><td><code>redis</code></td><td>Una base de datos de Redis aparte de la caché</td><td>Mucho tráfico o varios servidores que ya comparten Redis</td></tr>
+      <tr><td><code>file</code></td><td><code>storage/framework/sessions</code></td><td>Un solo servidor sin base de datos</td></tr>
+      <tr><td><code>cookie</code></td><td>El propio navegador, cifrado</td><td>Es el valor por defecto si <code>SESSION_DRIVER</code> no está definido; cuidado con su límite de 4 KB</td></tr>
+      <tr><td><code>memory</code></td><td>Memoria del proceso</td><td>Tests (el <code>tests/tests.go</code> del starter lo fuerza)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p><code>SESSION_LIFETIME</code> son minutos de inactividad, no de vida total. La tabla <code>sessions</code> ya la crea la primera migración del starter (en v0.3.0, <code>createUsersTable</code> termina llamando a <code>session.CreateTable(ctx)</code>), así que tras <code>migrate</code> no tienes que hacer nada más. Las filas caducadas se limpian solas por lotería: dos de cada cien peticiones barren la tabla.</p>
+
+<h2 id="carrito">
+            El carrito en la sesión
+            <a href="#carrito" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un invitado puede llenar el carrito sin tener cuenta, así que la sesión es el sitio natural. Guarda solo lo mínimo, <strong>identificador del producto y cantidad</strong>. El precio y el nombre se leen del catálogo al pintar el carrito; si los guardases en la sesión, un cambio de precio no llegaría a quien ya tenía el producto dentro.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/cart/cart.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package cart
+
+import (
+	"strconv"
+
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+type AddItem struct {
+	ProductID int64 `json:"product_id"`
+	Quantity  int   `json:"quantity"`
+}
+
+func (f *AddItem) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&amp;f.ProductID, rule.Required, rule.Min[int64](1)),
+		rule.Field(&amp;f.Quantity, rule.Required, rule.Between(1, 10)),
+	)
+}
+
+func Show(r *web.Request) *web.Response {
+	items, _ := r.Session().Value[map[string]int]("cart")
+	coupon, _ := r.Session().Value[string]("coupon")
+
+	return web.JSON(map[string]any{
+		"items":  items,
+		"coupon": coupon,
+		"status": r.Session().Get("status"),
+	})
+}
+
+func Add(r *web.Request) *web.Response {
+	form, err := r.Validate[AddItem]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	key := "cart." + strconv.FormatInt(form.ProductID, 10)
+	current, _ := r.Session().Value[int](key)
+	r.Session().Put(key, current+form.Quantity)
+
+	return web.Redirect("/cart").With("status", "Producto añadido al carrito")
+}
+
+func Empty(r *web.Request) *web.Response {
+	r.Session().Forget("cart", "coupon")
+
+	return web.Redirect("/cart").With("status", "Carrito vaciado")
+}</code></pre>
+</div>
+<p>Tres ideas de este fichero que no son obvias:</p>
+<ul>
+  <li><strong>La sesión se guarda como JSON.</strong> Por eso los identificadores son claves de texto (<code>"42"</code>) y por eso existe <code>Value[T]</code>, un método genérico que decodifica al tipo que pides y devuelve <code>(T, bool)</code>. <code>Get</code>, en cambio, te da lo que decodifica JSON: un entero llega como <code>float64</code> y un struct como <code>map[string]any</code>.</li>
+  <li><strong>La notación con puntos</strong> lee y escribe dentro de valores anidados: <code>Put("cart.42", 3)</code> modifica una entrada del mapa <code>cart</code> sin reescribirlo entero.</li>
+  <li><strong><code>With</code> en la redirección es un flash</strong>: el mensaje vive durante la petición siguiente y desaparece. Es lo que hace el <code>share</code> del starter al pasar <code>status</code> a todas las páginas.</li>
+</ul>
+<p>Las rutas (si no recuerdas cómo se declaran, están en <a href="lg-rutas-handlers-middleware.html">rutas, handlers y middleware</a>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/cart", cart.Show)
+route.Post("/cart", cart.Add)
+route.Delete("/cart", cart.Empty)</code></pre>
+</div>
+<p>Así se ve el flash con la app levantada (<code>./app serve</code> dentro de Docker) y <code>curl</code> guardando la cookie de sesión. La cabecera <code>Sec-Fetch-Site</code> es la que pondría el navegador; en la sección de CSRF verás por qué hace falta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ curl -s -c jar.txt -b jar.txt -X POST -H 'Sec-Fetch-Site: same-origin' \
+    localhost:8000/cart -d product_id=42 -d quantity=1
+$ curl -s -c jar.txt -b jar.txt localhost:8000/cart
+{"items":{"42":1},"coupon":"","status":"Producto añadido al carrito"}
+$ curl -s -c jar.txt -b jar.txt localhost:8000/cart
+{"items":{"42":1},"coupon":"","status":null}</code></pre>
+</div>
+<p>El carrito sigue ahí y el mensaje ya no: ese es el comportamiento que quieres de un flash.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con la sesión</p>
+    <p><strong>Leer con <code>Get</code> y hacer una aserción de tipo.</strong> <code>r.Session().Get("cart.42").(int)</code> hace panic, porque el valor es <code>float64</code>. Usa <code>Value[int]</code>.</p>
+    <p><strong>Usar la sesión en una ruta de API.</strong> Las rutas de <code>routes/api.go</code> no tienen sesión y <code>r.Session()</code> hace panic. Un carrito para una app móvil va en la base de datos, ligado al usuario.</p>
+    <p><strong>Meter objetos enteros con el driver <code>cookie</code>.</strong> El navegador corta en 4 KB, y en esos 4 KB entran también el old input y los errores flasheados. En debug y en tests, pasarse hace fallar la petición; en producción el navegador descarta la cookie y el carrito «desaparece».</p>
+  </div>
+</div>
+
+<h2 id="regenerar">
+            Regenerar, invalidar y vaciar
+            <a href="#regenerar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tres métodos cambian la sesión entera y conviene no confundirlos:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Método</th><th>Datos</th><th>Identificador</th><th>Token CSRF</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Regenerate()</code></td><td>Se conservan</td><td>Nuevo</td><td>Nuevo</td></tr>
+      <tr><td><code>Invalidate()</code></td><td>Se borran</td><td>Nuevo</td><td>Nuevo</td></tr>
+      <tr><td><code>Flush()</code></td><td>Se borran</td><td>El mismo</td><td>Se conserva</td></tr>
+    </tbody>
+  </table>
+</div>
+<p><code>Regenerate</code> es la defensa contra la fijación de sesión: si alguien consiguió que tu navegador usara un identificador que él conoce, al cambiarlo en el login su copia deja de servir. La autenticación de Laravel Go lo hace sola al iniciar sesión, y <code>auth.Logout</code> llama a <code>Invalidate</code>; lo verás en <a href="lg-autenticacion.html">autenticación</a>. Con un driver de servidor el identificador viejo deja de valer al instante; con el driver <code>cookie</code>, una copia antigua de la cookie sigue siendo válida hasta que caduque.</p>
+
+<h2 id="cookies">
+            Cookies cifradas: la moneda preferida
+            <a href="#cookies" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La moneda en la que el cliente quiere ver los precios es una preferencia pequeña que debe durar meses, mucho más que una sesión. Es trabajo para una cookie:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/preferences/preferences.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package preferences
+
+import (
+	"go.laravel.com/cookie"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+type UpdateCurrency struct {
+	Currency string `json:"currency"`
+}
+
+func (f *UpdateCurrency) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&amp;f.Currency, rule.Required, rule.In("EUR", "USD", "GBP")),
+	)
+}
+
+func Currency(r *web.Request) string {
+	if c, err := r.Cookie("currency"); err == nil {
+		return c.Value
+	}
+
+	return "EUR"
+}
+
+func Show(r *web.Request) *web.Response {
+	return web.Text("Precios en " + Currency(r))
+}
+
+func Update(r *web.Request) *web.Response {
+	form, err := r.Validate[UpdateCurrency]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect("/preferences").WithCookie(cookie.Forever("currency", form.Currency))
+}</code></pre>
+</div>
+<p>Y sus dos rutas, junto a las del carrito:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/preferences", preferences.Show)
+route.Post("/preferences/currency", preferences.Update)</code></pre>
+</div>
+<p>Las cookies son <code>*http.Cookie</code> de la biblioteca estándar; el paquete <code>cookie</code> solo te da constructores con valores sensatos: <code>cookie.New(nombre, valor, duración)</code>, <code>cookie.Session</code> (hasta cerrar el navegador) y <code>cookie.Forever</code>, que son 400 días, el máximo que aceptan los navegadores. Todas heredan dominio, <code>Secure</code> y <code>SameSite</code> de la configuración de sesión y salen con <code>HttpOnly</code>.</p>
+<p>En el grupo <code>web</code> no tienes que cifrar nada: <code>EncryptCookies</code> cifra y firma con la clave de la app (<code>APP_KEY</code>) al salir y descifra al entrar. Si alguien edita la cookie en su navegador, <code>r.Cookie("currency")</code> devuelve <code>http.ErrNoCookie</code> como si no existiera, y el handler cae en <code>"EUR"</code>. Aun así, valida al escribir: el cifrado impide que te manipulen el valor, no que tu propio código guarde uno absurdo.</p>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.5.5 1 1.5 1 2h6c0-.5.5-1.5 1-2a7 7 0 0 0-4-12z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Cookies que el JavaScript tiene que leer</p>
+    <p>Si el frontend necesita leer una cookie (un tema claro u oscuro aplicado antes de pintar, por ejemplo), sácala del cifrado sustituyendo el middleware en <code>bootstrap/app.go</code> con <code>m.Replace(middleware.EncryptCookies{Except: []string{"theme"}})</code> y créala con <code>HttpOnly = false</code>. A partir de ahí trátala como cualquier input del usuario.</p>
+  </div>
+</div>
+
+<h2 id="csrf">
+            CSRF: quién puede enviar tus formularios
+            <a href="#csrf" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un ataque CSRF es una página ajena que hace que el navegador de tu cliente envíe un formulario a tu tienda, con sus cookies de sesión. Si tu servidor solo mira la cookie, la compra la hace el cliente sin saberlo. La lección <a href="sec-csrf-moderno.html">CSRF moderno</a> explica el ataque en detalle; aquí importa cómo lo frena Laravel Go.</p>
+<p><code>ValidateCSRFToken</code> deja pasar siempre <code>GET</code>, <code>HEAD</code> y <code>OPTIONS</code> (por eso esas rutas nunca deben cambiar datos). Para el resto hace dos comprobaciones, en este orden:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>¿Sec-Fetch-Site: same-origin?</b><small>Los navegadores modernos la envían por HTTPS; si dice mismo origen, pasa</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si no"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>¿Trae el token de la sesión?</b><small>Campo _token, cabecera X-CSRF-TOKEN o cabecera X-XSRF-TOKEN</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si no"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>403 y X-CSRF-Error: token-mismatch</b><small>El error es middleware.ErrCSRFTokenMismatch</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El orden de comprobaciones de ValidateCSRFToken en v0.3.0.</p>
+</div>
+<p>Con la app levantada se ve tal cual. Primero el mismo POST sin nada y con la cabecera que pondría el navegador:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ curl -si -X POST localhost:8000/cart -d product_id=42 -d quantity=1
+HTTP/1.1 403 Forbidden
+X-Csrf-Error: token-mismatch
+
+$ curl -si -X POST localhost:8000/cart -H 'Sec-Fetch-Site: same-origin' -d product_id=42 -d quantity=1
+HTTP/1.1 302 Found
+Location: /cart</code></pre>
+</div>
+<p>Ahora como lo haría un cliente JavaScript que no puede contar con <code>Sec-Fetch-Site</code>: pide una página, lee la cookie <code>XSRF-TOKEN</code> y la devuelve en la cabecera <code>X-XSRF-TOKEN</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ curl -s -c jar.txt localhost:8000/cart &gt; /dev/null
+$ TOKEN=$(grep XSRF-TOKEN jar.txt | cut -f7)
+$ echo ${TOKEN: -12}
+FnIjoiIn0%3D
+$ curl -s -o /dev/null -w "%{http_code}\n" -b jar.txt -X POST localhost:8000/cart -H "X-XSRF-TOKEN: $TOKEN" -d product_id=42 -d quantity=1
+403
+$ DECODED=$(printf "%b" "${TOKEN//%/\\x}")
+$ curl -s -o /dev/null -w "%{http_code}\n" -b jar.txt -X POST localhost:8000/cart -H "X-XSRF-TOKEN: $DECODED" -d product_id=42 -d quantity=1
+302</code></pre>
+</div>
+<p>Ese 403 esconde un detalle que te ahorrará una tarde: Laravel Go codifica en porcentaje los valores de las cookies al enviarlas, y la cabecera <code>X-XSRF-TOKEN</code> tiene que llevar el valor <strong>decodificado</strong>. Axios y el cliente de Inertia lo hacen por ti. Si escribes tu propio <code>fetch</code> leyendo <code>document.cookie</code>, pásalo por <code>decodeURIComponent</code>, o mejor sigue la recomendación de la doc: pon el token en una meta y envíalo en <code>X-CSRF-TOKEN</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · resources/views/app.html (en el head)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;meta name="csrf-token" content="{{csrfToken}}"&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · fetch con el token</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">fetch("/cart", {
+    method: "POST",
+    headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').content,
+    },
+    body: JSON.stringify({ product_id: 42, quantity: 1 }),
+});</code></pre>
+</div>
+<p>Lee la meta en cada petición, no una vez al cargar: el token cambia al iniciar y al cerrar sesión. En formularios HTML de servidor basta con <code>{{csrfField}}</code>, que pinta el campo oculto <code>_token</code>; lo usarás en <a href="lg-frontend.html">la lección de frontend</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Laravel Go v0.3.0. En esta versión un token CSRF inválido responde <strong>403</strong>; hasta v0.2.0 era 419, como en Laravel PHP. Si un frontend antiguo busca el 419 para avisar de «página caducada», en v0.3.0 tiene que mirar la cabecera <code>X-CSRF-Error: token-mismatch</code>.</p>
+  </div>
+</div>
+<p>¿Y los webhooks de la pasarela de pago, que nunca traerán tu token? Ponlos en <code>routes/api.go</code>, que no tiene CSRF, y verifica la firma del proveedor. Si de verdad tienen que vivir en <code>web</code>, quita el middleware de esa ruta con <code>.Without(middleware.ValidateCSRFToken{})</code> o exclúyelos con <code>m.Replace(middleware.ValidateCSRFToken{Except: []string{"webhooks/*"}})</code>.</p>
+
+<h2 id="limites">
+            Límites de peticiones: cupones a ciegas
+            <a href="#limites" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La tienda acepta cupones de descuento. Sin límite, un script puede probar miles de códigos por minuto hasta acertar uno. Laravel Go trae dos herramientas, y la diferencia está en <strong>qué cuentan</strong>:</p>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>middleware.Throttle en la ruta</h4>
+    <ul><li>Cuenta cada petición a la ruta</li><li>Por usuario si hay login, si no por IP</li><li>Una línea en <code>routes/web.go</code></li></ul>
+  </div>
+  <div class="compare__col compare__col--good">
+    <h4>rate.Attempt en tu código</h4>
+    <ul><li>Cuenta lo que tú decidas, con la clave que tú elijas</li><li>Puedes limpiar el contador al acertar</li><li>Sirve también en jobs y comandos</li></ul>
+  </div>
+</div>
+<p>Las dos usan un <em>token bucket</em>: dejan gastar el máximo de golpe y luego recargan poco a poco (con cinco por minuto, uno cada doce segundos). Los contadores viven en el store de caché por defecto, así que en producción ese store tiene que ser compartido (<code>database</code> o <code>redis</code>); con <code>memory</code> cada servidor cuenta por su cuenta. Para los cupones combinamos las dos: un techo generoso para la ruta y un límite estricto de intentos por IP que se limpia al acertar.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/web.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Post("/cart/coupon", cart.Coupon).
+	Name("cart.coupon").
+	Middleware(middleware.ThrottlePerMinute(20).WithBucket("coupons"))</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/cart/coupon.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package cart
+
+import (
+	"go.laravel.com/rate"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+var coupons = map[string]int{"BIENVENIDA10": 10, "VERANO25": 25}
+
+type ApplyCoupon struct {
+	Code string `json:"code"`
+}
+
+func (f *ApplyCoupon) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&amp;f.Code, rule.Required, rule.Max(32)),
+	)
+}
+
+func Coupon(r *web.Request) *web.Response {
+	form, err := r.Validate[ApplyCoupon]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	key := "coupons:" + r.IP()
+
+	if _, err := rate.Attempt(r, key, rate.PerMinute(5)); err != nil {
+		return web.Fail(err)
+	}
+
+	if _, ok := coupons[form.Code]; !ok {
+		return web.Invalid("code", "Ese cupón no existe o ha caducado.")
+	}
+
+	if err := rate.Clear(r, key); err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Put("coupon", form.Code)
+
+	return web.Redirect("/cart").With("status", "Cupón aplicado")
+}</code></pre>
+</div>
+<p><code>WithBucket("coupons")</code> da a la ruta su propio contador: sin él, todas las rutas con el mismo límite comparten uno por cliente. <code>rate.Attempt</code> cuenta y comprueba en una sola operación, y si te pasas devuelve un <code>*rate.TooManyAttemptsError</code> que <code>web.Fail</code> convierte en 429. Los cupones válidos vienen de un mapa en memoria, que basta para ver el límite sin adelantar <a href="lg-base-de-datos.html">la base de datos</a>. Cinco códigos inventados y, después, uno bueno, todos desde la misma IP (la salida del último <code>curl</code> está filtrada a la línea de estado, las cabeceras del límite y el cuerpo):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ for i in 1 2 3 4 5; do curl -s -o /dev/null -w "%{http_code} " -X POST localhost:8000/cart/coupon \
+    -H 'Sec-Fetch-Site: same-origin' -H 'Accept: application/json' -d code=PRUEBA$i; done
+422 422 422 422 422
+$ curl -si -X POST localhost:8000/cart/coupon -H 'Sec-Fetch-Site: same-origin' \
+    -H 'Accept: application/json' -d code=BIENVENIDA10
+HTTP/1.1 429 Too Many Requests
+Retry-After: 12
+X-Ratelimit-Limit: 5
+X-Ratelimit-Remaining: 0
+X-Ratelimit-Reset: 1797133595
+{"message":"Too Many Attempts."}</code></pre>
+</div>
+<p>El sexto intento se rechaza <strong>aunque el cupón sea válido</strong> (era <code>BIENVENIDA10</code>): el contador se consulta antes de mirar el código, que es justo lo que quieres frente a alguien que prueba a ciegas. <code>Retry-After: 12</code> es la recarga del bucket. Las cabeceras salen en forma canónica de Go (<code>X-Ratelimit-Limit</code>); HTTP no distingue mayúsculas, pero un test que compare el texto exacto sí.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El ejemplo de login de la doc no compila</p>
+    <p>La página de autenticación de v0.3.0 cuenta los fallos con <code>_, _ = rate.Hit(r, key, limit)</code>, pero <code>rate.Hit</code> devuelve un solo valor (<code>error</code>). Compilado tal cual:</p>
+    <p><code>handlers/rotohit/rotohit.go:10:9: assignment mismatch: 2 variables but rate.Hit returns 1 value</code></p>
+    <p>La forma correcta es <code>if err := rate.Hit(r, key, limit); err != nil</code>. Y el patrón entero tiene un hueco: con <code>rate.Check</code> primero y <code>rate.Hit</code> solo al fallar, varias peticiones simultáneas pueden pasar el <code>Check</code> antes de que ninguna cuente. Contar primero con <code>Attempt</code> y limpiar con <code>Clear</code> al acertar, como en el cupón, no tiene esa carrera.</p>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo sin levantar nada
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El cliente de tests de Laravel Go envía <code>Sec-Fetch-Site: same-origin</code> por defecto, así que tus formularios pasan el CSRF como desde un navegador, y la sesión usa el driver <code>memory</code>. <a href="lg-testing.html">La lección de testing</a> lo trata a fondo; esto es lo que cubre la lección:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/cart_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package feature_test
+
+import (
+	"net/url"
+	"testing"
+
+	"app/tests"
+)
+
+func TestAddingAProductKeepsItInTheSession(t *testing.T) {
+	client := tests.New(t)
+
+	client.Post("/cart", url.Values{"product_id": {"42"}, "quantity": {"2"}}).
+		AssertRedirect("/cart").
+		AssertSessionHas("cart.42", 2).
+		AssertSessionHas("status", "Producto añadido al carrito")
+
+	client.Post("/cart", url.Values{"product_id": {"42"}, "quantity": {"1"}})
+
+	client.Get("/cart").
+		AssertOK().
+		AssertJSONPath("items.42", 3)
+}
+
+func TestEmptyingTheCartForgetsTheCoupon(t *testing.T) {
+	client := tests.New(t)
+
+	client.WithSession(map[string]any{"cart": map[string]int{"42": 1}, "coupon": "VERANO25"}).
+		Delete("/cart").
+		AssertSessionMissing("cart").
+		AssertSessionMissing("coupon")
+}
+
+func TestTheCurrencyIsRememberedInACookie(t *testing.T) {
+	client := tests.New(t)
+
+	client.Post("/preferences/currency", url.Values{"currency": {"USD"}}).
+		AssertCookie("currency", "USD")
+
+	client.Get("/preferences").AssertSee("Precios en USD")
+}
+
+func TestGuessingCouponsIsThrottled(t *testing.T) {
+	client := tests.New(t)
+
+	for range 5 {
+		client.Post("/cart/coupon", url.Values{"code": {"PRUEBA"}}).AssertInvalid("code")
+	}
+
+	client.Post("/cart/coupon", url.Values{"code": {"BIENVENIDA10"}}).
+		AssertTooManyRequests()
+
+	client.WithIP("203.0.113.7").
+		Post("/cart/coupon", url.Values{"code": {"BIENVENIDA10"}}).
+		AssertSessionHas("coupon", "BIENVENIDA10")
+}
+
+func TestCrossSiteFormsAreRejected(t *testing.T) {
+	client := tests.New(t)
+
+	client.WithHeader("Sec-Fetch-Site", "cross-site").
+		Post("/cart", url.Values{"product_id": {"42"}, "quantity": {"1"}}).
+		AssertForbidden().
+		AssertHeader("X-CSRF-Error", "token-mismatch")
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real (golang:1.27-bookworm, SQLite)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ go test ./tests/feature -run '^Test(AddingAProduct|EmptyingTheCart|TheCurrencyIs|GuessingCoupons|CrossSiteForms)' -v
+=== RUN   TestAddingAProductKeepsItInTheSession
+--- PASS: TestAddingAProductKeepsItInTheSession (0.01s)
+=== RUN   TestEmptyingTheCartForgetsTheCoupon
+--- PASS: TestEmptyingTheCartForgetsTheCoupon (0.00s)
+=== RUN   TestTheCurrencyIsRememberedInACookie
+--- PASS: TestTheCurrencyIsRememberedInACookie (0.00s)
+=== RUN   TestGuessingCouponsIsThrottled
+--- PASS: TestGuessingCouponsIsThrottled (0.01s)
+=== RUN   TestCrossSiteFormsAreRejected
+--- PASS: TestCrossSiteFormsAreRejected (0.00s)
+PASS
+ok  	app/tests/feature	0.035s</code></pre>
+</div>
+<p>Fíjate en el último test: para comprobar que el CSRF funciona hay que <strong>quitar</strong> la cabecera que el cliente pone por defecto. Sin ese <code>WithHeader</code>, un test de CSRF pasaría siempre y no probaría nada.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<ul>
+  <li><strong>Sesión</strong> para lo que pertenece a una visita en un navegador: carrito de invitado, cupón aplicado, mensajes flash, el paso de un asistente. En cuanto el dato tenga que verse desde otro dispositivo o sobrevivir al cierre de sesión, va a la base de datos.</li>
+  <li><strong>Cookie</strong> para preferencias pequeñas y duraderas que no son secretas. Nunca para algo que el servidor deba controlar en exclusiva, aunque vaya cifrada.</li>
+  <li><strong>Driver <code>database</code></strong> por defecto; <strong><code>redis</code></strong> si el volumen lo pide y ya lo tienes. Evita <code>cookie</code> salvo que no haya otro almacén.</li>
+  <li><strong>CSRF</strong>: no lo desactives para «arreglar» un 403. Si el cliente no es un navegador (otra app, un webhook), su sitio es <code>routes/api.go</code> con su propia autenticación.</li>
+  <li><strong>Throttle en la ruta</strong> como techo general (APIs, formularios públicos); <strong><code>rate.Attempt</code></strong> cuando lo que hay que contar es un fallo concreto (cupones, login, códigos de verificación) o cuando la clave no es el usuario ni la IP. La lección <a href="sec-fuerza-bruta-y-limites.html">fuerza bruta y límites</a> amplía el criterio.</li>
+</ul>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Sesión y cookies solo existen en el grupo <code>web</code>: <code>EncryptCookies</code>, <code>StartSession</code> y <code>ValidateCSRFToken</code>, en ese orden. En <code>routes/api.go</code>, <code>r.Session()</code> hace panic.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La sesión se guarda como JSON: lee con <code>Value[T]</code>, que devuelve <code>(T, bool)</code>; <code>Get</code> te da <code>float64</code> y mapas. Guarda identificadores y cantidades, no precios.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las cookies del grupo <code>web</code> van cifradas y firmadas; una manipulada se ignora. <code>cookie.Forever</code> son 400 días.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>CSRF pasa con <code>Sec-Fetch-Site: same-origin</code> o con el token; si no, 403 con <code>X-CSRF-Error: token-mismatch</code> (419 hasta v0.2.0). <code>X-XSRF-TOKEN</code> lleva el valor de la cookie decodificado.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>middleware.Throttle</code> cuenta peticiones a una ruta; <code>rate.Attempt</code> + <code>rate.Clear</code> cuenta lo que tú quieras sin la carrera de <code>Check</code> + <code>Hit</code>. El <code>rate.Hit</code> de la doc de autenticación no compila.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-peticiones-y-validacion.html">
+              <small>← Anterior</small>
+              <b>Peticiones, validación y respuestas</b>
+            </a>
+            <a href="lg-frontend.html" class="next">
+              <small>Siguiente →</small>
+              <b>El frontend: Inertia, vistas y Vite Plus</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

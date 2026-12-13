@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Eventos y comunicación entre controladores — MentorAI</title>
+    <meta name="description" content="Cómo se hablan los controladores de Stimulus sin conocerse: this.dispatch con prefijo y detail, eventos cancelables, un bus con nombres en un enum, outlets y qué hacer cuando el otro controlador aún no ha cargado." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Eventos y comunicación entre controladores</h1>
+        <p class="tutorial-hero__lead">
+          Un panel real no es un controlador aislado: el carrito cambia y el contador de la cabecera, el botón de pagar y el formulario del cupón tienen que enterarse. Aquí ves los tres canales que ofrece Stimulus, cuándo usar cada uno y las trampas que solo aparecen cuando la página crece.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            28 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">Varios controladores, un mismo cambio</a></li>
+            <li><a href="#dispatch">this.dispatch: anunciar sin saber quién escucha</a></li>
+            <li><a href="#escuchar">Escuchar desde el HTML: la burbuja y @window</a></li>
+            <li><a href="#cancelable">Eventos cancelables: preguntar antes de actuar</a></li>
+            <li><a href="#bus">Un bus con prefijo de aplicación y un enum de nombres</a></li>
+            <li><a href="#outlets">Outlets: cuando sí quieres llamar a otro controlador</a></li>
+            <li><a href="#esperar">Esperar a un controlador que carga tarde</a></li>
+            <li><a href="#trampas">Trampas que se repiten</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-ciclo-de-vida.html">el ciclo de vida</a> viste cuándo nace y muere cada controlador, y en <a href="st-anatomia.html">la anatomía</a> cómo un <code>data-action</code> conecta un evento del DOM con un método. Esta lección junta las dos ideas: los controladores también emiten eventos, y así se coordinan sin importarse unos a otros.</p>
+
+<h2 id="problema">
+            Varios controladores, un mismo cambio
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El panel de la tienda tiene, en la misma pantalla, un carrito con líneas y total, un contador de unidades en la cabecera, un botón «Pagar» que debe desactivarse con el carrito vacío, un formulario de cupón y una tabla de pedidos con su contador y su botón «Exportar». Cada pieza es un controlador. Cuando quitas una taza del carrito, tres de ellos tienen que reaccionar.</p>
+<p>La tentación es que el carrito busque a los demás y los llame. Funciona el primer día y te ata para siempre: el carrito pasa a saber que existe una cabecera, un botón y un contador, y cada pantalla nueva que reutilice el carrito arrastra esas dependencias. Stimulus te da tres canales para evitarlo:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Canal</th><th>Quién conoce a quién</th><th>Para qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Eventos (<code>this.dispatch</code>)</td><td>Nadie: el emisor anuncia, los oyentes se apuntan desde el HTML</td><td>Notificar que algo pasó, a cero, uno o muchos interesados</td></tr>
+      <tr><td>Outlets</td><td>El anfitrión declara a quién llama</td><td>Dar una orden a otro controlador concreto y usar su respuesta</td></tr>
+      <tr><td><code>getControllerForElementAndIdentifier</code></td><td>El que llama localiza al otro por elemento</td><td>El último recurso, cuando no hay relación declarable</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>En un backoffice real de unos 320 controladores, el reparto habla solo: <code>this.dispatch</code> aparece en 38 módulos y <code>new CustomEvent</code> en otros 36, los outlets en 17 controladores casi todos de una misma área, y una función que espera a otro controlador por sondeo, en 18 sitios. Los eventos son el canal por defecto; los demás, excepciones con motivo.</p>
+
+<h2 id="dispatch">
+            this.dispatch: anunciar sin saber quién escucha
+            <a href="#dispatch" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo controlador hereda <code>dispatch(nombre, opciones)</code>. Crea un <code>CustomEvent</code>, lo lanza desde un elemento y te lo devuelve. Estas son sus opciones y sus valores por defecto, leídos del código de Stimulus 3.2.2:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Por defecto</th><th>Qué cambia</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>detail</code></td><td><code>{}</code></td><td>Los datos que viajan con el evento</td></tr>
+      <tr><td><code>target</code></td><td><code>this.element</code></td><td>Desde qué elemento se lanza (y por tanto por dónde sube)</td></tr>
+      <tr><td><code>prefix</code></td><td><code>this.identifier</code></td><td>El nombre final es <code>prefijo:nombre</code>; con <code>false</code> o <code>null</code> queda solo <code>nombre</code></td></tr>
+      <tr><td><code>bubbles</code></td><td><code>true</code></td><td>Si sube por los ancestros hasta <code>document</code> y <code>window</code></td></tr>
+      <tr><td><code>cancelable</code></td><td><code>true</code></td><td>Si un oyente puede llamar a <code>preventDefault()</code> con efecto</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El carrito recalcula y anuncia. No sabe quién va a pintar las unidades ni si alguien lo hará:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['line', 'total'];
+
+  connect() {
+    this.announce();
+  }
+
+  remove({ params: { sku } }) {
+    const event = this.dispatch('before-remove', { detail: { sku } });
+
+    if (event.defaultPrevented) {
+      return;
+    }
+
+    this.lineTargets.find((line) =&gt; line.dataset.sku === sku).remove();
+    this.announce();
+  }
+
+  applyCoupon(code) {
+    this.element.dataset.coupon = code;
+    this.announce();
+  }
+
+  announce() {
+    const units = this.lineTargets.reduce((sum, line) =&gt; sum + Number(line.dataset.quantity), 0);
+    const totalCents = this.lineTargets.reduce((sum, line) =&gt; sum + Number(line.dataset.quantity) * Number(line.dataset.priceCents), 0);
+    this.totalTarget.textContent = formatEuros(totalCents);
+    this.dispatch('changed', { detail: { units, totalCents, coupon: this.element.dataset.coupon ?? null } });
+  }
+}</code></pre>
+</div>
+<p>Como el identificador es <code>cart</code>, <code>this.dispatch("changed")</code> emite <code>cart:changed</code>. Ese prefijo automático es la razón de no escribirlo tú: si haces <code>this.dispatch("cart:changed")</code>, el evento se llama <code>cart:cart:changed</code> y nadie lo oye. Lo comprobamos en el navegador: con <code>prefix: false</code> sale <code>plain</code> tal cual, y con el prefijo duplicado, <code>cart:cart:changed</code>.</p>
+
+<h2 id="escuchar">
+            Escuchar desde el HTML: la burbuja y @window
+            <a href="#escuchar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un evento con <code>bubbles: true</code> recorre el camino del elemento que lo lanza hasta la raíz. Cualquier ancestro puede escucharlo con un <code>data-action</code> normal, usando el nombre completo del evento antes de la flecha:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · panel/carrito.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;header&gt;
+  &lt;span id="badge" data-controller="cart-badge"
+        data-action="cart:changed@window-&gt;cart-badge#paint"&gt;0 uds.&lt;/span&gt;
+&lt;/header&gt;
+
+&lt;section data-controller="checkout coupon-rules"
+         data-coupon-rules-required-sku-value="TAZA-01"
+         data-action="cart:changed-&gt;checkout#update cart:before-remove-&gt;coupon-rules#guard"&gt;
+  &lt;div id="cart" data-controller="cart"&gt;
+    &lt;ul&gt;
+      &lt;li data-cart-target="line" data-sku="TAZA-01" data-quantity="2" data-price-cents="1250"&gt;Taza esmaltada
+        &lt;button data-action="cart#remove" data-cart-sku-param="TAZA-01"&gt;Quitar&lt;/button&gt;&lt;/li&gt;
+      &lt;li data-cart-target="line" data-sku="CAFE-02" data-quantity="1" data-price-cents="1200"&gt;Café de tueste natural
+        &lt;button data-action="cart#remove" data-cart-sku-param="CAFE-02"&gt;Quitar&lt;/button&gt;&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;p&gt;Total: &lt;span data-cart-target="total"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;/div&gt;
+  &lt;p data-coupon-rules-target="message"&gt;&lt;/p&gt;
+  &lt;button data-checkout-target="pay"&gt;Pagar&lt;/button&gt;
+&lt;/section&gt;</code></pre>
+</div>
+<p>El <code>checkout</code> envuelve al carrito, así que le basta <code>cart:changed-&gt;checkout#update</code>. La cabecera no es ancestro del carrito: es un <strong>hermano</strong> lejano, y la burbuja nunca baja ni se desvía hacia los lados. Por eso el contador escucha con el sufijo <code>@window</code>, que pone el oyente en <code>window</code>, el último punto del recorrido. En la prueba, un oyente puesto en un párrafo hermano recibió 0 eventos y el de <code>window</code>, 1.</p>
+<p>Los oyentes reciben el evento completo; desestructurar <code>detail</code> en la firma deja el método limpio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_badge_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  paint({ detail: { units } }) {
+    this.element.textContent = `${units} uds.`;
+  }
+}</code></pre>
+</div>
+<p>Al cargar la página y quitar el café, el contador pasa de <code>3 uds.</code> a <code>2 uds.</code> y el total de <code>37,00 €</code> a <code>25,00 €</code>. El carrito guarda los precios en céntimos (<code>data-price-cents</code>) y solo los formatea al pintar, con el <code>formatEuros</code> de <code>core/money.js</code>. No importa nada de la cabecera ni del botón de pagar.</p>
+
+<h2 id="cancelable">
+            Eventos cancelables: preguntar antes de actuar
+            <a href="#cancelable" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Que <code>dispatch</code> devuelva el evento permite un patrón muy útil: <strong>anunciar una intención y dejar que alguien la vete</strong>. El carrito emite <code>cart:before-remove</code> y, si algún oyente llama a <code>preventDefault()</code>, no quita la línea. Quien veta aquí es una regla del cupón: el 2x1 de tazas no puede quedarse sin tazas.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/coupon_rules_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static values = { requiredSku: String };
+  static targets = ['message'];
+
+  guard(event) {
+    if (event.detail.sku !== this.requiredSkuValue) {
+      return;
+    }
+
+    event.preventDefault();
+    this.messageTarget.textContent = 'Quita antes el cupón: necesita este producto.';
+  }
+}</code></pre>
+</div>
+<p>Funciona porque <code>dispatchEvent</code> es <strong>síncrono</strong>: cuando vuelve, todos los oyentes ya se han ejecutado y <code>defaultPrevented</code> dice la verdad. De ahí sale la primera trampa: un oyente que hace <code>await</code> antes de vetar llega tarde. En la prueba, el emisor leyó <code>defaultPrevented</code> como <code>false</code> y el veto apareció un par de microtareas después, cuando la línea ya no existía.</p>
+<p>Para operaciones optimistas el backoffice usa una variante: el emisor oculta la fila al instante, emite un evento cancelable con un <code>restore</code> en el <code>detail</code>, y si el servidor rechaza la operación, quien escuchó llama a <code>detail.restore()</code>. La decisión síncrona sigue siendo del oyente; el callback solo deshace.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">dispatch y new CustomEvent no tienen los mismos valores por defecto</p>
+<p><code>this.dispatch</code> crea eventos que burbujean y son cancelables. Un <code>new CustomEvent("shop:algo")</code> escrito a mano nace con <code>bubbles: false</code> y <code>cancelable: false</code>: ningún ancestro lo oye y <code>preventDefault()</code> no hace nada. Si lanzas eventos fuera de un controlador, pasa las dos opciones explícitas.</p>
+  </div>
+</div>
+<h2 id="bus">
+            Un bus con prefijo de aplicación y un enum de nombres
+            <a href="#bus" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cuando el emisor y los oyentes viven en zonas distintas de la página, el prefijo del identificador se queda corto: el nombre del evento queda atado al nombre del controlador que lo emite, y si mañana la tabla pasa a ser el componente genérico <code>data-table</code>, cambian todos los <code>data-action</code> que la escuchan. La alternativa es un <strong>prefijo de aplicación</strong> y los nombres en un módulo congelado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/shop_events.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const SHOP_PREFIX = 'shop';
+
+export const ShopEvent = Object.freeze({
+  ORDER_CANCELLED: 'order-cancelled',
+  ORDERS_PAINTED: 'orders-painted',
+  STOCK_CHANGED: 'stock-changed',
+});
+
+export const shopEventName = (name) =&gt; `${SHOP_PREFIX}:${name}`;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { SHOP_PREFIX, ShopEvent } from '../../core/shop_events.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['row'];
+
+  connect() {
+    this.dispatch(ShopEvent.ORDERS_PAINTED, { prefix: SHOP_PREFIX, detail: { count: this.rowTargets.length } });
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · panel/cabecera.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;span data-controller="order-count"
+      data-action="shop:orders-painted@document-&gt;order-count#paint"&gt;&lt;/span&gt;
+&lt;button data-controller="export-button"
+        data-action="shop:orders-painted@document-&gt;export-button#enable" disabled&gt;Exportar&lt;/button&gt;</code></pre>
+</div>
+<p>La tabla anuncia <code>shop:orders-painted</code> con el número de filas; el contador y el botón de exportar se enganchan desde su propio HTML con <code>@document</code>. Ninguno de los tres sabe que los otros existen. En la prueba, el contador mostró <code>3 pedidos</code> y el botón se habilitó.</p>
+<p>El enum protege el JavaScript: un nombre mal escrito en <code>ShopEvent.ORDERS_PAINTD</code> emite <code>shop:undefined</code>, un fallo que cualquier test del controlador destapa. El HTML no puede importar el enum, así que el <code>data-action</code> sigue siendo texto libre. Esa costura se cierra con un test que lee las plantillas y comprueba que cada <code>shop:…</code> existe en el enum; lo verás en <a href="st-organizar-a-escala.html">organizar a escala</a>, junto con el porqué de que el enum viva en <code>core/</code>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Los eventos no se guardan</p>
+<p>Un evento es un instante, no un estado. Si la tabla emite <code>shop:orders-painted</code> en su <code>connect()</code> y el contador conecta después, el contador se lo pierde y se queda vacío. Con todo registrado de golpe no lo notas, porque Stimulus conecta en orden del documento; con <a href="st-registro-perezoso.html">registro perezoso</a> el orden lo decides tú, y ahí aparece. La regla práctica: el emisor publica el estado completo en cada evento (el total, no «uno más») y quien llega tarde lo lee del DOM o pide que se lo repitan.</p>
+  </div>
+</div>
+<h2 id="outlets">
+            Outlets: cuando sí quieres llamar a otro controlador
+            <a href="#outlets" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>A veces no se trata de notificar sino de <strong>ordenar</strong>: el formulario del cupón no anuncia «alguien ha escrito un código», le dice al carrito «aplica este cupón». Hay un único destinatario y su existencia es parte del diseño. Eso es un outlet.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/coupon_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['code', 'submit'];
+  static outlets = ['cart'];
+
+  apply(event) {
+    event.preventDefault();
+
+    if (!this.hasCartOutlet) {
+      return;
+    }
+
+    this.cartOutlet.applyCoupon(this.codeTarget.value.trim().toUpperCase());
+  }
+
+  cartOutletConnected() {
+    this.submitTarget.disabled = false;
+  }
+
+  cartOutletDisconnected() {
+    this.submitTarget.disabled = true;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · panel/cupon.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;form id="coupon" data-controller="coupon"
+      data-coupon-cart-outlet="#cart"
+      data-action="coupon#apply"&gt;
+  &lt;input data-coupon-target="code"&gt;
+  &lt;button data-coupon-target="submit" disabled&gt;Aplicar&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+</div>
+<p>Tres piezas: <code>static outlets = ["cart"]</code> en la clase, el atributo <code>data-coupon-cart-outlet</code> con un selector CSS, y el elemento apuntado debe llevar <code>data-controller="cart"</code>. A diferencia de los targets, el outlet puede estar <strong>en cualquier parte del documento</strong>, no solo dentro del controlador. Por cada outlet, Stimulus añade:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Propiedad</th><th>Devuelve</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>cartOutlet</code></td><td>La instancia del primer controlador que casa; lanza un error si no hay</td></tr>
+      <tr><td><code>cartOutlets</code></td><td>Todas las instancias, en un array</td></tr>
+      <tr><td><code>cartOutletElement</code> / <code>cartOutletElements</code></td><td>Los elementos en lugar de los controladores</td></tr>
+      <tr><td><code>hasCartOutlet</code></td><td>Si hay algún elemento que casa con el selector</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Y dos callbacks, <code>cartOutletConnected</code> y <code>cartOutletDisconnected</code>, que se disparan cuando el outlet aparece o desaparece. El ejemplo los usa para habilitar el botón solo cuando hay un carrito al que hablar: en la prueba, al quitar el carrito del DOM el botón volvió a desactivarse.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">hasCartOutlet no garantiza que puedas usar cartOutlet</p>
+<p>En Stimulus 3.2.2, <code>hasCartOutlet</code> mira si existe un <strong>elemento</strong> que case con el selector y lleve <code>data-controller="cart"</code>, no si el controlador está registrado. Con el carrito aún sin registrar, la prueba dio <code>hasCartOutlet === true</code> y, al leer <code>this.cartOutlet</code>, el error <code>The provided outlet element is missing an outlet controller "cart" instance for host controller "coupon"</code>. Si el otro controlador puede llegar tarde, apóyate en <code>cartOutletConnected</code> y no en <code>has…</code>.</p>
+  </div>
+</div>
+<h2 id="esperar">
+            Esperar a un controlador que carga tarde
+            <a href="#esperar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con carga perezosa, el controlador al que quieres hablar puede no existir todavía. <code>application.getControllerForElementAndIdentifier(elemento, "cart")</code> devuelve <code>null</code> mientras <code>cart</code> no esté registrado, aunque el elemento ya esté en la página. El backoffice lo resolvió con una función que <strong>sondea</strong>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/controller_ready.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const POLL_INTERVAL_MS = 16;
+const MAX_ATTEMPTS = 180;
+
+const wait = (milliseconds) =&gt; new Promise((resolve) =&gt; setTimeout(resolve, milliseconds));
+
+export async function controllerReady(application, element, identifier) {
+  const declaresController = () =&gt; (element.dataset.controller ?? '').split(/\s+/).includes(identifier);
+
+  for (let attempt = 0; attempt &lt; MAX_ATTEMPTS; attempt += 1) {
+    if (!element.isConnected || !declaresController()) {
+      return null;
+    }
+
+    const controller = application.getControllerForElementAndIdentifier(element, identifier);
+
+    if (controller) {
+      return controller;
+    }
+
+    await wait(POLL_INTERVAL_MS);
+  }
+
+  return null;
+}</code></pre>
+</div>
+<p>Medido en el navegador: con el registro de <code>cart</code> retrasado 200 ms, la promesa resolvió a los 215 ms; si el elemento no declara el controlador, devuelve <code>null</code> al instante; y si lo declara pero nadie lo registra nunca, tarda 3.034 ms en rendirse.</p>
+<p>Es una alternativa <strong>discutible</strong>, y conviene saber por qué antes de copiarla:</p>
+<ul>
+  <li><strong>Esconde errores de configuración.</strong> Un identificador mal escrito en el mapa de registro no falla: tres segundos después devuelve <code>null</code> y el <code>?.</code> del llamador se lo traga.</li>
+  <li><strong>Los números son arbitrarios.</strong> 16 ms y 180 intentos funcionan en tu portátil; en un móvil lento con la red mal, el controlador puede tardar más que el tope.</li>
+  <li><strong>Gasta trabajo por nada.</strong> Cada espera son decenas de temporizadores aunque el otro controlador no vaya a llegar nunca.</li>
+  <li><strong>Invierte la dependencia.</strong> El que espera sabe dónde vive el otro y cómo se llama.</li>
+</ul>
+<p>Hay dos salidas más limpias. Si la relación es estable, un <strong>outlet con su callback</strong>: comprobado, <code>cartOutletConnected</code> se dispara también cuando el carrito se registra después del cupón, sin sondear. Y si no lo es, un <strong>evento de presentación</strong>: el que llega tarde emite <code>cart:connected</code> (con <code>this.dispatch("connected")</code>, el prefijo de su identificador) en su <code>connect()</code> y quien lo necesitaba reacciona entonces. No hace falta un nombre de bus: es un aviso del propio carrito, no un hecho de la aplicación. El sondeo queda para cuando no controlas a ninguno de los dos.</p>
+
+<h2 id="trampas">
+            Trampas que se repiten
+            <a href="#trampas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al comunicar controladores</p>
+<ul>
+  <li><strong>Escuchar en un hermano.</strong> La burbuja solo sube. Si el oyente no es ancestro del emisor, necesita <code>@window</code> o <code>@document</code>.</li>
+  <li><strong>Escribir el prefijo a mano en <code>dispatch</code>.</strong> <code>this.dispatch("cart:changed")</code> emite <code>cart:cart:changed</code>.</li>
+  <li><strong>Vetar después de un <code>await</code>.</strong> El emisor ya ha decidido; el <code>preventDefault()</code> llega tarde.</li>
+  <li><strong>Mandar en el <code>detail</code> objetos vivos.</strong> Si pasas el array interno del carrito, un oyente que lo ordene te cambia el estado. Manda copias o valores.</li>
+  <li><strong>Usar eventos para pedir respuestas.</strong> Si el emisor necesita un valor de vuelta, es una orden: outlet o función, no un evento con un callback escondido en el <code>detail</code> para todo.</li>
+  <li><strong>Confiar en <code>hasXOutlet</code> con carga perezosa.</strong> Dice que hay elemento, no que haya controlador.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito y comprobado con Stimulus 3.2.2 (build UMD de <code>dist/</code>), Chromium 159 vía Playwright 1.65.1 y Node 26.15.0 (imagen <code>node:lts-bookworm-slim</code>). Los textos de error de los outlets y el detalle de <code>hasXOutlet</code> salen del código de esa versión; revísalos si actualizas.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Usa eventos cuando…</h4>
+    <ul>
+      <li>Algo ha pasado y no sabes, ni quieres saber, quién reacciona</li>
+      <li>Puede haber cero, uno o muchos interesados según la pantalla</li>
+      <li>Necesitas un veto síncrono antes de actuar (evento cancelable)</li>
+      <li>Emisor y oyentes viven en zonas distintas: bus con prefijo de aplicación y enum</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Prefiere un outlet (o una función) cuando…</h4>
+    <ul>
+      <li>Hay un destinatario concreto y su existencia es parte del diseño</li>
+      <li>Necesitas el valor que devuelve el otro controlador</li>
+      <li>Quieres enterarte de cuándo aparece o desaparece el otro (callbacks)</li>
+      <li>Y deja el sondeo para cuando no controlas el código de ninguno de los dos</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un ancestro escucha con <code>data-action="cart:changed-&gt;checkout#update"</code>; un hermano necesita <code>@window</code> o <code>@document</code>, porque la burbuja solo sube.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los eventos cancelables permiten vetar antes de actuar, pero el veto tiene que ser síncrono.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un prefijo de aplicación y un enum congelado convierten los eventos en un bus estable; el HTML se vigila con un test.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los outlets son para órdenes a un destinatario declarado; <code>hasXOutlet</code> no garantiza que su controlador esté registrado.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Esperar por sondeo funciona pero esconde errores: prefiere el callback del outlet o un evento de presentación.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-ciclo-de-vida.html">
+              <small>← Anterior</small>
+              <b>El ciclo de vida de un controlador Stimulus</b>
+            </a>
+            <a href="st-registro-perezoso.html" class="next">
+              <small>Siguiente →</small>
+              <b>Registro perezoso: cargar solo los controladores que la página usa</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

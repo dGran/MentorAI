@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colas, eventos, comandos y tareas programadas — MentorAI</title>
+    <meta name="description" content="Sacas trabajo de la petición con jobs y un worker, desacoplas con eventos y listeners en cola, escribes comandos de consola y programas tareas, con el correo de confirmación del pedido de la tienda como ejemplo de punta a punta." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Colas, eventos, comandos y tareas programadas</h1>
+        <p class="tutorial-hero__lead">
+          Cuando alguien compra en la tienda, la respuesta no debería esperar a que el proveedor de correo conteste. Laravel Go trae colas con worker propio, eventos con listeners que pueden ir en cola, comandos de consola dentro del mismo binario y un planificador que sustituye a tu crontab. En esta lección los usas juntos para el correo de confirmación y la limpieza de pedidos abandonados.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            32 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#opciones">Cinco formas de no hacerlo en la petición</a></li>
+            <li><a href="#jobs">Un job es un struct con Handle</a></li>
+            <li><a href="#despachar">Despachar desde el pedido</a></li>
+            <li><a href="#eventos">Eventos y listeners en cola</a></li>
+            <li><a href="#worker">El worker</a></li>
+            <li><a href="#consola">Comandos de consola</a></li>
+            <li><a href="#planificador">El planificador</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-autenticacion.html">autenticación</a> ya viste una cola sin buscarla: el correo de verificación no salía hasta lanzar el worker. Ahora la tienda tiene pedidos, y cada pedido dispara trabajo que no tiene por qué ocurrir dentro de la petición: el correo de confirmación, cancelar el pedido si no se paga, limpiar los que se quedan colgados. Si el concepto de cola y sus garantías te quedan lejos, empieza por <a href="sd-sincrono-vs-asincrono.html">síncrono frente a asíncrono</a> y <a href="cr-fuera-del-camino-critico.html">fuera del camino crítico</a>.</p>
+<h2 id="opciones">
+            Cinco formas de no hacerlo en la petición
+            <a href="#opciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Go te da varias herramientas para lo mismo, y elegir mal tiene coste. Antes de escribir un job, sitúa cada una:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Herramienta</th><th>Qué hace</th><th>Si el proceso muere</th><th>Úsala para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>mail.To(u).Send(r, m)</code></td><td>Envía ya y espera al proveedor</td><td>La petición falla con él</td><td>Comandos, o dentro de un job que ya reintenta</td></tr>
+      <tr><td><code>r.Background(fn)</code></td><td>Ejecuta <code>fn</code> en el mismo proceso tras responder</td><td>Se pierde, sin reintentos</td><td>Trabajo prescindible: un ping, una métrica</td></tr>
+      <tr><td><code>mail.To(u).Queue(r, m)</code></td><td>Renderiza el correo ahora y lo encola cifrado</td><td>Sobrevive: está en la cola</td><td>Correos cuyo contenido vale tal como está ahora</td></tr>
+      <tr><td><code>queue.Dispatch(r, job)</code></td><td>Encola tu propio job</td><td>Sobrevive</td><td>Trabajo con lógica, datos frescos o reintentos propios</td></tr>
+      <tr><td><code>laravel.ListenQueued(...)</code></td><td>Un listener de un evento que corre como job</td><td>Sobrevive</td><td>Reaccionar a algo que pasó sin que quien lo dispara lo sepa</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La tienda usa las dos últimas: el pedido dispara un evento <code>OrderPlaced</code>, y un listener en cola envía la confirmación. Además encola un job con retraso que cancela el pedido si a los 30 minutos sigue pendiente.</p>
+<h2 id="jobs">
+            Un job es un struct con Handle
+            <a href="#jobs" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un job es cualquier struct con un método <code>Handle(ctx context.Context) error</code>. El esqueleto lo genera el binario de la app, que trae <code>make:job</code> (y solo tres generadores: <code>make:job</code>, <code>make:command</code> y <code>make:migration</code>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · generar el job</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">./app make:job CancelUnpaidOrder</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Job created at `jobs/cancel_unpaid_order.go`.</code></pre>
+</div>
+<p>Además de escribir el fichero, lo añade a <code>jobs.All</code>. Ese registro no es burocracia: en la cola solo viaja el <strong>nombre</strong> del job y sus campos en JSON, y el worker necesita la lista para saber qué tipo Go reconstruir. Un job que no está en <code>jobs.All</code> no puede ejecutarse. Ya relleno, el de la tienda queda así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · jobs/cancel_unpaid_order.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type CancelUnpaidOrder struct {
+	Order models.Order `queue:"model"`
+}
+
+func (j CancelUnpaidOrder) Handle(ctx context.Context) error {
+	if j.Order.Status != models.OrderPending {
+		return nil
+	}
+
+	return model.Update(ctx, &amp;j.Order, db.Values{"status": models.OrderCancelled})
+}</code></pre>
+</div>
+<p>La etiqueta <code>queue:"model"</code> cambia lo que se guarda: en vez del pedido entero en JSON, solo su ID, y el worker lo vuelve a leer de la base de datos justo antes de <code>Handle</code>. Así el job ve el estado <strong>de ahora</strong>, no el de hace 30 minutos, que es justo lo que necesita para saber si el pedido se pagó. Si la fila ya no existe, el job se borra sin ejecutarse (salvo que pidas <code>FailWhenMissingModels</code> en sus opciones).</p>
+<p>El <code>ctx</code> de <code>Handle</code> lleva la aplicación (base de datos, caché, configuración, tus servicios con <code>services.From(ctx)</code>), pero no la petición: ni sesión ni usuario. <code>auth.User</code> hace panic dentro de un job. Si el trabajo necesita un usuario, pásalo como campo y, si alguna función lo lee del contexto, ponlo tú con <code>auth.WithUser(ctx, &amp;user)</code>.</p>
+<h2 id="despachar">
+            Despachar desde el pedido
+            <a href="#despachar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El handler que crea el pedido es el <code>orders.Store</code> de <a href="lg-base-de-datos.html#transacciones">base de datos</a>: lee el carrito de la sesión y, dentro de una transacción, <code>placeOrder</code> crea el pedido y sus líneas. <code>placeOrder</code> no cambia; <code>Store</code> lee después el pedido con <code>model.Find</code>, porque la cancelación diferida lleva el pedido entero, y en esa misma transacción encola la cancelación diferida y dispara el evento:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/orders.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Store(r *web.Request) *web.Response {
+	cart, _ := r.Session().Value[map[string]int]("cart")
+	if len(cart) == 0 {
+		return web.Invalid("cart", "Tu carrito está vacío.")
+	}
+
+	customer := r.User[models.User]()
+
+	order, err := db.TransactionValue(r, func(ctx context.Context) (models.Order, error) {
+		orderID, err := placeOrder(ctx, customer.ID, cart)
+		if err != nil {
+			return models.Order{}, err
+		}
+
+		order, err := model.Find[models.Order](ctx, orderID)
+		if err != nil {
+			return order, err
+		}
+
+		if _, err := queue.Delay(30*time.Minute).Dispatch(ctx, jobs.CancelUnpaidOrder{Order: order}); err != nil {
+			return order, err
+		}
+
+		return order, event.Dispatch(ctx, events.OrderPlaced{OrderID: order.ID, UserID: customer.ID, TotalCents: order.TotalCents})
+	})
+	if errors.Is(err, errOutOfStock) {
+		return web.Invalid("cart", "Algún producto se ha agotado mientras comprabas.")
+	}
+	if errors.Is(err, errUnknownProduct) {
+		return web.Invalid("cart", "Algún producto ya no está en el catálogo.")
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	r.Session().Forget("cart")
+
+	return web.RedirectRoute("orders.show", "order", order.ID)
+}</code></pre>
+</div>
+<p>En <a href="lg-workflows-y-concurrencia.html#pedido">la lección siguiente</a>, esa misma transacción arrancará también el workflow que cobra y prepara el envío.</p>
+<p>Fíjate en que se despacha con el <code>ctx</code> de la transacción, no con <code>r</code>. Eso hace que el job y el evento <strong>esperen al commit</strong>, y que se descarten si hay rollback: <code>queue.Dispatch</code> y <code>event.Dispatch</code> usan por dentro el <code>db.AfterCommit</code> de la lección de base de datos, así que no hace falta llamarlo a mano. Sin esto, un worker rápido podría coger el job antes de que el pedido exista para él, o enviar la confirmación de un pedido que acabó en rollback. Lo que no cubre es el hueco contrario: si el commit sale bien y el push a la cola falla justo después (o el proceso muere entre los dos, porque lo pendiente vive en memoria), los datos se quedan y el job no existe; <code>db.Transaction</code> reporta ese error y devuelve <code>nil</code>. Si perder ese job no es aceptable (un cobro sin avisar), necesitas el patrón <a href="sd-outbox.html">outbox</a> o un barrido que lo repare, como el comando de pedidos colgados que verás más abajo.</p>
+<p><code>queue.Delay</code> es uno de los constructores que se encadenan antes de <code>Dispatch</code>, junto con <code>DelayUntil</code>, <code>OnQueue</code> y <code>OnConnection</code>. Hay también <code>queue.DispatchSync</code>, que ejecuta el job en el momento y no espera al commit, y <code>queue.Bulk</code> para encolar muchos de una vez.</p>
+<h2 id="eventos">
+            Eventos y listeners en cola
+            <a href="#eventos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un evento es un struct plano, sin métodos ni etiquetas. Un listener es una función <code>func(ctx, e Evento) error</code>, y <code>laravel.Listen</code> deduce de qué evento por el tipo del segundo parámetro:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · events/order_placed.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package events
+
+type OrderPlaced struct {
+	OrderID    int64
+	UserID     int64
+	TotalCents int64
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · listeners/listeners.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package listeners
+
+import laravel "go.laravel.com"
+
+var All = []laravel.Listener{
+	laravel.Listen(HandleExample),
+	laravel.Listen(LogOrderPlaced),
+	laravel.ListenQueued(QueueOrderConfirmation),
+}</code></pre>
+</div>
+<p>El primero solo deja constancia en el log:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · listeners/log_order_placed.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package listeners
+
+import (
+	"context"
+	"log/slog"
+
+	"app/events"
+)
+
+func LogOrderPlaced(ctx context.Context, e events.OrderPlaced) error {
+	slog.InfoContext(ctx, "order placed", "order", e.OrderID, "total_cents", e.TotalCents)
+
+	return nil
+}</code></pre>
+</div>
+<p><code>LogOrderPlaced</code> es un listener normal: corre en el proceso que despacha, en orden, y si devuelve error los siguientes no corren. Fuera de una transacción se ejecuta dentro de <code>event.Dispatch</code>, que devuelve ese error. Aquí, despachado con el <code>ctx</code> de la transacción, espera al commit: la compra ya está guardada, su error se reporta como <code>*db.AfterCommitError</code> sin llegar al handler y los listeners registrados detrás, como el de la confirmación, se quedan sin correr. Para la confirmación eso no vale: la petición esperaría al proveedor de correo y un fallo la perdería sin reintento. <code>laravel.ListenQueued</code> convierte el listener en un job: recibe una función que construye el job a partir del evento, y Laravel lo encola. Ese tipo de job se registra solo; no lo pongas en <code>jobs.All</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · listeners/send_order_confirmation.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type SendOrderConfirmation struct {
+	OrderID int64
+}
+
+func QueueOrderConfirmation(e events.OrderPlaced) SendOrderConfirmation {
+	return SendOrderConfirmation{OrderID: e.OrderID}
+}
+
+func (SendOrderConfirmation) JobOptions() queue.Options {
+	return queue.Options{
+		Queue:   "emails",
+		Tries:   3,
+		Backoff: []time.Duration{10 * time.Second, time.Minute},
+	}
+}
+
+func (j SendOrderConfirmation) Handle(ctx context.Context) error {
+	order, err := model.Find[models.Order](ctx, j.OrderID)
+	if err != nil {
+		return err
+	}
+
+	customer, err := model.Find[models.User](ctx, order.UserID)
+	if err != nil {
+		return err
+	}
+
+	return mail.To(customer).Send(ctx, mails.OrderConfirmation{Order: order, Customer: customer.Name})
+}</code></pre>
+</div>
+<p>El job guarda solo el ID y carga pedido y cliente en <code>Handle</code>, y usa <code>Send</code>, no <code>Queue</code>: ya está dentro de la cola, y sus propios reintentos cubren los fallos del proveedor. El mailable y su vista siguen el modelo de <a href="lg-tiempo-real-y-notificaciones.html#mail">notificaciones y correo</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · mails/order_confirmation.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type OrderConfirmation struct {
+	Order    models.Order
+	Customer string
+}
+
+func (m OrderConfirmation) Build() mail.Message {
+	return mail.Message{
+		Subject: fmt.Sprintf("Pedido #%d confirmado", m.Order.ID),
+		View:    "mails.order-confirmation",
+		Data:    m,
+	}
+}</code></pre>
+</div>
+<p>La vista usa el layout y el botón de correo que trae Laravel; en <a href="lg-tiempo-real-y-notificaciones.html#mail">tiempo real y notificaciones</a> gana el total del pedido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · resources/views/mails/order-confirmation.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">{{template "mail::layout" .}}
+
+{{define "content"}}
+&lt;h1&gt;Gracias, {{.Customer}}&lt;/h1&gt;
+&lt;p&gt;Hemos recibido tu pedido #{{.Order.ID}}. Te avisaremos cuando salga del almacén.&lt;/p&gt;
+{{template "mail::button" (dict "Label" "Ver mi pedido" "URL" (route "orders.show" "order" .Order.ID))}}
+{{end}}</code></pre>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Un job lo intenta una sola vez por defecto</p>
+    <p>Sin <code>JobOptions</code>, un job que devuelve error o hace panic falla para siempre al primer intento y acaba en <code>queue:failed</code>. Si el trabajo habla con algo que puede fallar de forma pasajera (un proveedor de correo, una API de pagos), declara <code>Tries</code> y <code>Backoff</code> como arriba: tres intentos, a los 10 segundos y al minuto. Y como un reintento repite el trabajo, el job debe ser <a href="idempotencia.html">idempotente</a>: enviar la confirmación dos veces es molesto; cobrar dos veces, no.</p>
+  </div>
+</div>
+<p>Otras opciones que conviene conocer: <code>Timeout</code> (60 segundos por defecto) no puede matar tu código, porque Go no detiene una goroutine desde fuera; lo que hace es cancelar el <code>ctx</code> del intento. Si tu job no pasa ese <code>ctx</code> a sus consultas y peticiones HTTP, el timeout no lo para. Desde <code>Handle</code> también puedes devolver <code>queue.Release(delay)</code> para reintentar más tarde, <code>queue.Delete()</code> para descartarlo sin error o <code>queue.Fail(err)</code> para darlo por fallido ya; y un método <code>Failed(ctx, err) error</code> se ejecuta cuando el job falla del todo.</p>
+<h2 id="worker">
+            El worker
+            <a href="#worker" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los jobs se quedan en la tabla <code>jobs</code> hasta que un worker los recoge. El worker es el mismo binario de la app con el comando <code>queue:work</code>. En el laboratorio, con el catálogo sembrado y Ana con la sesión iniciada en <code>jar</code>, diez camisetas al carrito, el pedido por <code>curl</code> y después el worker:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · pedido y worker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">curl -s -o /dev/null -c jar -b jar -H "Sec-Fetch-Site: same-origin" -H "Accept: application/json" \
+  -d "product_id=2&amp;quantity=10" http://127.0.0.1:8000/cart
+curl -s -i -c jar -b jar -H "Sec-Fetch-Site: same-origin" -H "Accept: application/json" \
+  -X POST http://127.0.0.1:8000/orders
+./app queue:work --queue=emails,default --stop-when-empty</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">HTTP/1.1 302 Found
+Content-Length: 0
+Location: http://127.0.0.1:8000/orders/1
+
+# log del servidor
+level=INFO msg="order placed" order=1 total_cents=22000 request_id=39580b8277c372e35ed5b09d70bd0131
+POST    302  /orders  7.0ms
+
+# worker
+Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+level=INFO msg="mail logged" to="\"Ana\" &lt;ana@example.com&gt;" subject="Pedido #1 confirmado"
+  text="... Gracias, Ana ... Hemos recibido tu pedido #1. Te avisaremos cuando salga del almacén. ..."
+listeners.SendOrderConfirmation  5.1ms</code></pre>
+</div>
+<p>La petición tardó 7 ms: el correo no estaba en su camino. El listener síncrono escribió en el log del servidor; el que va en cola, en el del worker. <code>--queue=emails,default</code> fija la prioridad: primero vacía <code>emails</code>. El job retrasado de cancelación no aparece porque aún no le toca, y <code>--stop-when-empty</code> no lo espera.</p>
+<p>Las opciones de <code>queue:work</code> que más vas a usar: <code>--concurrency=N</code> ejecuta hasta N jobs a la vez, cada uno en su goroutine (por defecto 1), lo que rinde en jobs que esperan a red o base de datos; <code>--max-jobs</code> y <code>--max-time</code> lo paran tras N jobs o N segundos, cuando terminan los que lleva en marcha, para que el supervisor lo arranque de nuevo; <code>--sleep</code> es la espera entre sondeos con la cola vacía (3 segundos por defecto). En local, <code>laravel dev</code> ya arranca un worker junto al servidor. En producción, el worker va bajo systemd o Supervisor, y al recibir <code>SIGTERM</code> deja de coger jobs y espera a los que están en marcha. Lo que falla para siempre se gestiona con <code>queue:failed</code>, <code>queue:retry</code> y <code>queue:forget</code>; tras desplegar, <code>queue:restart</code> pide a los workers que se reinicien con el código nuevo.</p>
+<h2 id="consola">
+            Comandos de consola
+            <a href="#consola" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los pedidos que se quedan en <code>pending</code> también se limpian con un comando, para poder lanzarlo a mano o programarlo. Los comandos viven en el binario de la app: <code>./app</code> sin argumentos sirve la web; con un nombre, ejecuta el comando. <code>make:command</code> genera el esqueleto y lo añade a <code>commands.All</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app make:command orders:cancel-stale</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Command created at `commands/cancel_stale_orders.go`.</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · commands/cancel_stale_orders.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">type CancelStaleOrders struct {
+	hours int
+}
+
+func (*CancelStaleOrders) Name() string { return "orders:cancel-stale" }
+func (*CancelStaleOrders) Description() string {
+	return "Cancel orders that are still pending after a number of hours"
+}
+
+func (cmd *CancelStaleOrders) Flags(flags *flag.FlagSet) {
+	flags.IntVar(&amp;cmd.hours, "hours", 24, "Cancel orders pending for more than this many `hours`")
+}
+
+func (cmd *CancelStaleOrders) Run(ctx context.Context, c *console.Console) error {
+	cutoff := date.Now(ctx).Add(-time.Duration(cmd.hours) * time.Hour)
+
+	cancelled, err := db.Table("orders").
+		WhereEq("status", models.OrderPending).
+		Where("created_at", "&lt;", cutoff).
+		Update(ctx, db.Values{"status": models.OrderCancelled})
+	if err != nil {
+		return err
+	}
+
+	c.Successf("Cancelled %d stale orders.", cancelled)
+
+	return nil
+}</code></pre>
+</div>
+<p>Un comando es un tipo con <code>Name</code>, <code>Description</code> y <code>Run</code>; las opciones salen del <code>flag.FlagSet</code> estándar, y el nombre entre acentos graves en la descripción del flag (<code>`hours`</code>) es el que aparece en la ayuda. Esta sale sola:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app orders:cancel-stale --help (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Cancel orders that are still pending after a number of hours
+
+Usage: app orders:cancel-stale [OPTIONS]
+
+Options:
+      --hours &lt;HOURS&gt;
+          Cancel orders pending for more than this many hours
+
+          [default: 24]</code></pre>
+</div>
+<p>Los códigos de salida siguen una convención útil para scripts y CI: <code>nil</code> sale con 0; un error se imprime, se reporta y sale con 1; un error de línea de comandos sale con 2. Con una opción inventada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app orders:cancel-stale --dias=3</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">unexpected argument `--dias`
+
+Usage: app orders:cancel-stale [OPTIONS]
+
+For more information, try `--help`.
+rc=2</code></pre>
+</div>
+<p>Un detalle que muerde en los tests: los mensajes con estilo (<code>Success</code>, <code>Info</code>, <code>Warn</code>…) van a <strong>stderr</strong>; solo <code>Line</code> y <code>Table</code> van a stdout. Por eso el test del comando comprueba <code>AssertErrorOutputContains</code>, no <code>AssertOutputContains</code>.</p>
+<h2 id="planificador">
+            El planificador
+            <a href="#planificador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En vez de una línea de crontab por tarea, la programación vive en código, en <code>commands/schedule.go</code>, y pasa por revisión de código con el resto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · commands/schedule.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Schedule(ctx context.Context, s *schedule.Schedule) {
+	s.Command("orders:cancel-stale", "--hours=24").Hourly().WithoutOverlapping()
+	s.Command("workflow:recover").EveryFiveMinutes()
+	s.Command("workflow:prune").Daily()
+}</code></pre>
+</div>
+<p>En el servidor basta una única entrada de cron que lanza el planificador cada minuto: <code>* * * * * cd /ruta/app &amp;&amp; ./app schedule:run &gt;&gt; /dev/null 2&gt;&amp;1</code>. En local no hace falta cron: <code>laravel schedule:work</code> se queda en primer plano y lanza al empezar cada minuto lo que toque. Para ver qué hay programado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./app schedule:list</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Task                            Schedule     Next run (UTC)
+orders:cancel-stale --hours=24  0 * * * *    2026-12-13 04:00:00
+workflow:recover                */5 * * * *  2026-12-13 03:50:00
+workflow:prune                  0 0 * * *    2026-12-14 00:00:00</code></pre>
+</div>
+<p>Las dos de <code>workflow</code> las explica <a href="lg-workflows-y-concurrencia.html">la lección siguiente</a>. Lo que conviene saber del planificador:</p>
+<ul>
+  <li><code>schedule:run</code> lanza <strong>a la vez</strong> todas las tareas que tocan en ese minuto y espera a todas. Si una falla, sigue con el resto y sale con 1. No recupera minutos perdidos si el servidor estuvo caído.</li>
+  <li>Si una tarea se repite más de una vez por minuto, <code>schedule:run</code> sigue vivo hasta acabar el minuto; al desplegar, <code>schedule:interrupt</code> lo corta para que el binario viejo no siga repitiéndola.</li>
+  <li>Todo va en <strong>UTC</strong>. Si programas «a las 3 de la mañana» en España, cuenta con el cambio de hora.</li>
+  <li>Por defecto una tarea puede solaparse con su ejecución anterior. <code>WithoutOverlapping</code> lo evita con un lock en la caché, y <code>OnOneRunner</code> hace que, con varios servidores, solo uno la ejecute cada minuto. Los dos necesitan una caché compartida; con <code>memory</code>, <code>schedule:list</code> te avisa.</li>
+  <li>Además de comandos, puedes programar funciones (<code>s.Call</code>), jobs (<code>s.Job</code>) y programas externos (<code>s.Exec</code>).</li>
+</ul>
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Hay tres niveles de test, y cada uno responde a una pregunta distinta. ¿Se encola lo que debe? Con <code>queuetest.New</code>, la cola es falsa y solo apunta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/orders_queue_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestPlacingAnOrderQueuesTheConfirmation(t *testing.T) {
+	client := tests.New(t)
+	queued := queuetest.New(client)
+	ana := client.Create(factories.User)
+	product := client.Create(factories.Product, func(p *models.Product) { p.Stock = 10 })
+
+	cart := map[string]int{strconv.FormatInt(product.ID, 10): 2}
+
+	client.ActingAs(&amp;ana).WithSession(map[string]any{"cart": cart}).
+		Post("/orders", nil).
+		AssertRedirectContains("/orders/").
+		AssertSessionMissing("cart")
+
+	order, err := model.Query[models.Order]().WhereEq("user_id", ana.ID).First(client.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queued.AssertPushed(func(job queuetest.Job[listeners.SendOrderConfirmation]) bool {
+		return job.Job.OrderID == order.ID &amp;&amp; job.Queue == "emails"
+	})
+	queued.AssertPushed(func(job queuetest.Job[jobs.CancelUnpaidOrder]) bool {
+		return job.Delay == 30*time.Minute
+	})
+}</code></pre>
+</div>
+<p>¿Hace el job lo que debe? <code>client.Attempt</code> lo ejecuta como lo haría el worker, carga de modelos incluida. ¿Funciona el comando? <code>client.Command</code>, con el reloj movido 25 horas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/orders_queue_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestTheConfirmationJobSendsTheEmail(t *testing.T) {
+	client := tests.New(t)
+	emails := mailtest.New(client)
+	ana := client.Create(factories.User)
+	order := newOrder(t, client, ana, models.OrderPending)
+
+	client.Attempt(listeners.SendOrderConfirmation{OrderID: order.ID}).AssertSucceeded()
+
+	emails.AssertSent(func(m mails.OrderConfirmation, _ *mail.Email) bool {
+		return m.Order.ID == order.ID
+	})
+}
+
+func TestAPaidOrderIsNotCancelledByTheDelayedJob(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	order := newOrder(t, client, ana, models.OrderPaid)
+
+	client.Attempt(jobs.CancelUnpaidOrder{Order: order}).AssertSucceeded()
+
+	client.AssertDatabaseHas("orders", map[string]any{"id": order.ID, "status": models.OrderPaid})
+}
+
+func TestTheStaleOrdersCommand(t *testing.T) {
+	client := tests.New(t)
+	ana := client.Create(factories.User)
+	newOrder(t, client, ana, models.OrderPending)
+
+	client.Travel(25 * time.Hour)
+
+	client.Command("orders:cancel-stale --hours=24").
+		AssertSuccessful().
+		AssertErrorOutputContains("Cancelled 1 stale orders.")
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test ./tests/... -v (colas y comandos)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">--- PASS: TestPlacingAnOrderQueuesTheConfirmation (0.01s)
+--- PASS: TestTheConfirmationJobSendsTheEmail (0.01s)
+--- PASS: TestAPaidOrderIsNotCancelledByTheDelayedJob (0.00s)
+--- PASS: TestTheStaleOrdersCommand (0.00s)
+PASS</code></pre>
+</div>
+<p>Fuera de estos fakes, los tests del starter usan <code>QUEUE_CONNECTION=sync</code>: cada job se ejecuta en el momento de despacharse, y su error vuelve al que despacha.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Laravel Go <strong>v0.3.0</strong> (beta). La rama 0.x ya trae sin publicar: el comando <code>event:list</code>, un campo <code>Err</code> en el evento <code>queue.JobProcessed</code>, y que <code>queue:clear</code> pida confirmación en producción (con <code>--force</code> para scripts). Los nombres de las opciones de <code>queue:work</code> y la salida de <code>schedule:list</code> de esta lección son los de v0.3.0.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Cola, evento o planificador cuando…</h4>
+    <ul>
+      <li>El trabajo tarda, depende de un tercero o puede fallar y repetirse: correos, webhooks, informes</li>
+      <li>Varias partes reaccionan a lo mismo y no quieres que el pedido las conozca: un evento con listeners</li>
+      <li>Algo debe pasar más tarde (cancelar si no se paga) o cada cierto tiempo (limpiar pendientes)</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No lo necesitas cuando…</h4>
+    <ul>
+      <li>El usuario necesita el resultado en la respuesta: hazlo en la petición, quizá en paralelo con <code>task</code></li>
+      <li>El trabajo es prescindible y corto: <code>r.Background</code> te ahorra el worker</li>
+      <li>Es un proceso de varios pasos con compensaciones: eso es un workflow, no una cadena de jobs</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un job es un struct con <code>Handle(ctx) error</code>; se registra en <code>jobs.All</code> porque en la cola solo viajan su nombre y sus campos en JSON. Con <code>queue:"model"</code> solo viaja el ID y se relee antes de ejecutar.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Despachar con el <code>ctx</code> de <code>db.Transaction</code> hace que jobs y eventos esperen al commit y desaparezcan con el rollback.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un job lo intenta <strong>una vez</strong> por defecto: declara <code>Tries</code> y <code>Backoff</code> si puede fallar de forma pasajera, y hazlo idempotente.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los listeners normales corren en el proceso que despacha (tras el commit si hay transacción) y un error detiene a los siguientes; <code>laravel.ListenQueued</code> los convierte en jobs que no frenan la petición.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los comandos viven en el binario (<code>./app nombre</code>), con flags estándar, salida a stderr para mensajes y códigos 0, 1 y 2.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un solo cron con <code>schedule:run</code> cada minuto ejecuta lo programado en <code>commands/schedule.go</code>, en UTC y en paralelo; <code>WithoutOverlapping</code> y <code>OnOneRunner</code> necesitan caché compartida.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-autorizacion.html">
+              <small>← Anterior</small>
+              <b>Autorización: policies, panel de admin y feature flags</b>
+            </a>
+            <a href="lg-workflows-y-concurrencia.html" class="next">
+              <small>Siguiente →</small>
+              <b>Workflows y concurrencia: el pedido de principio a fin</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

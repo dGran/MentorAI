@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Modelos: structs, hooks, relaciones, factories y búsqueda — MentorAI</title>
+    <meta name="description" content="Completa los modelos de la tienda (el producto que ya tenías, pedidos y categorías), protege las reglas con hooks, carga relaciones sin caer en el N+1, genera datos de prueba con factories y añade búsqueda de productos sin montar un servicio aparte." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Modelos: structs, hooks, relaciones, factories y búsqueda</h1>
+        <p class="tutorial-hero__lead">
+          Un modelo de Laravel Go es un struct normal de Go con etiquetas: sin clase base, sin generación de código y sin carga perezosa. Esa última ausencia es la que más sorprende viniendo de Eloquent, y la que más problemas te ahorra.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            35 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#modelo">Un modelo es un struct</a></li>
+            <li><a href="#leer-escribir">Leer y escribir</a></li>
+            <li><a href="#hooks">Hooks: reglas que viajan con el modelo</a></li>
+            <li><a href="#relaciones">Relaciones sin carga perezosa</a></li>
+            <li><a href="#relaciones-consultas">Consultar a través de relaciones</a></li>
+            <li><a href="#factories">Factories: datos de prueba con sentido</a></li>
+            <li><a href="#busqueda">Búsqueda de productos</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-base-de-datos.html">la lección anterior</a> la tienda consultaba tablas con el query builder: filas sueltas leídas en structs de usar y tirar. Para trabajar con entidades (un producto que genera su slug, un pedido con sus líneas, un catálogo que se puede buscar) Laravel Go tiene modelos. Están construidos sobre el mismo builder, así que todo lo que aprendiste sigue valiendo.</p>
+
+<h2 id="modelo">
+            Un modelo es un struct
+            <a href="#modelo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada struct es una tabla, cada campo una columna y cada valor una fila. Las convenciones deciden los nombres: el struct <code>Product</code> va a la tabla <code>products</code> (snake_case y plural) y el campo <code>PriceCents</code> a la columna <code>price_cents</code>. Los modelos viven en el paquete <code>models</code>, junto al <code>User</code> que trae el starter. El <code>Product</code> nació en <a href="lg-rutas-handlers-middleware.html">rutas, handlers y middleware</a> con sus columnas básicas; así queda tras esta lección:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · models/product.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package models
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/str"
+)
+
+var ErrProductHasOrders = errors.New("el producto tiene pedidos: despublícalo en vez de borrarlo")
+
+type Product struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name" search:"text,weight=3"`
+	Slug        string     `json:"slug"`
+	Description *string    `json:"description" search:"text"`
+	PriceCents  int64      `json:"price_cents" search:"filterable,sortable"`
+	Stock       int        `json:"stock" search:"filterable"`
+	Featured    bool       `json:"featured" db:",default"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+
+	Categories      []Category  `json:"categories,omitzero" model:"belongs_to_many"`
+	OrderItems      []OrderItem `json:"-" model:"has_many"`
+	OrderItemsCount *int        `json:"order_items_count,omitzero" model:"count"`
+}
+
+func (p *Product) Creating(ctx context.Context) error {
+	if p.Slug == "" {
+		p.Slug = str.Slug(str.ASCII(p.Name))
+	}
+
+	return nil
+}
+
+func (p *Product) Updating(ctx context.Context, values db.Values) error {
+	if name, ok := values["name"].(string); ok {
+		values["slug"] = str.Slug(str.ASCII(name))
+	}
+
+	return nil
+}
+
+func (p *Product) Deleting(ctx context.Context) error {
+	sold, err := model.Related[OrderItem](p, "order_items").Exists(ctx)
+	if err != nil {
+		return err
+	}
+	if sold {
+		return ErrProductHasOrders
+	}
+
+	return nil
+}
+
+func Published(q *model.Builder[Product]) *model.Builder[Product] {
+	return q.WhereNotNull("published_at")
+}</code></pre>
+</div>
+<p>Hay mucho en ese fichero; vamos por partes. Primero, las etiquetas que afectan a las columnas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Qué</th><th>Cómo</th><th>Efecto</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Columna que admite <code>NULL</code></td><td>Campo puntero: <code>*string</code>, <code>*time.Time</code></td><td>Un <code>NULL</code> en un campo que no es puntero es un error al leer</td></tr>
+      <tr><td>Default de la base de datos</td><td><code>db:",default"</code></td><td>Si el campo vale cero, se omite en el <code>INSERT</code> y se relee lo que puso la base de datos</td></tr>
+      <tr><td>Otro nombre de columna</td><td><code>db:"nombre"</code></td><td>Para lo que la convención no adivina (<code>GitHubLogin</code> sería <code>git_hub_login</code>)</td></tr>
+      <tr><td>Campo que no es columna</td><td><code>db:"-"</code></td><td>El modelo lo ignora</td></tr>
+      <tr><td>Timestamps</td><td>Campos <code>CreatedAt</code> y <code>UpdatedAt</code></td><td>Se rellenan solos al crear y al actualizar, también en <code>Update</code> e <code>Increment</code> de consulta</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Las etiquetas <code>json</code> y <code>db</code> son independientes: que en la tienda coincidan en snake_case (el JSON sigue la convención del <code>User</code> del starter) es una decisión, no una regla, y <code>db:"nombre"</code> cambia la columna sin tocar el JSON. Las etiquetas <code>model</code> declaran relaciones y las <code>search</code> preparan la búsqueda; las dos tienen sección propia más abajo.</p>
+
+<h2 id="leer-escribir">
+            Leer y escribir
+            <a href="#leer-escribir" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las funciones del paquete <code>model</code> son genéricas sobre el tipo del modelo y reciben el contexto como primer argumento, igual que el builder:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · lectura y escritura (compila contra v0.3.0)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func readAndWrite(r *web.Request) error {
+	products, err := model.Query[models.Product]().
+		Scope(models.Published).
+		WhereGt("stock", 0).
+		OrderBy("name").
+		Get(r)
+
+	product, err := model.Find[models.Product](r, 42)
+
+	stickers := models.Product{Name: "Pegatinas Gopher", PriceCents: 500, Stock: 100}
+	err = model.Create(r, &amp;stickers)
+
+	err = model.Update(r, &amp;stickers, db.Values{"price_cents": 450})
+
+	err = model.Delete(r, &amp;stickers)
+
+	_, _ = products, product
+
+	return err
+}</code></pre>
+</div>
+<p><code>Scope</code> recibe una función normal que transforma la consulta: <code>models.Published</code> es la regla «publicado» escrita una vez y reutilizada en el catálogo, la búsqueda y los más vendidos. <code>Find</code>, <code>First</code> y <code>FromRoute</code> devuelven <code>*db.NotFoundError</code> si no hay fila, y <code>web.Fail</code> lo convierte en 404. <code>Get</code> sin resultados devuelve un slice vacío, no <code>nil</code>, así que el JSON es <code>[]</code> y no <code>null</code>.</p>
+<p>Los nombres de columna se validan al construir la consulta. Un error tipográfico no llega a la base de datos: hace panic con la lista de columnas válidas. Lo comprueba este test:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">=== RUN   TestATypoInAColumnPanics
+    models_test.go:105: panic: model: Product has no column "prize_cents": its columns are id, name, slug, description, price_cents, stock, featured, published_at, created_at, updated_at
+--- PASS: TestATypoInAColumnPanics (0.00s)</code></pre>
+</div>
+<p>Es un panic y no un error porque es un fallo de programación que quieres ver en el primer test, no gestionar. La otra cara: si una columna viene del usuario (ordenar por el campo que elija), compárala con una lista permitida antes de pasarla, o tu servidor devolverá un 500 a quien mande basura.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Nunca rellenes el modelo directamente con la petición</p>
+    <p>Validar con <code>r.Validate[models.Product]()</code> parece cómodo y es un agujero: cualquier campo con etiqueta <code>json</code> (el precio, el stock, <code>PublishedAt</code>) se puede mandar desde el formulario. Valida en un struct de formulario con solo los campos permitidos, como en <a href="lg-peticiones-y-validacion.html">peticiones y validación</a>, y copia uno a uno al modelo. Es la asignación masiva de toda la vida; <a href="sec-validacion-y-asignacion-masiva.html">validación y asignación masiva</a> cuenta por qué sigue apareciendo en auditorías.</p>
+  </div>
+</div>
+
+<h2 id="hooks">
+            Hooks: reglas que viajan con el modelo
+            <a href="#hooks" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un hook es un método con un nombre concreto y receptor puntero: <code>Creating</code>, <code>Updating</code> o <code>Deleting</code>. Corre dentro de la transacción de la escritura, antes de tocar la fila, y si devuelve un error la escritura no ocurre. Los tres del producto hacen cosas distintas:</p>
+<ul>
+  <li><strong><code>Creating</code></strong> genera el slug si no viene. Lo que el hook cambia en el modelo se escribe en el <code>INSERT</code>.</li>
+  <li><strong><code>Updating</code></strong> regenera el slug si cambia el nombre. Lee el nombre nuevo de <code>values</code>, no del modelo: ahí están los cambios que se van a escribir, y lo que añadas a <code>values</code> también se escribe.</li>
+  <li><strong><code>Deleting</code></strong> impide borrar un producto vendido. La clave foránea con <code>RestrictOnDelete</code> ya lo impediría, pero con un error de base de datos genérico; el hook da un error con nombre que el handler puede traducir a un mensaje.</li>
+</ul>
+<p>El <code>str.ASCII</code> del slug no es decorativo. La primera versión usaba solo <code>str.Slug</code>, y el test lo cazó:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real (primera versión, sin str.ASCII)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">=== RUN   TestTheSlugComesFromTheName
+    models_test.go:23: slug = "taza-de-cerámica"
+--- FAIL: TestTheSlugComesFromTheName (0.00s)</code></pre>
+</div>
+<p><code>str.Slug</code> conserva las letras acentuadas a propósito (lo dice su documentación en el código). Para una URL ASCII hay que pasar antes por <code>str.ASCII</code>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Hooks: lo que la doc no deja claro</p>
+    <p><strong>Qué tiene el receptor en <code>Updating</code>.</strong> La página de modelos de v0.3.0 dice que el modelo aún tiene los valores anteriores; el comentario del código dice que eso vale para <code>model.Update</code>, pero que con <code>model.Save</code> el receptor ya lleva los campos que tu código modificó. Leer siempre de <code>values</code> funciona en los dos casos.</p>
+    <p><strong>Las escrituras en bloque se saltan los hooks.</strong> <code>model.Query[...]().Update(...)</code>, <code>Delete</code> de consulta, <code>model.Upsert</code> y <code>model.InsertMany</code> no ejecutan hooks ni eventos. Si una regla tiene que cumplirse siempre, que la refuerce también la base de datos (un índice único, una clave foránea, un <code>CHECK</code>).</p>
+  </div>
+</div>
+<p>Además de los hooks, cada escritura de un solo modelo emite un evento (<code>model.Created[M]</code>, <code>model.Updated[M]</code>, <code>model.Deleted[M]</code>) <strong>después del commit</strong>. La diferencia de uso es clara: el hook decide si la escritura ocurre; el evento reacciona a que ya ocurrió (mandar el correo, avisar al panel). Los eventos son tema de <a href="lg-colas-eventos-y-tareas.html">colas y eventos</a>.</p>
+
+<h2 id="relaciones">
+            Relaciones sin carga perezosa
+            <a href="#relaciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una relación es un campo con etiqueta <code>model</code>. No es una columna: está vacío hasta que lo cargas. Los modelos del pedido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · models/order.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package models
+
+import "time"
+
+type OrderStatus string
+
+const (
+	OrderPending   OrderStatus = "pending"
+	OrderPaid      OrderStatus = "paid"
+	OrderShipped   OrderStatus = "shipped"
+	OrderCancelled OrderStatus = "cancelled"
+)
+
+type Order struct {
+	ID         int64       `json:"id"`
+	UserID     int64       `json:"user_id"`
+	Status     OrderStatus `json:"status" db:",default"`
+	TotalCents int64       `json:"total_cents"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+
+	User  *User       `json:"user,omitzero" model:"belongs_to"`
+	Items []OrderItem `json:"items,omitzero" model:"has_many"`
+}
+
+type OrderItem struct {
+	ID             int64     `json:"id"`
+	OrderID        int64     `json:"order_id"`
+	ProductID      int64     `json:"product_id"`
+	Quantity       int       `json:"quantity"`
+	UnitPriceCents int64     `json:"unit_price_cents"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+
+	Order   *Order   `json:"-" model:"belongs_to"`
+	Product *Product `json:"product,omitzero" model:"belongs_to"`
+}</code></pre>
+</div>
+<p>Y la categoría, la otra punta del <code>belongs_to_many</code> de <code>Product</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · models/category.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package models
+
+import "time"
+
+type Category struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Products []Product `json:"products,omitzero" model:"belongs_to_many"`
+}</code></pre>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Etiqueta</th><th>Tipo del campo</th><th>Clave por convención</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>belongs_to</code></td><td><code>*User</code></td><td>Nombre de la relación + <code>_id</code> en esta tabla: <code>user_id</code></td></tr>
+      <tr><td><code>has_many</code></td><td><code>[]OrderItem</code></td><td>Nombre del tipo padre + <code>_id</code> en la otra tabla: <code>order_id</code></td></tr>
+      <tr><td><code>has_one</code></td><td><code>*Profile</code></td><td>Igual que <code>has_many</code>, una sola fila</td></tr>
+      <tr><td><code>belongs_to_many</code></td><td><code>[]Category</code></td><td>Tabla pivote con los dos nombres en orden alfabético: <code>category_product</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El estado del pedido es un tipo string con constantes: es la forma de hacer un enum con modelos, sin métodos extra. Con él, el <code>"pending"</code> que <code>placeOrder</code> escribía a mano en la lección anterior pasa a ser <code>models.OrderPending</code>. El nombre de una relación en las consultas es el del campo en snake_case: <code>Items</code> es <code>"items"</code> y <code>OrderItems</code> es <code>"order_items"</code>.</p>
+<p>Ahora la diferencia con Eloquent. En Laravel PHP, leer <code>$order-&gt;items</code> lanza una consulta si hace falta. En Laravel Go, <strong>leer un campo de relación nunca consulta la base de datos</strong>. Este test lo enseña:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/models_test.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestRelationsAreNeverLoadedBehindYourBack(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	created := client.Create(factories.Order.Has("items", 2, factories.OrderItem))
+
+	order, _ := model.Find[models.Order](ctx, created.ID)
+	t.Logf("sin With: Items=%v (nil: %t)", len(order.Items), order.Items == nil)
+
+	order, _ = model.Query[models.Order]().With("items.product").Find(ctx, created.ID)
+	t.Logf("con With: Items=%d, primer producto=%q", len(order.Items), order.Items[0].Product.Name)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">=== RUN   TestRelationsAreNeverLoadedBehindYourBack
+    models_test.go:44: sin With: Items=0 (nil: true)
+    models_test.go:47: con With: Items=2, primer producto="ut nemo vel"
+--- PASS: TestRelationsAreNeverLoadedBehindYourBack (0.00s)</code></pre>
+</div>
+<p>Sin <code>With</code>, el pedido tiene cero líneas, sin error. Con <code>With("items.product")</code>, Laravel Go hace una consulta por relación y nivel: el pedido, sus líneas y los productos de esas líneas, tres consultas tengan las líneas que tengan. El <a href="problema-n-mas-1.html">problema N+1</a> no puede colarse a escondidas, porque no hay carga perezosa que lo provoque; a cambio, olvidarte de un <code>With</code> da datos vacíos o un panic por puntero nil (<code>order.Items[0].Product.Name</code> sin cargar el producto). Para cargar después de leer, <code>model.Load(ctx, &amp;order, "items")</code>.</p>
+<p>La ficha provisional de <a href="lg-base-de-datos.html">la lección anterior</a> se reescribe con el modelo, que carga sus líneas y sus productos. <code>FromRoute</code> es el final de la consulta: lee el <code>{order}</code> de la ruta y devuelve 404 si no existe:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/orders/show.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package orders
+
+import (
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+func Show(r *web.Request) *web.Response {
+	order, err := model.Query[models.Order]().With("items.product").FromRoute(r, "order")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(order)
+}</code></pre>
+</div>
+<p>Las etiquetas <code>json:",omitzero"</code> de las relaciones hacen que una relación no cargada no aparezca en el JSON, en vez de salir como <code>null</code> o <code>[]</code> y confundir al frontend.</p>
+
+<h2 id="relaciones-consultas">
+            Consultar a través de relaciones
+            <a href="#relaciones-consultas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los más vendidos del catálogo: productos publicados que tienen al menos una línea de pedido, con el número de líneas, ordenados por ese número:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/products/best_sellers.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func BestSellers(r *web.Request) *web.Response {
+	products, err := model.Query[models.Product]().
+		Scope(models.Published).
+		Has("order_items").
+		WithCount("order_items").
+		OrderByCountDesc("order_items").
+		Limit(5).
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(products)
+}</code></pre>
+</div>
+<p><code>WithCount</code> rellena el campo <code>OrderItemsCount</code>, que tiene que existir con la etiqueta <code>model:"count"</code> (si falta, panic que nombra la etiqueta). Para filtrar por una condición sobre la relación, <code>WhereHas</code> recibe una función que acota la consulta relacionada, y <code>WithQuery</code> hace lo mismo al cargar. Los dos son métodos genéricos, así que el tipo relacionado va entre corchetes:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · productos con alguna línea de 2 o más unidades</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">bulk, err := model.Query[models.Product]().
+	WhereHas[models.OrderItem]("order_items", bulkLines).
+	WithQuery[models.OrderItem]("order_items", bulkLines).
+	Get(ctx)
+
+func bulkLines(q *model.Builder[models.OrderItem]) *model.Builder[models.OrderItem] {
+	return q.WhereGe("quantity", 2)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">=== RUN   TestFilteringByRelatedRows
+    models_test.go:125: productos con líneas de 2 o más: 1 (Taza de cerámica, 1 líneas cargadas)
+--- PASS: TestFilteringByRelatedRows (0.00s)</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: los nombres de las relaciones van a cambiar</p>
+    <p>Escrito contra Laravel Go v0.3.0. La rama 0.x ya tiene publicados en su CHANGELOG («Unreleased») estos renombrados, que llegarán en la próxima versión:</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>v0.3.0 (esta lección)</th><th>Próxima versión</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>WhereHas</code> / <code>OrWhereHas</code></td><td><code>HasWhere</code> / <code>OrHasWhere</code></td></tr>
+          <tr><td><code>WithQuery</code> / <code>WithCountQuery</code></td><td><code>WithWhere</code> / <code>WithCountWhere</code></td></tr>
+          <tr><td><code>model.LoadQuery</code></td><td><code>model.LoadWhere</code></td></tr>
+          <tr><td><code>WhereDoesntHave</code>, <code>WhereHasCount</code></td><td><code>DoesntHaveWhere</code>, <code>HasCountWhere</code></td></tr>
+          <tr><td><code>Has("items", 2, factories.OrderItem)</code> en factories</td><td><code>Has(2, factories.OrderItem, "items")</code> o, si solo hay una relación posible, <code>Has(2, factories.OrderItem)</code></td></tr>
+          <tr><td><code>For("order", factories.Order)</code></td><td><code>For(factories.Order, "order")</code> o <code>For(factories.Order)</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>El nombre de la relación pasa al final y se vuelve opcional. Cuando actualices, el compilador te señalará casi todo; revisa a mano las llamadas con identificadores de tipo string, que el CHANGELOG avisa que pueden compilar con otro significado.</p>
+  </div>
+</div>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Un ejemplo de la doc que hace panic</p>
+    <p>La página de relaciones de v0.3.0 filtra con <code>WhereRelationEq("posts", "published", true)</code>, pero su modelo <code>Post</code> no tiene columna <code>published</code> (tiene <code>PublishedAt</code>). La validación de columnas también vale a través de relaciones; el mismo error en la tienda (<code>WhereRelationEq("items", "published", true)</code> sobre <code>Order</code>) da: <code>panic: model: OrderItem has no column "published": its columns are id, order_id, product_id, quantity, unit_price_cents, created_at, updated_at</code>.</p>
+  </div>
+</div>
+
+<h2 id="factories">
+            Factories: datos de prueba con sentido
+            <a href="#factories" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una factory da un valor razonable a cada columna, para que un test o un seeder solo fije lo que le importa. No se registran en ningún sitio: son variables del paquete <code>factories</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · database/factories/product.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package factories
+
+import (
+	"time"
+
+	"go.laravel.com/factory"
+
+	"app/models"
+)
+
+var Product = factory.New(func(fake *factory.Faker) models.Product {
+	return models.Product{
+		Name:        fake.Words(3),
+		PriceCents:  int64(fake.Number(300, 6000)),
+		Stock:       fake.Number(1, 50),
+		PublishedAt: new(fake.Past(30 * 24 * time.Hour)),
+	}
+})
+
+func OutOfStock(_ *factory.Faker, product *models.Product) {
+	product.Stock = 0
+}
+
+func Draft(_ *factory.Faker, product *models.Product) {
+	product.PublishedAt = nil
+}
+
+var Category = factory.New(func(fake *factory.Faker) models.Category {
+	name := fake.Unique().Word()
+
+	return models.Category{Name: name, Slug: name}
+})
+
+var Order = factory.New(func(fake *factory.Faker) models.Order {
+	return models.Order{
+		Status:     models.OrderPaid,
+		TotalCents: int64(fake.Number(1000, 20000)),
+	}
+}).For("user", User)
+
+var OrderItem = factory.New(func(fake *factory.Faker) models.OrderItem {
+	return models.OrderItem{
+		Quantity:       fake.Number(1, 3),
+		UnitPriceCents: int64(fake.Number(300, 6000)),
+	}
+}).For("product", Product)</code></pre>
+</div>
+<ul>
+  <li><strong>Estados</strong> como <code>OutOfStock</code> son funciones que modifican el modelo; se aplican con <code>factories.Product.State(factories.OutOfStock)</code> y el último gana.</li>
+  <li><strong><code>For</code></strong> crea (o reutiliza, si le pasas un modelo) el padre de una relación <code>belongs_to</code>. <strong><code>Has</code></strong> crea hijos y les pone la clave foránea: <code>factories.Order.Has("items", 2, factories.OrderItem)</code> es un pedido con dos líneas, cada una con su producto.</li>
+  <li><strong><code>new(fake.Past(...))</code></strong> es <code>new</code> con una expresión, que Go acepta desde 1.26: un puntero a un valor calculado en una línea. Lo usa el propio starter en la factory de <code>User</code>.</li>
+  <li><strong>El faker es repetible en tests</strong>: la semilla sale del nombre del test, por eso el producto de la salida de antes se llama siempre «ut nemo vel». Y usa el reloj de la app, así que respeta los viajes en el tiempo de los tests.</li>
+</ul>
+<p>Un detalle que costó un test rojo: la factory de <code>OrderItem</code> no tiene <code>For("order", ...)</code>, porque normalmente la crea un pedido con <code>Has</code>. Crearla sola deja <code>order_id</code> a cero, y la clave foránea protesta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">models_test.go:63: creating a models.OrderItem with a factory: constraint failed: FOREIGN KEY constraint failed (787) (SQL: insert into "order_items" ("created_at", "order_id", "product_id", "quantity", "unit_price_cents", "updated_at") values (?, ?, ?, ?, ?, ?) returning "id", "order_id", "product_id", "quantity", "unit_price_cents", "created_at", "updated_at")</code></pre>
+</div>
+<p>Se resuelve en el punto de uso: <code>factories.OrderItem.For("order", factories.Order)</code>. Mejor un error así que una factory que crea en silencio pedidos de más cada vez que la usa un <code>Has</code>.</p>
+
+<h2 id="busqueda">
+            Búsqueda de productos
+            <a href="#busqueda" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El paquete <code>search</code> añade búsqueda a cualquier modelo con etiquetas <code>search</code>. En <code>Product</code>: <code>Name</code> y <code>Description</code> son <code>text</code> (donde se busca; <code>weight</code> pesa más el nombre en los motores que lo usan), <code>Stock</code> es <code>filterable</code> y <code>PriceCents</code> es <code>filterable,sortable</code>. Solo se puede filtrar y ordenar por campos etiquetados y por la clave primaria. El modelo se registra en <code>bootstrap/app.go</code>, y al arrancar Laravel Go valida las etiquetas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · bootstrap/app.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">Searchable: []any{models.Product{}},</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/products/search.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package products
+
+import (
+	"go.laravel.com/search"
+	"go.laravel.com/web"
+
+	"app/models"
+)
+
+func Search(r *web.Request) *web.Response {
+	terms := r.URL.Query().Get("q")
+
+	products, err := search.Query[models.Product](terms).
+		WhereGt("stock", 0).
+		Limit(10).
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(products)
+}</code></pre>
+</div>
+<p>Los más vendidos y la búsqueda se suman a las rutas de la API. Los dos son segmentos fijos, así que ganan a <code>/products/{slug}</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/api.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/products/best-sellers", products.BestSellers)
+route.Get("/products/search", products.Search)</code></pre>
+</div>
+<p>El motor por defecto es <code>database</code>: búsquedas <code>like</code> (y full-text en PostgreSQL, MySQL y MariaDB) sobre tu propia base de datos, sin servicio extra. En el test, tres productos y la búsqueda <code>camiseta</code>, que encuentra la camiseta en stock y descarta la infantil agotada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">=== RUN   TestSearchFindsProductsInStock
+    models_test.go:97: encontrados: 1 (Camiseta Gopher)
+--- PASS: TestSearchFindsProductsInStock (0.00s)</code></pre>
+</div>
+<p>Cuando el catálogo crezca y quieras tolerancia a erratas, cambias el motor a Meilisearch, Typesense o Turbopuffer con variables de entorno, sin tocar modelos ni consultas. El índice se mantiene solo: tras cada <code>model.Create</code>, <code>Update</code>, <code>Save</code> o <code>Delete</code> de un producto, después del commit. Las escrituras en bloque no sincronizan (ni hooks ni eventos, ¿recuerdas?): tras un <code>Update</code> masivo de precios, llama a <code>search.Sync(ctx, consulta)</code>. Si te interesa qué hay debajo de <code>like</code> y full-text, mira <a href="busqueda-full-text.html">búsqueda full-text</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra v0.3.0. El motor <code>database</code> ignora <code>weight</code> y su <code>text</code> es un <code>like %términos%</code> sin distinguir mayúsculas. El builder de búsqueda solo tiene filtros de comparación e <code>In</code> (no <code>OrWhere</code> ni <code>WhereNull</code>), aunque la doc diga que acepta los mismos filtros que una consulta de modelo. Y en la próxima versión, <code>Latest()</code> y <code>Oldest()</code> sin argumento ordenarán por <code>created_at</code>, también en búsquedas.</p>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todos los fragmentos de salida de esta lección salen de un mismo fichero de tests. El de los más vendidos combina factories, relaciones y el handler:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/models_test.go (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestBestSellersOnlyListsProductsThatSold(t *testing.T) {
+	client := tests.New(t)
+	mug := client.Create(factories.Product, func(p *models.Product) { p.Name = "Taza de cerámica" })
+	client.Create(factories.Product, func(p *models.Product) { p.Name = "Libreta de puntos" })
+	client.CreateMany(3, factories.OrderItem.For("order", factories.Order).For("product", mug))
+
+	client.GetJSON("/api/products/best-sellers").
+		AssertOK().
+		AssertJSONCount("", 1).
+		AssertJSONPath("0.name", "Taza de cerámica").
+		AssertJSONPath("0.order_items_count", 3)
+}
+func TestAProductWithOrdersCannotBeDeleted(t *testing.T) {
+	client := tests.New(t)
+	item := client.Create(factories.OrderItem.For("order", factories.Order))
+
+	product, _ := model.Find[models.Product](client.Context(), item.ProductID)
+	err := model.Delete(client.Context(), &amp;product)
+
+	if !errors.Is(err, models.ErrProductHasOrders) {
+		t.Fatalf("err = %v", err)
+	}
+	client.AssertModelExists(&amp;product)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">$ go test ./tests/feature -run '^Test(TheSlugComes|RenamingAProduct|RelationsAreNever|AnOrderComesWith|AProductWithOrders|BestSellers|SearchFinds|ATypoIn|FilteringByRelated)' -v
+=== RUN   TestTheSlugComesFromTheName
+--- PASS: TestTheSlugComesFromTheName (0.00s)
+=== RUN   TestRenamingAProductUpdatesItsSlug
+--- PASS: TestRenamingAProductUpdatesItsSlug (0.00s)
+=== RUN   TestRelationsAreNeverLoadedBehindYourBack
+    models_test.go:44: sin With: Items=0 (nil: true)
+    models_test.go:47: con With: Items=2, primer producto="ut nemo vel"
+--- PASS: TestRelationsAreNeverLoadedBehindYourBack (0.00s)
+=== RUN   TestAnOrderComesWithItsProducts
+--- PASS: TestAnOrderComesWithItsProducts (0.00s)
+=== RUN   TestAProductWithOrdersCannotBeDeleted
+--- PASS: TestAProductWithOrdersCannotBeDeleted (0.00s)
+=== RUN   TestBestSellersOnlyListsProductsThatSold
+--- PASS: TestBestSellersOnlyListsProductsThatSold (0.01s)
+=== RUN   TestSearchFindsProductsInStock
+    models_test.go:97: encontrados: 1 (Camiseta Gopher)
+--- PASS: TestSearchFindsProductsInStock (0.00s)
+=== RUN   TestATypoInAColumnPanics
+    models_test.go:105: panic: model: Product has no column "prize_cents": its columns are id, name, slug, description, price_cents, stock, featured, published_at, created_at, updated_at
+--- PASS: TestATypoInAColumnPanics (0.00s)
+=== RUN   TestFilteringByRelatedRows
+    models_test.go:125: productos con líneas de 2 o más: 1 (Taza de cerámica, 1 líneas cargadas)
+--- PASS: TestFilteringByRelatedRows (0.00s)
+PASS
+ok  	app/tests/feature	0.045s</code></pre>
+</div>
+<p><code>client.Create</code> y <code>client.CreateMany</code> son las versiones de test de las factories: en vez de devolver un error, hacen fallar el test si el insert falla. <a href="lg-testing.html">La lección de testing</a> recorre el resto del cliente.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<ul>
+  <li><strong>Modelos</strong> para entidades con identidad y reglas (productos, pedidos, usuarios), sobre todo cuando escribes de una en una y necesitas hooks, eventos o relaciones.</li>
+  <li><strong>Query builder</strong> para informes, agregados y escrituras en bloque; recuerda que esas escrituras se saltan hooks, eventos y la sincronización de la búsqueda.</li>
+  <li><strong>Hooks</strong> para invariantes del propio modelo (slug, no borrar lo vendido). Lo que reacciona a un cambio (correo, notificación, caché) va en un listener de eventos.</li>
+  <li><strong>Siempre <code>With</code></strong> para lo que vas a usar; cárgalo en el handler, no en la vista ni en el componente.</li>
+  <li><strong>Factories</strong> para tests y seeders de desarrollo; datos de referencia reales (los estados de un pedido, las categorías fijas), en migraciones.</li>
+  <li><strong>Búsqueda con el motor <code>database</code></strong> mientras el catálogo sea de cientos o pocos miles de productos; un motor dedicado cuando necesites erratas, relevancia de verdad o búsqueda semántica.</li>
+</ul>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un modelo es un struct con etiquetas: tabla y columnas por convención (snake_case, plural), punteros para <code>NULL</code>, <code>db:",default"</code> para defaults de la base de datos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los nombres de columna se validan al construir la consulta: un error tipográfico hace panic con la lista de columnas, también a través de relaciones.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los hooks <code>Creating</code>, <code>Updating</code> y <code>Deleting</code> corren en la transacción y pueden abortarla; en <code>Updating</code>, lee de <code>values</code>. Las escrituras en bloque se los saltan.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>No hay carga perezosa: sin <code>With</code> la relación está vacía. Una consulta por relación y nivel, así que el N+1 no se cuela a escondidas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>WhereHas[R]</code> y <code>WithQuery[R]</code> son métodos genéricos que pasarán a llamarse <code>HasWhere</code> y <code>WithWhere</code>; en factories, el nombre de la relación irá al final.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Factories con estados, <code>For</code> y <code>Has</code>; el faker es repetible en tests. La búsqueda se activa con etiquetas <code>search</code> y <code>Searchable</code>, con el motor <code>database</code> por defecto.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-base-de-datos.html">
+              <small>← Anterior</small>
+              <b>La base de datos: migraciones, query builder, transacciones y Redis</b>
+            </a>
+            <a href="lg-autenticacion.html" class="next">
+              <small>Siguiente →</small>
+              <b>Autenticación: registro, login, verificación y contraseñas</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

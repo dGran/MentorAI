@@ -102,6 +102,21 @@ function pistasDeForma(pregunta) {
 }
 
 const BLOQUE_DE_CODIGO = /<div class="code-block">[\s\S]*?<\/pre>\s*<\/div>/g;
+const ID_DE_ELEMENTO = /\sid="([^"]+)"/g;
+
+function idsRepetidos(html) {
+  const vistos = new Set();
+  const repetidos = [];
+
+  for (const [, id] of html.replace(BLOQUE_DE_CODIGO, "").matchAll(ID_DE_ELEMENTO)) {
+    if (vistos.has(id)) repetidos.push(id);
+
+    vistos.add(id);
+  }
+
+  return repetidos;
+}
+
 const SECCION_CON_ID = /<h2 id="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/g;
 const APERTURA_DE_CALLOUT = /<div class="callout callout--\w+[^"]*"[^>]*>/g;
 const CALLOUT_CON_CUERPO = /^<div class="callout callout--\w+[^"]*"[^>]*>\s*<svg(?:(?!<\/svg>)[\s\S])*<\/svg>\s*<div class="callout__body">/;
@@ -181,4 +196,4 @@ function leccionesSinPreguntaDeExamen(leccionesPorCurso, preguntasPorCurso, exce
   };
 }
 
-module.exports = { esFechaReal, diaLocal, problemasDeRevision, tieneDrawerEscrito, tablasSinEnvolver, tieneUnSoloMain, problemasDeCargaDeDatos, nivelDeCurso, puestoPorLongitud, puestoDominanteTrasLaMasLarga, pistasDeForma, problemasDeEstructura, leccionesSinEnlacesDeEntrada, leccionesSinPreguntaDeExamen };
+module.exports = { esFechaReal, diaLocal, problemasDeRevision, tieneDrawerEscrito, tablasSinEnvolver, tieneUnSoloMain, problemasDeCargaDeDatos, nivelDeCurso, puestoPorLongitud, puestoDominanteTrasLaMasLarga, pistasDeForma, idsRepetidos, problemasDeEstructura, leccionesSinEnlacesDeEntrada, leccionesSinPreguntaDeExamen };

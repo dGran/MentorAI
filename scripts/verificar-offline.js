@@ -459,18 +459,20 @@ async function main() {
 
     const busqueda = await sesion.evaluar(`
       (function () {
-        var input = document.getElementById("home-search");
+        document.getElementById("home-search").click();
+        var input = document.getElementById("search-palette-input");
         input.value = "cerebro dividido";
         input.dispatchEvent(new Event("input"));
         return new Promise(function (ok) {
           setTimeout(function () {
-            ok("indice=" + (window.MENTORAI_SEARCH ? "SI" : "NO") +
-               " resultados=" + document.querySelectorAll("#home-results .mini-card").length);
+            ok("abierta=" + document.getElementById("search-palette").open +
+               " indice=" + (window.MENTORAI_SEARCH ? "SI" : "NO") +
+               " resultados=" + document.querySelectorAll("#search-palette-list .search-palette__match").length);
           }, 3500);
         });
       })()
     `);
-    anotar("buscador full-text sin servidor", busqueda, !busqueda.includes("resultados=0"));
+    anotar("buscador full-text sin servidor", busqueda, busqueda.includes("abierta=true") && !busqueda.includes("resultados=0"));
 
     const movil = await medirDesbordesMoviles(sesion);
     const problemasMoviles = [...movil.sinPintar.map((vista) => `sin pintar: ${vista}`), ...movil.desbordes];
