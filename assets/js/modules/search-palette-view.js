@@ -9,9 +9,17 @@
     LIST: "search-palette-list",
     TITLE: "search-palette-title",
     OPTION_PREFIX: "search-palette-option-",
-    GROUP_PREFIX: "search-palette-group-",
   };
   const APPLE_PLATFORM = /mac|iphone|ipad/i;
+  const SELECTED_CLASS = "is-selected";
+  const OPTION_SELECTOR = '[role="option"]';
+  const MOUNT = {
+    NAV_ACTIONS: ".nav__actions",
+    BEFORE: [".theme-toggle", ".nav__burger"],
+    STATUS: ".search-palette__status",
+    EMPTY: ".search-palette__empty",
+    LIVE: '[role="status"]',
+  };
   const SHORTCUTS = {
     APPLE: { label: "⌘K", keys: "Meta+K /" },
     OTHERS: { label: "Ctrl K", keys: "Control+K /" },
@@ -26,9 +34,9 @@
     noResultsFor: (message, query) => `${message} para «${query}»`,
     LEGEND: "<kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> cerrar",
     NO_RESULTS_HINT: "Prueba con menos palabras o revisa cómo se escribe.",
-    RECENT: "Seguir viendo",
-    PAGES: "Ir a",
     RESULTS: "Resultados",
+    RESULTS_REGION: "Resultados de la búsqueda",
+    groupName: (label, total) => (total ? `${label} (${total})` : label),
   };
   const SEARCH_ICON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
@@ -68,7 +76,7 @@
         </div>
         <div class="search-palette__field">${SEARCH_ICON}<input id="${IDS.INPUT}" class="search-palette__input" type="text" role="combobox" aria-expanded="false" aria-controls="${IDS.LIST}" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${TEXT.PLACEHOLDER}" /></div>
         <div class="search-palette__status" hidden></div>
-        <div class="search-palette__results">
+        <div class="search-palette__results" role="region" tabindex="0" aria-label="${TEXT.RESULTS_REGION}">
           <div class="search-palette__list" id="${IDS.LIST}" role="listbox" aria-label="${TEXT.RESULTS}"></div>
           <div class="search-palette__empty" hidden></div>
         </div>
@@ -107,8 +115,8 @@
     const { escapeHtml } = MentorAI;
     const count = group.total ? `<span class="search-palette__count">${group.total}</span>` : "";
 
-    return `<div class="search-palette__group" role="group" aria-labelledby="${IDS.GROUP_PREFIX}${group.id}">
-        <div class="search-palette__group-head" id="${IDS.GROUP_PREFIX}${group.id}">${escapeHtml(group.label)}${count}</div>
+    return `<div class="search-palette__group" role="group" aria-label="${escapeHtml(TEXT.groupName(group.label, group.total))}">
+        <div class="search-palette__group-head" aria-hidden="true">${escapeHtml(group.label)}${count}</div>
         ${rows.map((row, offset) => optionHtml(row, firstIndex + offset)).join("")}
       </div>`;
   }
@@ -142,5 +150,55 @@
   const emptyHtml = (query) =>
     `<p class="search-palette__empty-title">${TEXT.noResultsFor(MentorAI.PaletteResults.MESSAGES.NO_RESULTS, MentorAI.escapeHtml(query))}</p><p>${TEXT.NO_RESULTS_HINT}</p>`;
 
-  MentorAI.PaletteView = { IDS, TEXT, optionId, createTrigger, createDialog, list, statusHtml, emptyHtml };
+  function paint({ list: listElement, status, empty, input }, { html, view, query }) {
+    listElement.innerHTML = html;
+    status.innerHTML = statusHtml(view.status);
+    status.hidden = status.innerHTML === "";
+    empty.hidden = !view.isEmpty;
+    empty.innerHTML = view.isEmpty ? emptyHtml(query) : "";
+    input.setAttribute("aria-expanded", String(listElement.querySelector(OPTION_SELECTOR) !== null));
+  }
+
+  function paintSelection({ list: listElement, input }, index, { shouldScroll }) {
+    for (const option of listElement.querySelectorAll(OPTION_SELECTOR)) {
+      const isSelected = option.id === optionId(index);
+
+      option.classList.toggle(SELECTED_CLASS, isSelected);
+      option.setAttribute("aria-selected", String(isSelected));
+
+      if (isSelected && shouldScroll) option.scrollIntoView({ block: "nearest" });
+    }
+
+    if (index < 0) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+
+    input.setAttribute("aria-activedescendant", optionId(index));
+  }
+
+  function mount() {
+    const nav = document.querySelector(MOUNT.NAV_ACTIONS);
+
+    if (!nav) return null;
+
+    const trigger = createTrigger();
+    const dialog = createDialog();
+    const anchor = MOUNT.BEFORE.map((selector) => nav.querySelector(selector)).find(Boolean) ?? null;
+
+    nav.insertBefore(trigger, anchor);
+    document.body.appendChild(dialog);
+
+    return {
+      trigger,
+      dialog,
+      input: dialog.querySelector(`#${IDS.INPUT}`),
+      list: dialog.querySelector(`#${IDS.LIST}`),
+      status: dialog.querySelector(MOUNT.STATUS),
+      empty: dialog.querySelector(MOUNT.EMPTY),
+      live: dialog.querySelector(MOUNT.LIVE),
+    };
+  }
+
+  MentorAI.PaletteView = { IDS, optionId, createDialog, list, mount, paint, paintSelection };
 })();

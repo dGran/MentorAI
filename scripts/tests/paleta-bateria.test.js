@@ -8,9 +8,12 @@ const { loadRealSite, searchIn } = require("./buscador-sitio.js");
 const { casesFor } = require("./buscador-consultas.js");
 
 const site = loadRealSite();
-const { PaletteResults } = site.MentorAI;
-const EVERY_GROUP = new Set(Object.values(PaletteResults.GROUP_IDS));
-const SHORT_QUERIES_ONLY_SEARCH_TITLES = { isLimitedToTitles: true };
+const { PaletteResults, PaletteRows, normalize, searchTerms } = site.MentorAI;
+const EVERY_GROUP = new Set(Object.values(PaletteRows.GROUP_IDS));
+const SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES = new Map([
+  ["Q10", { query: "C#", leftOut: ["go-que-es", "sb-que-es-supabase"], titlesWithTheTerm: 0 }],
+  ["Q30", { query: "go", leftOut: ["go-channels"], titlesWithTheTerm: 18 }],
+]);
 
 const slugOf = (row) => row.id.slice(row.id.indexOf(":") + 1);
 const lessonsOf = (course) => course.lessons ?? (course.modules ?? []).flatMap((module) => module.lessons ?? []);
@@ -24,13 +27,14 @@ function paletteResults(query) {
     isDone: () => false,
   });
   const slugsIn = (id) => Array.from(groups.find((group) => group.id === id)?.rows ?? [], slugOf);
+  const titles = groups.flatMap((group) => Array.from(group.rows, (row) => row.title));
 
-  return { paths: slugsIn("paths"), courses: slugsIn("courses"), articles: slugsIn("articles"), lessons: slugsIn("lessons") };
+  return { paths: slugsIn("paths"), courses: slugsIn("courses"), articles: slugsIn("articles"), lessons: slugsIn("lessons"), titles };
 }
 
 function engineResults(query) {
-  const options = PaletteResults.isContentQuery(query) ? {} : SHORT_QUERIES_ONLY_SEARCH_TITLES;
-  const { paths, courses, tutorials } = searchIn(site, query, options);
+  const { paths, courses, tutorials } = searchIn(site, query);
+
   return {
     paths,
     courses,
@@ -40,20 +44,44 @@ function engineResults(query) {
 }
 
 const unused = () => true;
+const CASES = casesFor(unused);
+const withoutTitles = ({ titles, ...results }) => results;
+const hasWordStartingWith = (title, term) => normalize(title).split(/\s+/).some((word) => word.replace(/^[^\p{L}\p{N}#]+/u, "").startsWith(term));
 
-for (const { id, query } of casesFor(unused)) {
-  test(`${id} «${query}» gives the same results in the palette as in the engine`, () => {
-    const palette = paletteResults(query);
+for (const { id, query } of CASES.filter((testCase) => PaletteResults.isContentQuery(testCase.query))) {
+  test(`${id} «${query}» gives the same results in the palette as the engine's default search`, () => {
+    const palette = withoutTitles(paletteResults(query));
     const engine = engineResults(query);
 
     assert.ok(isDeepStrictEqual(palette, engine), `${id}: ${JSON.stringify({ palette, engine })}`);
   });
 }
 
-test("a query of 2 characters only searches titles in the palette, so «C#» leaves out what only the body says", () => {
-  const { tutorials } = searchIn(site, "C#");
-  const palette = paletteResults("C#");
+test("the only short queries in the battery are the ones listed as searching titles only", () => {
+  const shortCases = CASES.filter((testCase) => !PaletteResults.isContentQuery(testCase.query));
 
-  assert.ok(tutorials.length > 0);
-  assert.deepEqual([...palette.articles, ...palette.lessons], []);
+  assert.deepEqual(
+    shortCases.map((testCase) => [testCase.id, testCase.query]),
+    [...SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES].map(([id, { query }]) => [id, query])
+  );
 });
+
+for (const [id, { query, leftOut, titlesWithTheTerm }] of SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES) {
+  test(`${id} «${query}» only brings pieces whose title has the term, and leaves out what only the rest says`, () => {
+    const terms = Array.from(searchTerms(query));
+    const palette = paletteResults(query);
+    const everywhere = searchIn(site, query).tutorials;
+    const inPalette = [...palette.articles, ...palette.lessons];
+
+    assert.equal(palette.titles.length, titlesWithTheTerm, `${id}: ${JSON.stringify(palette.titles)}`);
+
+    for (const title of palette.titles) {
+      assert.ok(terms.every((term) => hasWordStartingWith(title, term)), `${id}: «${title}» does not have «${query}» in its title`);
+    }
+
+    for (const slug of leftOut) {
+      assert.ok(everywhere.includes(slug), `${id}: the engine should find ${slug}`);
+      assert.ok(!inPalette.includes(slug), `${id}: the palette should leave out ${slug}`);
+    }
+  });
+}

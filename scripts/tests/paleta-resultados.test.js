@@ -217,14 +217,15 @@ test("the search ignores accents and capital letters", () => {
 });
 
 test("the content status says whether the body is being searched", () => {
-  const { PaletteResults } = loadPalette();
-  const { CONTENT, LOADER } = PaletteResults;
+  const { PaletteResults, Search } = loadPalette();
+  const { CONTENT } = PaletteResults;
+  const LOADER = Search.ESTADOS_DE_CARGA;
 
-  assert.equal(PaletteResults.contentStatus("go", LOADER.READY), CONTENT.SHORT);
-  assert.equal(PaletteResults.contentStatus("docker", LOADER.LOADING), CONTENT.LOADING);
-  assert.equal(PaletteResults.contentStatus("docker", LOADER.FAILED), CONTENT.FAILED);
-  assert.equal(PaletteResults.contentStatus("docker", LOADER.READY), CONTENT.READY);
-  assert.equal(PaletteResults.contentStatus("de la", LOADER.IDLE), CONTENT.READY);
+  assert.equal(PaletteResults.contentStatus("go", LOADER.LISTO), CONTENT.SHORT);
+  assert.equal(PaletteResults.contentStatus("docker", LOADER.CARGANDO), CONTENT.LOADING);
+  assert.equal(PaletteResults.contentStatus("docker", LOADER.FALLIDO), CONTENT.FAILED);
+  assert.equal(PaletteResults.contentStatus("docker", LOADER.LISTO), CONTENT.READY);
+  assert.equal(PaletteResults.contentStatus("de la", LOADER.SIN_PEDIR), CONTENT.READY);
 });
 
 test("the live region announces how many results there are and of which kind", () => {
@@ -243,19 +244,8 @@ test("the live region announces how many results there are and of which kind", (
   );
 });
 
-test("arrow keys move the selection and wrap around the ends", () => {
-  const { nextIndex } = loadPalette().PaletteResults;
-
-  assert.equal(nextIndex(0, 1, 3), 1);
-  assert.equal(nextIndex(2, 1, 3), 0);
-  assert.equal(nextIndex(0, -1, 3), 2);
-  assert.equal(nextIndex(-1, 1, 3), 0);
-  assert.equal(nextIndex(-1, -1, 3), 2);
-  assert.equal(nextIndex(0, 1, 0), -1);
-});
-
 test("«Seguir viendo» lists the last 3 pieces in progress, newest first", () => {
-  const { PaletteResults } = loadPalette();
+  const { PaletteRows } = loadPalette();
   const reading = [
     { slug: "docker-leccion-5", percent: 40, updatedAt: 9 },
     { slug: "docker-leccion-4", percent: 95, updatedAt: 8 },
@@ -267,7 +257,7 @@ test("«Seguir viendo» lists the last 3 pieces in progress, newest first", () =
   ];
   const isDone = (slug) => slug === "docker-leccion-3";
 
-  const rows = PaletteResults.recentRows({ base: FROM_A_TUTORIAL, reading, isDone });
+  const rows = PaletteRows.recent({ base: FROM_A_TUTORIAL, reading, isDone });
 
   assert.deepEqual(
     plain(rows.map((row) => row.href)),
@@ -277,7 +267,7 @@ test("«Seguir viendo» lists the last 3 pieces in progress, newest first", () =
 });
 
 test("the empty palette offers shortcuts to Rutas, Cursos and Artículos", () => {
-  const rows = loadPalette().PaletteResults.shortcutRows(FROM_A_TUTORIAL);
+  const rows = loadPalette().PaletteRows.shortcuts(FROM_A_TUTORIAL);
 
   assert.deepEqual(
     plain(rows.map((row) => [row.title, row.href])),
@@ -287,4 +277,65 @@ test("the empty palette offers shortcuts to Rutas, Cursos and Artículos", () =>
       ["Artículos", "../articulos.html"],
     ]
   );
+});
+
+test("the shortcuts read the courses once, not once per piece", () => {
+  const sandbox = loadSearchWith({ tutorials: TUTORIALS, courses: COURSES, paths: PATHS });
+  let reads = 0;
+
+  Object.defineProperty(sandbox, "MENTORAI_COURSES", {
+    get: () => {
+      reads += 1;
+
+      return COURSES;
+    },
+  });
+  sandbox.MentorAI.PaletteRows.shortcuts(FROM_ROOT);
+
+  assert.ok(reads <= 2, `courses read ${reads} times`);
+});
+
+test("an empty query shows «Seguir viendo» and the shortcuts, with nothing preselected", () => {
+  const { PaletteResults, Search } = loadPalette();
+  const reading = [{ slug: "docker-leccion-2", percent: 40, updatedAt: 1 }];
+  const view = PaletteResults.view({
+    query: "  ",
+    expandedGroups: new Set(),
+    loaderState: Search.ESTADOS_DE_CARGA.SIN_PEDIR,
+    base: FROM_ROOT,
+    reading,
+    isDone: nothingDone,
+  });
+
+  assert.deepEqual(plain(view.groups.map((group) => [group.id, group.label, group.rows.length])), [
+    ["recent", "Seguir viendo", 1],
+    ["pages", "Ir a", 3],
+  ]);
+  assert.equal(view.isPreselected, false);
+  assert.equal(view.isEmpty, false);
+  assert.equal(view.announcement, "");
+});
+
+test("a query shows its groups preselected, and «sin resultados» only once the search is settled", () => {
+  const { PaletteResults, Search } = loadPalette();
+  const { CARGANDO, LISTO } = Search.ESTADOS_DE_CARGA;
+  const viewFor = (query, loaderState) =>
+    PaletteResults.view({ query, expandedGroups: new Set(), loaderState, base: FROM_ROOT, reading: [], isDone: nothingDone });
+
+  const docker = viewFor("docker", LISTO);
+  assert.equal(docker.isPreselected, true);
+  assert.equal(docker.isEmpty, false);
+  assert.equal(docker.groups.length, 4);
+
+  assert.equal(viewFor("zzzz", LISTO).isEmpty, true);
+  assert.equal(viewFor("zzzz", CARGANDO).isEmpty, false);
+  assert.equal(viewFor("zz", LISTO).isEmpty, true);
+});
+
+test("the index is only asked for when the query can search the contents", () => {
+  const { PaletteResults } = loadPalette();
+
+  assert.equal(PaletteResults.shouldLoadIndex("docker"), true);
+  assert.equal(PaletteResults.shouldLoadIndex("go"), false);
+  assert.equal(PaletteResults.shouldLoadIndex("de la"), false);
 });

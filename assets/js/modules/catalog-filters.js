@@ -16,6 +16,7 @@
   const DURATION_THRESHOLD = 15;
   const LEVEL_ORDER = ["Principiante", "Intermedio", "Avanzado"];
   const CATEGORY_PARAM = "categoria";
+  const QUERY_PARAM = "q";
 
   const CATEGORY_LABELS = {
     php: "PHP",
@@ -214,7 +215,7 @@
 
     MentorAI.Search.alBuscar(input, apply);
 
-    const requestedQuery = new URLSearchParams(window.location.search).get(MentorAI.PaletteResults?.QUERY_PARAM);
+    const requestedQuery = new URLSearchParams(window.location.search).get(QUERY_PARAM);
 
     if (!requestedQuery) return;
 
@@ -239,8 +240,6 @@
     }
   }
 
-  /* ---------- Cajón de filtros en móvil ---------- */
-
   function wireDrawer() {
     const openButton = document.getElementById("open-filters");
     const closeButton = document.getElementById("close-filters");
@@ -252,7 +251,13 @@
     const setOpen = (isOpen) => {
       drawer.classList.toggle("is-open", isOpen);
       backdrop?.classList.toggle("is-open", isOpen);
-      document.body.style.overflow = isOpen ? "hidden" : "";
+
+      if (isOpen) {
+        MentorAI.ScrollLock.lock(drawer);
+        return;
+      }
+
+      MentorAI.ScrollLock.release(drawer);
     };
 
     openButton.addEventListener("click", () => setOpen(true));
@@ -270,6 +275,7 @@
   MentorAI.CatalogFilters = {
     LEVEL_ORDER,
     CATEGORY_PARAM,
+    QUERY_PARAM,
     labelFor,
     selectCategory,
     chipsHtml,
