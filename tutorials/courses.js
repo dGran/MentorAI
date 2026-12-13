@@ -1065,6 +1065,85 @@ window.MENTORAI_COURSES = [
     ],
   },
   {
+    slug: "tests-js-frontend",
+    title: "Testear JavaScript de frontend sin build: node:test y dobles a mano",
+    summary:
+      "Cómo se prueba el JavaScript de un backoffice sin bundler ni dependencias: node:test y node:assert, lógica pura fuera del controlador, un DOM mínimo hecho a mano, controladores Stimulus montados sin el framework, dobles escritos con un array, asincronía y relojes falsos, tests de arquitectura que vigilan capas y sintaxis, cobertura con trinquete por fichero, lo que este enfoque no ve y el salto a TypeScript.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "El enfoque",
+        summary: "Por qué testear sin build ni dependencias, el runner nativo de Node, la lógica pura y el DOM mínimo sobre el que se monta todo.",
+        lessons: [
+          "tj-por-que-sin-build",
+          "tj-node-test",
+          "tj-logica-pura",
+          "tj-dom-minimo",
+        ],
+      },
+      {
+        title: "Probar controladores",
+        summary: "Montar controladores Stimulus en Node, dobles a mano, promesas y relojes falsos, y una suite que sigue rápida con mil ficheros.",
+        lessons: [
+          "tj-montar-controladores",
+          "tj-dobles-a-mano",
+          "tj-asincronia-y-tiempo",
+          "tj-organizar-la-suite",
+        ],
+      },
+      {
+        title: "La suite como guardián",
+        summary: "Tests que vigilan la arquitectura, cobertura que no puede bajar, lo que estos tests no ven y el mismo enfoque en TypeScript.",
+        lessons: [
+          "tj-tests-de-arquitectura",
+          "tj-cobertura-y-trinquetes",
+          "tj-lo-que-no-cubre",
+          "tj-typescript",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "stimulus",
+    title: "Stimulus a fondo: HTML que se comporta, sin framework de servidor",
+    summary:
+      "Stimulus puro, con cualquier backend que pinte HTML: la idea de Hotwire, cargarlo sin bundler por UMD, módulos ES o import maps, la anatomía y el ciclo de vida de un controlador, eventos entre controladores, registro perezoso, pintar con template sin abrir la puerta al XSS, controladores delgados, organizar cientos de ellos en capas, el listón del navegador y una tabla de pedidos completa de principio a fin.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "Fundamentos",
+        summary: "Qué es Stimulus, cómo se carga sin build y qué piezas tiene un controlador desde que conecta hasta que se desconecta.",
+        lessons: [
+          "st-que-es-stimulus",
+          "st-sin-bundler",
+          "st-anatomia",
+          "st-ciclo-de-vida",
+        ],
+      },
+      {
+        title: "Componer",
+        summary: "Controladores que se hablan con eventos, que se registran solo cuando hacen falta, que pintan con template y que delegan la lógica.",
+        lessons: [
+          "st-eventos-y-comunicacion",
+          "st-registro-perezoso",
+          "st-renderizar-con-template",
+          "st-controladores-delgados",
+        ],
+      },
+      {
+        title: "A escala",
+        summary: "Capas y nombres que aguantan cientos de controladores, compatibilidad y rendimiento sin build, y un componente completo que lo junta todo.",
+        lessons: [
+          "st-organizar-a-escala",
+          "st-compatibilidad-y-rendimiento",
+          "st-componente-completo",
+        ],
+      },
+    ],
+  },
+  {
     slug: "gherkin-bdd",
     title: "BDD y Gherkin: especificaciones que se ejecutan",
     summary:

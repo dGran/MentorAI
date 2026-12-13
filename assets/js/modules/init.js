@@ -38,7 +38,6 @@
       () => MentorAI.Courses.renderCoursePage(),
 
       () => MentorAI.Paths?.render(),
-      () => MentorAI.Paths?.renderHome(),
 
       () => MentorAI.ExamenRuta?.render(),
 
@@ -48,7 +47,8 @@
       () => MentorAI.Exams?.renderHome(),
 
       () => MentorAI.Home.render(),
-      () => MentorAI.Home.initSearch(),
+      () => MentorAI.Home.renderPaths(),
+      () => MentorAI.Home.initPaletteButton(),
       () => MentorAI.initHeroStat(),
 
       () => MentorAI.initTutorialPage(),
@@ -65,6 +65,8 @@
       () => MentorAI.Offline?.initOfflinePage(),
 
       () => MentorAI.Sync?.init(),
+
+      () => MentorAI.SearchPalette.init(),
     ].forEach(ejecutarAislado);
   });
 

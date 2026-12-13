@@ -216,3 +216,15 @@ test("a callout with an icon but no body is caught even when a correct one follo
 test("a callout with extra classes or attributes is still checked", () => {
   assert.deepEqual(reglas.problemasDeEstructura('<div class="callout callout--tip extra" id="a"><p>x</p></div>'), ["1 callout(s) sin .callout__body"]);
 });
+
+test("a repeated id in the page is reported once per repetition", () => {
+  const html = '<h2 id="idea">a</h2><p id="idea">b</p><p id="idea">c</p>';
+
+  assert.deepEqual(reglas.idsRepetidos(html), ["idea", "idea"]);
+});
+
+test("ids shown as escaped html inside a code block are not page ids", () => {
+  const html = '<h2 id="quantity">a</h2><div class="code-block"><pre><code data-lang="html">&lt;input id="quantity"&gt;\n&lt;input id="quantity"&gt;</code></pre></div>';
+
+  assert.deepEqual(reglas.idsRepetidos(html), []);
+});

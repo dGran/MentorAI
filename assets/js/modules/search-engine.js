@@ -90,11 +90,18 @@
     return fresh;
   }
 
-  function matchesByField(kind, term) {
-    const fields = new Map(prepared(kind).fields);
+  function searchedFields(kind, isLimitedToTitles) {
+    const fields = prepared(kind).fields;
+
+    if (isLimitedToTitles) return new Map([...fields].filter(([field]) => field === FIELDS.TITLE));
+
     const body = kind === KINDS.TUTORIAL ? MentorAI.Search.cuerpo() : null;
 
-    if (body) fields.set(FIELDS.CONTENTS, body);
+    return body ? new Map([...fields, [FIELDS.CONTENTS, body]]) : new Map(fields);
+  }
+
+  function matchesByField(kind, term, isLimitedToTitles) {
+    const fields = searchedFields(kind, isLimitedToTitles);
 
     return new Map([...fields].map(([field, index]) => [field, MentorAI.Search.coincidencias(index, term)]));
   }
@@ -188,11 +195,11 @@
 
   const collectionRule = (rule) => ({ ...rule, contents: rule.metadata });
 
-  function scoredTerms(terms, isEveryTermRequired) {
+  function scoredTerms(terms, { isEveryTermRequired, isLimitedToTitles }) {
     const tutorialCount = Math.max(prepared(KINDS.TUTORIAL).items.length, 1);
 
     const scored = terms.map((term) => {
-      const tutorialMatches = matchesByField(KINDS.TUTORIAL, term);
+      const tutorialMatches = matchesByField(KINDS.TUTORIAL, term, isLimitedToTitles);
       const rule = ruleFor(term, tutorialMatches);
       const tutorialScores = termScores(tutorialMatches, rule);
 
@@ -202,8 +209,8 @@
         isFrequent: tutorialScores.size / tutorialCount > FREQUENT_TERM_SHARE,
         scores: {
           [KINDS.TUTORIAL]: tutorialScores,
-          [KINDS.COURSE]: termScores(matchesByField(KINDS.COURSE, term), collectionRule(rule)),
-          [KINDS.PATH]: termScores(matchesByField(KINDS.PATH, term), collectionRule(rule)),
+          [KINDS.COURSE]: termScores(matchesByField(KINDS.COURSE, term, isLimitedToTitles), collectionRule(rule)),
+          [KINDS.PATH]: termScores(matchesByField(KINDS.PATH, term, isLimitedToTitles), collectionRule(rule)),
         },
       };
     });
@@ -235,13 +242,13 @@
 
   const byCoverageThenScore = (one, other) => Number(other.hasEveryTerm) - Number(one.hasEveryTerm) || byScore(one, other);
 
-  function search(query, { isEveryTermRequired = false } = {}) {
+  function search(query, { isEveryTermRequired = false, isLimitedToTitles = false } = {}) {
     const words = [...new Set(MentorAI.searchTerms(String(query ?? "").trim()))];
-    const isBodySearched = MentorAI.Search.estaListo();
+    const isBodySearched = !isLimitedToTitles && MentorAI.Search.estaListo();
 
     if (words.length === 0) return { terms: [], results: [], isBodySearched, contentRules: new Map() };
 
-    const terms = scoredTerms(words.map(MentorAI.searchTerm), isEveryTermRequired);
+    const terms = scoredTerms(words.map(MentorAI.searchTerm), { isEveryTermRequired, isLimitedToTitles });
     const results = Object.values(KINDS)
       .flatMap((kind) => prepared(kind).items.map((item) => resultFor(kind, item, terms)))
       .filter(Boolean)

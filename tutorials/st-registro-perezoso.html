@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Registro perezoso: cargar solo los controladores que la página usa — MentorAI</title>
+    <meta name="description" content="Registrar cientos de controladores sin bundler: escaneo del DOM, MutationObserver para el HTML que llega después, Promise.allSettled, por qué el orden de register cambia el orden de connect y cómo evitar la cascada de imports." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Registro perezoso: cargar solo los controladores que la página usa</h1>
+        <p class="tutorial-hero__lead">
+          Con 320 controladores y módulos nativos, importarlos todos en cada página es pagar cientos de peticiones para usar cinco. El registro perezoso carga solo lo que el HTML pide, pero esconde una sorpresa que la documentación no cuenta: register conecta en el acto, y el orden importa.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            27 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">Registrar todo de golpe y lo que cuesta</a></li>
+            <li><a href="#register">Lo que hace register, leído en el código</a></li>
+            <li><a href="#mapa">El mapa: identificadores, rutas y orden</a></li>
+            <li><a href="#cargador">El cargador completo</a></li>
+            <li><a href="#observer">El HTML que llega después: MutationObserver</a></li>
+            <li><a href="#precarga">La cascada de imports y cómo precargar su cierre</a></li>
+            <li><a href="#ready">La promesa ready y la clase de listo</a></li>
+            <li><a href="#trampas">Trampas del registro perezoso</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-sin-bundler.html">Stimulus sin bundler</a> registraste los controladores uno a uno con <code>application.register</code>. Con diez controladores es lo correcto. Con más de trescientos, cada página descarga y evalúa módulos que nunca va a usar, y sin bundler eso son peticiones de red de verdad. Esta lección construye el registro perezoso pieza a pieza y mide lo que gana.</p>
+
+<h2 id="problema">
+            Registrar todo de golpe y lo que cuesta
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El arranque ingenuo es un fichero con un <code>import</code> y un <code>register</code> por controlador. Con un bundler, todo acaba en un paquete y el coste es de parseo. Sin bundler, cada <code>import</code> estático es una petición, y cada módulo que importa a otro añade un nivel de espera: el navegador no sabe que necesita <code>money.js</code> hasta que ha descargado y analizado <code>csv_rows.js</code>, que no conocía hasta tener <code>csv_import_controller.js</code>.</p>
+<p>Un backoffice real de unos 320 controladores tomó otra vía: un mapa <code>identificador → ruta</code> con las 320 entradas, y un arranque que solo importa lo que la página declara en sus <code>data-controller</code>. Ninguna pantalla usa más de un puñado. El patrón tiene cinco piezas, y cada una existe porque la anterior falló de una forma concreta:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Mapa de identificadores</b><small>identificador → ruta del módulo, en orden de registro</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Escaneo del DOM inicial</b><small>solo los data-controller presentes</small></span>
+    </div>
+    <div class="flow__arrow" data-label="import() en paralelo"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Promise.allSettled</b><small>un módulo roto no tumba al resto</small></span>
+    </div>
+    <div class="flow__arrow" data-label="ordenados por el mapa"></div>
+    <div class="flow__node">
+      <span class="flow__num">4</span>
+      <span><b>register</b><small>conecta en el acto los elementos ya presentes</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">5</span>
+      <span><b>MutationObserver</b><small>el HTML que llega después repite 2-4</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Las piezas del registro perezoso, en el orden en que actúan.</p>
+</div>
+<h2 id="register">
+            Lo que hace register, leído en el código
+            <a href="#register" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La documentación presenta <code>register</code> como «asocia esta clase a este identificador». El código de Stimulus 3.2.2 dice algo más preciso: <code>register</code> llama a <code>load</code>, que llama a <code>router.loadDefinition</code> si el <code>static shouldLoad</code> de la clase no es falso (por defecto es <code>true</code>), y esta hace tres cosas seguidas:</p>
+<ol>
+  <li>Descarga el módulo anterior con ese identificador, si lo había: <strong>desconecta todas sus instancias</strong>.</li>
+  <li>Crea el módulo nuevo y, para cada elemento con ese <code>data-controller</code> que el observador de Stimulus ya haya visto, <strong>crea la instancia y llama a <code>connect()</code> en ese mismo momento</strong>.</li>
+  <li>Llama al <code>static afterLoad(identifier, application)</code> de la clase, si lo define.</li>
+</ol>
+<p>La consecuencia la medimos con dos controladores: <code>orders</code> envuelve dos filas <code>order-row</code>, cada fila emite <code>order-row:connected</code> al conectar, y <code>orders</code> las cuenta.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_controller.js y order_row_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export class OrdersController extends Controller {
+  static targets = ["count"];
+
+  connect() {
+    this.rows = 0;
+  }
+
+  countRow() {
+    this.rows += 1;
+    this.countTarget.textContent = String(this.rows);
+  }
+}
+
+export class OrderRowController extends Controller {
+  connect() {
+    this.dispatch("connected");
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · pedidos.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;section data-controller="orders" data-action="order-row:connected-&gt;orders#countRow"&gt;
+  &lt;p&gt;Filas conectadas: &lt;span data-orders-target="count"&gt;0&lt;/span&gt;&lt;/p&gt;
+  &lt;p id="row-1" data-controller="order-row"&gt;#1042&lt;/p&gt;
+  &lt;p id="row-2" data-controller="order-row"&gt;#1043&lt;/p&gt;
+&lt;/section&gt;</code></pre>
+</div>
+<p>En el laboratorio cada clase vive en su fichero con <code>export default</code> y una línea de traza en <code>connect()</code>. Tres formas de registrar el mismo HTML, y al final un segundo <code>register</code> de <code>orders</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright (orden de connect y filas contadas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">before-start: {"log":["orders: connect","order-row row-1: connect","order-row row-2: connect"],"rows":"2"} errores=[]
+after-start-child-first: {"log":["order-row row-1: connect","order-row row-2: connect","orders: connect"],"rows":"0"} errores=[]
+after-start-parent-first: {"log":["orders: connect","order-row row-1: connect","order-row row-2: connect"],"rows":"2"} errores=[]
+registrar «orders» otra vez: {"log":["orders: disconnect","orders: connect"],"sameInstance":false,"rows":"2"}</code></pre>
+</div>
+<ul>
+  <li><strong>Registrar antes de que arranque la aplicación</strong> (justo después de <code>Application.start()</code>, que espera a que el DOM esté listo): da igual el orden de <code>register</code>, porque al arrancar Stimulus recorre el documento y conecta en <strong>orden del DOM</strong>, padre antes que hijos.</li>
+  <li><strong>Registrar con la aplicación ya arrancada</strong>, que es lo que pasa siempre con <code>import()</code> dinámico: cada <code>register</code> conecta en el acto. Si las filas llegan antes, emiten su evento cuando <code>orders</code> aún no existe y el contador se queda en 0: es la trampa de que <a href="st-eventos-y-comunicacion.html">los eventos no se guardan</a>, provocada por el orden de registro.</li>
+</ul>
+<p>Y un efecto más: registrar dos veces el mismo identificador no es inocuo. En la prueba, el segundo <code>register("orders", …)</code> llamó a <code>disconnect()</code> de la instancia viva (con la limpieza que viste en <a href="st-ciclo-de-vida.html">el ciclo de vida</a>) y creó otra nueva, que empezó con su estado en memoria a cero. Por eso el cargador perezoso lleva la cuenta de lo ya pedido.</p>
+
+<h2 id="mapa">
+            El mapa: identificadores, rutas y orden
+            <a href="#mapa" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/controller_paths.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const CONTROLLER_PATHS = Object.freeze({
+  orders: 'features/orders/orders_controller',
+  'order-row': 'features/orders/order_row_controller',
+  'stock-badge': 'features/stock/stock_badge_controller',
+  'csv-import': 'features/catalog/csv_import_controller',
+  broken: 'features/broken/broken_controller',
+});
+
+export const IMPORT_CLOSURES = Object.freeze({
+  'csv-import': ['core/money', 'features/catalog/csv_rows'],
+  'stock-badge': ['features/stock/stock_level'],
+});</code></pre>
+</div>
+<p>El orden de las claves no es decorativo: es el <strong>orden de registro</strong>. Los padres van antes que sus hijos y un controlador que prepara celdas va antes que el que las ordena. Que sea un objeto plano tiene otra ventaja: un test puede leerlo y comprobar que cada ruta existe y que cada <code>data-controller</code> de las plantillas tiene entrada, que es lo que hace el backoffice (lo verás en <a href="tj-tests-de-arquitectura.html">tests de arquitectura</a>). <code>IMPORT_CLOSURES</code> es la tabla de precarga; la explica la última sección.</p>
+
+<h2 id="cargador">
+            El cargador completo
+            <a href="#cargador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/application.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { CONTROLLER_PATHS, IMPORT_CLOSURES } from './controller_paths.js';
+
+const { Application } = window.Stimulus;
+const READY_CLASS = 'stimulus-ready';
+const REGISTRATION_ORDER = Object.keys(CONTROLLER_PATHS);
+
+const application = Application.start();
+const requested = new Set();
+
+const identifiersOf = (element) =&gt; (element.dataset.controller ?? '').trim().split(/\s+/).filter(Boolean);
+
+const identifiersIn = (root) =&gt; {
+  const nested = [...root.querySelectorAll('[data-controller]')];
+  const elements = root.matches('[data-controller]') ? [root, ...nested] : nested;
+
+  return elements.flatMap(identifiersOf);
+};
+
+const byRegistrationOrder = (left, right) =&gt; REGISTRATION_ORDER.indexOf(left) - REGISTRATION_ORDER.indexOf(right);
+
+const importController = (identifier) =&gt; {
+  const closure = IMPORT_CLOSURES[identifier] ?? [];
+  closure.forEach((path) =&gt; import(`./${path}.js`).catch(() =&gt; {}));
+
+  return import(`./${CONTROLLER_PATHS[identifier]}.js`);
+};
+
+async function registerControllers(identifiers) {
+  const pending = [...new Set(identifiers)]
+    .filter((identifier) =&gt; Object.hasOwn(CONTROLLER_PATHS, identifier) &amp;&amp; !requested.has(identifier))
+    .sort(byRegistrationOrder);
+  pending.forEach((identifier) =&gt; requested.add(identifier));
+
+  const modules = await Promise.allSettled(pending.map(importController));
+
+  modules.forEach((result, index) =&gt; {
+    const identifier = pending[index];
+
+    if (result.status === 'rejected') {
+      console.error(`No se pudo cargar el controlador «${identifier}»`, result.reason);
+      return;
+    }
+
+    application.register(identifier, result.value.default);
+  });
+}
+
+const identifiersInRecord = (record) =&gt; {
+  if (record.type === 'attributes') {
+    return identifiersOf(record.target);
+  }
+
+  return [...record.addedNodes]
+    .filter((node) =&gt; node.nodeType === Node.ELEMENT_NODE)
+    .flatMap(identifiersIn);
+};
+
+new MutationObserver((records) =&gt; registerControllers(records.flatMap(identifiersInRecord)))
+  .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-controller'] });
+
+export const ready = registerControllers(identifiersIn(document.documentElement))
+  .finally(() =&gt; document.documentElement.classList.add(READY_CLASS));
+
+export { application };</code></pre>
+</div>
+<p>Cuatro decisiones de este fichero merecen explicación, porque cada una evita un fallo que ya ha pasado.</p>
+<p><strong><code>identifiersIn</code> mira también la raíz.</strong> <code>querySelectorAll</code> busca entre los descendientes, nunca en el propio elemento. Cuando llega un fragmento cuyo nodo raíz es <code>&lt;p data-controller="stock-badge"&gt;</code>, la versión que solo usa <code>querySelectorAll</code> encontró 0 controladores; con <code>root.matches(…)</code>, uno.</p>
+<p><strong><code>requested</code> se marca antes de importar.</strong> El observador puede dispararse mientras el <code>import()</code> anterior sigue en vuelo; si se marcara al terminar, el mismo identificador se pediría dos veces y se registraría dos veces, con la desconexión que viste arriba.</p>
+<p><strong><code>Promise.allSettled</code>, no <code>Promise.all</code>.</strong> Con <code>all</code>, un solo módulo con un error de sintaxis rechaza la promesa entera y no se registra nada. Con <code>allSettled</code> cada resultado llega por separado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright (página con un controlador roto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">carga: {"readyClass":true,"registered":["orders","order-row","csv-import"],"log":["orders: connect","order-row row-1: connect","order-row row-2: connect","csv-import: connect"],"rows":"2","imported":"2","faulty":"sin conectar"}
+consola: ["error: No se pudo cargar el controlador «broken» SyntaxError: Unexpected token ';'"]</code></pre>
+</div>
+<p>El controlador roto se queda sin conectar y deja una traza clara; el resto de la página funciona. Y como <code>allSettled</code> devuelve los resultados <strong>en el orden de entrada</strong>, no en el de llegada por red, registrar recorriendo <code>modules</code> respeta el orden del mapa aunque el último módulo haya llegado el primero.</p>
+<p><strong>Los fallos no se reintentan solos.</strong> El identificador roto sigue en <code>requested</code>. Si se quitara, cada mutación del DOM volvería a pedir un módulo que va a fallar igual. Un error de sintaxis no se arregla reintentando; un fallo de red puntual, quizá, pero eso es una decisión explícita, no un efecto lateral del observador.</p>
+
+<h2 id="observer">
+            El HTML que llega después: MutationObserver
+            <a href="#observer" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Stimulus ya vigila el DOM: cuando aparece un elemento con un <code>data-controller</code> <strong>registrado</strong>, lo conecta solo. Lo que no sabe hacer es importar un módulo que nadie le ha dado. Ese hueco lo cubre el observador del cargador, con tres opciones:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Qué captura</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>childList: true, subtree: true</code></td><td>Nodos añadidos en cualquier punto: un fragmento pedido con <code>fetch</code>, una fila nueva, un panel lateral</td></tr>
+      <tr><td><code>attributes: true</code></td><td>Cambios de atributos en elementos que ya estaban</td></tr>
+      <tr><td><code>attributeFilter: ["data-controller"]</code></td><td>Limita lo anterior a ese atributo, para no despertar con cada clase o <code>aria-*</code> que cambie</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Las dos rutas, comprobadas: al pulsar «Cargar avisos», un <code>fetch</code> trae <code>&lt;p data-controller="stock-badge" data-stock-badge-units-value="3"&gt;</code>, el observador importa <strong>solo</strong> <code>stock_badge_controller.js</code> (y, en paralelo, el <code>stock_level.js</code> que necesita), lo registra, y el párrafo muestra «Quedan 3 unidades». Y al poner <code>data-controller="stock-badge"</code> con dos unidades en un elemento que ya existía, mostró «Quedan 2 unidades».</p>
+<p>El orden fino de los pasos tampoco es casual: cuando el fragmento entra, Stimulus ya ha anotado el elemento aunque no tenga módulo para él. Al llegar el <code>register</code>, lo conecta en el acto. No hace falta volver a insertar nada.</p>
+
+<h2 id="precarga">
+            La cascada de imports y cómo precargar su cierre
+            <a href="#precarga" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con módulos nativos, cada nivel de <code>import</code> estático es un viaje de ida y vuelta. Para el importador de CSV la cadena es <code>application.js → controller_paths.js → csv_import_controller.js → csv_rows.js → core/money.js</code>: cinco niveles en serie. Si el cargador sabe de antemano qué módulos necesita cada controlador (su <strong>cierre de imports</strong>), puede pedirlos todos a la vez con el controlador, y cuando el navegador los descubra en el árbol ya estarán en camino o en el mapa de módulos.</p>
+<p>Escribir esa tabla a mano no escala. Se genera recorriendo los <code>import</code> relativos. El script recibe la carpeta de los módulos (en el ejemplo, <code>assets/js</code>, donde viven <code>application.js</code> y el mapa) y el mapa de controladores en JSON:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · tools/import_closures.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { readFileSync } from "node:fs";
+import path from "node:path";
+
+const ROOT = path.resolve(process.argv[2]);
+const CONTROLLER_PATHS = JSON.parse(process.argv[3]);
+const STATIC_IMPORT = /^\s*import\s[^"']*["'](\.{1,2}\/[^"']+)["']/gm;
+
+const withoutExtension = (file) =&gt; path.relative(ROOT, file).replace(/\.js$/, "");
+
+function directImports(file) {
+  const source = readFileSync(file, "utf8");
+
+  return [...source.matchAll(STATIC_IMPORT)].map(([, specifier]) =&gt; path.resolve(path.dirname(file), specifier));
+}
+
+function closureOf(entry) {
+  const seen = new Set();
+  const pending = directImports(entry);
+
+  while (pending.length &gt; 0) {
+    const file = pending.pop();
+
+    if (seen.has(file)) {
+      continue;
+    }
+
+    seen.add(file);
+    pending.push(...directImports(file));
+  }
+
+  return [...seen].map(withoutExtension).sort();
+}
+
+const closures = Object.fromEntries(
+  Object.entries(CONTROLLER_PATHS)
+    .map(([identifier, modulePath]) =&gt; [identifier, closureOf(path.join(ROOT, `${modulePath}.js`))])
+    .filter(([, closure]) =&gt; closure.length &gt; 0),
+);
+
+console.log(JSON.stringify(closures, null, 2));</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · generar la tabla</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim \
+  node tools/import_closures.mjs assets/js \
+  '{"orders":"features/orders/orders_controller","csv-import":"features/catalog/csv_import_controller","stock-badge":"features/stock/stock_badge_controller"}'</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "csv-import": [
+    "core/money",
+    "features/catalog/csv_rows"
+  ],
+  "stock-badge": [
+    "features/stock/stock_level"
+  ]
+}</code></pre>
+</div>
+<p>Para medir la diferencia, Playwright retrasó 150 ms cada fichero de la carpeta (una red mediocre) y cronometró cuándo resolvía <code>ready</code>, con la tabla y con una variante que la vaciaba. Tres pasadas de cada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">latencia 150 ms por fichero, sin precarga: ready en 854, 874, 863 ms
+latencia 150 ms por fichero, con precarga: ready en 521, 543, 543 ms</code></pre>
+</div>
+<p>Unos 330 ms menos: los dos niveles que la precarga pone en paralelo. El backoffice guarda esa tabla en un fichero generado y tiene un test que recalcula el grafo y falla si el fichero no está al día, con un mensaje que dice cómo regenerarlo. Sin ese test, la tabla miente en cuanto alguien añade un <code>import</code>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">La URL tiene que ser idéntica, query incluida</p>
+<p>El navegador guarda los módulos por URL completa. En la prueba, <code>import("…/safe_url.js")</code> e <code>import("…/safe_url.js?v=2")</code> devolvieron <strong>dos módulos distintos</strong>; repetir la primera URL devolvió el mismo. Si precargas con <code>?version=…</code> y el árbol importa sin ella (o al revés), no precargas nada: evalúas el módulo dos veces, con dos copias de su estado. Por eso el backoffice pide cada controlador con la misma <code>?version=</code> que lleva <code>application.js</code>, y además emite un import map que reescribe las URL de los imports estáticos (lo viste en <a href="st-sin-bundler.html">Stimulus sin bundler</a>). Ojo con esa segunda parte: los import maps llegaron en Chrome 89, Firefox 108 y Safari 16.4, por encima del listón del propio backoffice (Chrome 80, Firefox 78, Safari 14.1) y del de la tienda (Chrome 98, Firefox 98, Safari 15.4). En esos navegadores el mapa se ignora y los imports estáticos se piden sin versión; si tu listón está por debajo, no confíes el versionado de los imports estáticos al mapa.</p>
+  </div>
+</div>
+<h2 id="ready">
+            La promesa ready y la clase de listo
+            <a href="#ready" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El cargador exporta <code>ready</code>, que se cumple cuando la primera tanda está registrada, haya fallado algo o no (<code>finally</code>). Sirve para dos cosas. Una clase <code>stimulus-ready</code> en <code>&lt;html&gt;</code> permite que el CSS oculte un indicador de carga o desactive botones hasta que tienen comportamiento, en lugar de dejar al usuario pulsar en un botón muerto. Y los scripts que necesitan la aplicación (otro módulo, una prueba de Playwright) pueden esperarla con <code>await ready</code> en vez de adivinar con temporizadores.</p>
+
+<h2 id="trampas">
+            Trampas del registro perezoso
+            <a href="#trampas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+  <li><strong>Suponer que el orden del DOM manda.</strong> Solo manda si registras antes de que arranque la aplicación. Con <code>import()</code> dinámico, el orden es el de tus <code>register</code>.</li>
+  <li><strong>Registrar dos veces.</strong> Desconecta las instancias vivas y crea otras con el estado a cero.</li>
+  <li><strong>Buscar solo con <code>querySelectorAll</code>.</strong> Se salta el nodo raíz del fragmento, justo el caso más común.</li>
+  <li><strong><code>Promise.all</code> en el arranque.</strong> Un controlador roto deja la página entera sin comportamiento.</li>
+  <li><strong>Olvidar <code>attributeFilter</code>.</strong> El observador se despierta con cada clase que cambie la interfaz.</li>
+  <li><strong>Precargar con una URL distinta a la del árbol.</strong> Duplica el módulo en vez de adelantarlo.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Comprobado con Stimulus 3.2.2 (UMD de <code>dist/</code>), Chromium 159 vía Playwright 1.65.1 y Node 26.15.0. El recorrido <code>register → load → loadDefinition → connectModule</code> es interno y no está documentado: revísalo al cambiar de versión mayor. Las cifras de tiempo dependen de la latencia simulada; la diferencia relativa es lo que importa.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Registro perezoso cuando…</h4>
+    <ul>
+      <li>Tienes decenas o cientos de controladores y cada página usa unos pocos</li>
+      <li>Cargas módulos nativos sin bundler y cada <code>import</code> es una petición</li>
+      <li>Llega HTML del servidor después de la carga (fragmentos, paneles, filas)</li>
+      <li>Puedes mantener el mapa y su tabla de precarga vigilados por un test</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Registra todo de golpe cuando…</h4>
+    <ul>
+      <li>Son pocos controladores: el cargador cuesta más de lo que ahorra</li>
+      <li>Usas un bundler que ya empaqueta y parte el código por rutas</li>
+      <li>Te importa que todo conecte en orden del DOM sin pensar en ello</li>
+      <li>No vas a escribir los tests que mantienen el mapa honesto</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un mapa <code>identificador → ruta</code> ordenado por dependencias decide qué se importa y en qué orden se registra.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Escanea el DOM inicial incluyendo la raíz de cada nodo, marca lo pedido antes de importar y usa <code>Promise.allSettled</code> para que un módulo roto no tumbe la página.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un <code>MutationObserver</code> con <code>childList</code>, <code>subtree</code> y <code>attributeFilter: ["data-controller"]</code> cubre el HTML que llega después.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Precargar el cierre de imports elimina niveles de la cascada (unos 330 ms con 150 ms de latencia por fichero), siempre con la misma URL que usa el árbol.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Exporta una promesa <code>ready</code> y marca <code>&lt;html&gt;</code> cuando la primera tanda está lista.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-eventos-y-comunicacion.html">
+              <small>← Anterior</small>
+              <b>Eventos y comunicación entre controladores</b>
+            </a>
+            <a href="st-renderizar-con-template.html" class="next">
+              <small>Siguiente →</small>
+              <b>Renderizar con template: textContent, estados y confirmaciones</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

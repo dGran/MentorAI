@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sacar la lógica del controlador: funciones puras y estado inmutable — MentorAI</title>
+    <meta name="description" content="Cómo extraer las decisiones de un controlador de frontend a funciones puras que se prueban sin DOM, con estado inmutable, transiciones withX/withoutX y tablas de casos. Es donde vive la mayoría de la suite." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Sacar la lógica del controlador: funciones puras y estado inmutable</h1>
+        <p class="tutorial-hero__lead">
+          Un controlador que filtra, ordena y pinta a la vez solo se puede probar con un DOM y un framework. Saca las decisiones a funciones puras y el controlador se queda en tres líneas por acción, mientras la lógica se prueba con importar y afirmar. En un backoffice real, así son 431 de sus 1.122 ficheros de test.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            25 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#sintoma">El síntoma: lógica que solo existe dentro del DOM</a></li>
+            <li><a href="#extraer">Extraer: las decisiones salen, el DOM se queda</a></li>
+            <li><a href="#estado">El estado como valor: transiciones withX y withoutX</a></li>
+            <li><a href="#controlador-delgado">El controlador que queda</a></li>
+            <li><a href="#tablas">Tablas de casos: una fila, un test</a></li>
+            <li><a href="#secuencias">Secuencias: el ciclo de ordenación</a></li>
+            <li><a href="#inmutabilidad">Comprobar que nada se muta</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="tj-node-test.html">el runner montado</a>, toca decidir qué probar y cómo. La respuesta de este curso empieza por no necesitar DOM: la tabla de pedidos del panel decide qué pedidos se ven y en qué orden, y esa decisión no tiene nada de navegador. Si la sacas del controlador, se prueba como cualquier función.</p>
+<h2 id="sintoma">
+            El síntoma: lógica que solo existe dentro del DOM
+            <a href="#sintoma" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La primera versión del controlador de la tabla de pedidos suele parecerse a esta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · orders_controller.js, antes</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['row', 'status', 'search'];
+
+  filter() {
+    const statuses = this.statusTargets.filter((box) =&gt; box.checked).map((box) =&gt; box.value);
+    const query = this.searchTarget.value.trim().toLowerCase();
+
+    this.rowTargets.forEach((row) =&gt; {
+      const matchesStatus = statuses.length === 0 || statuses.includes(row.dataset.orderStatus);
+      const matchesQuery = row.textContent.toLowerCase().includes(query);
+      row.hidden = !(matchesStatus &amp;&amp; matchesQuery);
+    });
+  }
+}</code></pre>
+</div>
+<p>Funciona, y es imposible de probar sin montar el HTML entero con Stimulus. Mira dónde vive cada cosa:</p>
+<ul>
+  <li><strong>El estado está repartido por el DOM.</strong> Qué estados están marcados se lee de los checkboxes; la búsqueda, del input; los datos de cada pedido, de atributos y del texto de la fila.</li>
+  <li><strong>La regla está mezclada con la lectura.</strong> «Un pedido se ve si su estado está entre los marcados y su texto contiene la búsqueda» solo se puede ejercitar fabricando checkboxes, un input y filas.</li>
+  <li><strong>Los defectos se esconden.</strong> Buscar «inigo» no encuentra a «Íñigo», y buscar «12» encuentra el pedido #1012 pero también cualquiera cuyo total empiece por 12 €, porque se busca en el texto entero de la fila. Para descubrirlo hay que montar la pantalla.</li>
+</ul>
+<h2 id="extraer">
+            Extraer: las decisiones salen, el DOM se queda
+            <a href="#extraer" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La regla para partir es una sola: <strong>lo que decide sale; lo que lee o pinta el DOM se queda</strong>. Aplicada a la tabla de pedidos:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Sale a funciones puras</th><th>Se queda en el controlador</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Qué estados están activos y cómo cambian</td><td>Leer qué checkbox se pulsó y su parámetro</td></tr>
+      <tr><td>Normalizar la búsqueda (tildes, mayúsculas, espacios)</td><td>Leer el valor del input</td></tr>
+      <tr><td>El ciclo de ordenación de una columna</td><td>Saber qué cabecera se pulsó</td></tr>
+      <tr><td>Qué pedidos se ven y en qué orden</td><td>Ocultar, mostrar y reordenar las filas</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El estado de la tabla pasa a ser <strong>un valor</strong>: un objeto plano con los estados activos, la búsqueda y la ordenación. Ya no hace falta leerlo del DOM; el controlador lo guarda y el DOM se convierte en su reflejo.</p>
+<h2 id="estado">
+            El estado como valor: transiciones withX y withoutX
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_view.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const SORT_DIRECTIONS = Object.freeze({ ASCENDING: 'asc', DESCENDING: 'desc' });
+
+const UNSORTED = Object.freeze({ column: null, direction: null });
+const COLLATOR = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
+export function initialView() {
+  return { statuses: [], query: '', sort: UNSORTED };
+}
+
+export function withStatus(view, status) {
+  if (view.statuses.includes(status)) return view;
+
+  return { ...view, statuses: [...view.statuses, status] };
+}
+
+export function withoutStatus(view, status) {
+  return { ...view, statuses: view.statuses.filter((current) =&gt; current !== status) };
+}
+
+export function withQuery(view, query) {
+  return { ...view, query: query.trim() };
+}
+
+export function withSortBy(view, column) {
+  return { ...view, sort: nextSort(view.sort, column) };
+}
+
+export function visibleOrders(orders, view) {
+  const matching = orders.filter((order) =&gt; matchesStatus(order, view) &amp;&amp; matchesQuery(order, view));
+
+  return sortOrders(matching, view.sort);
+}
+
+function nextSort(sort, column) {
+  if (sort.column !== column) return { column, direction: SORT_DIRECTIONS.ASCENDING };
+
+  if (sort.direction === SORT_DIRECTIONS.ASCENDING) return { column, direction: SORT_DIRECTIONS.DESCENDING };
+
+  return UNSORTED;
+}
+
+function matchesStatus(order, { statuses }) {
+  return statuses.length === 0 || statuses.includes(order.status);
+}
+
+function matchesQuery(order, { query }) {
+  const needle = normalize(query);
+
+  return [String(order.id), order.customer].some((field) =&gt; normalize(field).includes(needle));
+}
+
+function sortOrders(orders, { column, direction }) {
+  if (!column) return orders;
+
+  const factor = direction === SORT_DIRECTIONS.DESCENDING ? -1 : 1;
+
+  return [...orders].sort((left, right) =&gt; compareValues(left[column], right[column]) * factor);
+}
+
+function compareValues(left, right) {
+  if (typeof left === 'number') return left - right;
+
+  return COLLATOR.compare(left, right);
+}
+
+function normalize(text) {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+}</code></pre>
+</div>
+<p>Cada transición recibe una vista y devuelve otra. Las convenciones que hacen fácil leer y probar este módulo:</p>
+<ul>
+  <li><strong><code>withX</code> y <code>withoutX</code>.</strong> El nombre dice qué cambia, y la pareja dice que una deshace la otra. Es el vocabulario que usa el backoffice real en sus borradores de estado, y se lee bien en el controlador: <code>withStatus(vista, 'paid')</code>.</li>
+  <li><strong>Copias con <em>spread</em>, nunca mutación.</strong> <code>{ ...view, statuses: [...] }</code> deja la vista anterior intacta. Esto permite comparar «antes» y «después», deshacer, y que un test no contamine al siguiente.</li>
+  <li><strong>La misma vista si nada cambia.</strong> <code>withStatus</code> con un estado que ya estaba devuelve el mismo objeto. El controlador puede saltarse el repintado con un simple <code>===</code>.</li>
+  <li><strong>Solo se exporta lo que usa el controlador.</strong> <code>nextSort</code>, <code>matchesQuery</code> o <code>normalize</code> son privados y se prueban a través de <code>visibleOrders</code> y <code>withSortBy</code>. Si mañana cambias cómo se normaliza, ningún test se rompe salvo que cambie el comportamiento.</li>
+  <li><strong>Constantes con nombre.</strong> <code>SORT_DIRECTIONS</code> congelado, el colador de idioma en una constante, sin cadenas sueltas por el código.</li>
+</ul>
+<p>Dos detalles de la búsqueda que antes estaban rotos: <code>normalize('NFD')</code> separa cada letra de su tilde y la expresión <code>\p{Diacritic}</code> las borra, así que «Íñigo» y «inigo» coinciden. Y la búsqueda mira solo el número de pedido y el cliente, no el texto entero de la fila.</p>
+<h2 id="controlador-delgado">
+            El controlador que queda
+            <a href="#controlador-delgado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/orders_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { initialView, withStatus, withoutStatus, withQuery, withSortBy, visibleOrders } from './orders_view.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['row'];
+  static values = { orders: Array };
+
+  connect() {
+    this.ordersView = initialView();
+    this.repaint();
+  }
+
+  toggleStatus({ target, params: { status } }) {
+    this.ordersView = target.checked ? withStatus(this.ordersView, status) : withoutStatus(this.ordersView, status);
+    this.repaint();
+  }
+
+  search({ target }) {
+    this.ordersView = withQuery(this.ordersView, target.value);
+    this.repaint();
+  }
+
+  sortBy({ params: { column } }) {
+    this.ordersView = withSortBy(this.ordersView, column);
+    this.repaint();
+  }
+
+  repaint() {
+    const rowsById = new Map(this.rowTargets.map((row) =&gt; [row.dataset.orderId, row]));
+    this.rowTargets.forEach((row) =&gt; { row.hidden = true; });
+
+    for (const order of visibleOrders(this.ordersValue, this.ordersView)) {
+      const row = rowsById.get(String(order.id));
+      row.hidden = false;
+      row.parentElement.append(row);
+    }
+  }
+}</code></pre>
+</div>
+<p>Cada acción hace tres cosas: traducir el evento a una transición, guardar la vista nueva y repintar. No hay ni un <code>if</code> sobre pedidos. Este controlador se probó con Stimulus 3.2.2 en Chromium: marcar «Pagados» deja dos filas, pulsar la cabecera del total las ordena de menor a mayor, y buscar «inigo» encuentra a Íñigo (el pedido #1044).</p>
+<p>Lo que queda en el controlador (que <code>repaint</code> oculte y reordene filas) se prueba con un DOM, como verás en <a href="tj-dom-minimo.html">el DOM mínimo</a> y en <a href="tj-montar-controladores.html">montar controladores</a>. Pero ahora es poco, y no decide nada.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Qué hacía el backoffice real</p>
+    <p>El patrón no es exclusivo de tablas. El backoffice de unos 320 controladores tiene un módulo hermano de funciones puras junto a cada controlador con lógica (<code>orden.js</code> junto a <code>orden_controller.js</code>), estados que son borradores inmutables transformados con <code>withX</code>/<code>withoutX</code> y agrupados por responsabilidad, y 431 ficheros de test que solo importan funciones y afirman sobre lo que devuelven. Es la capa más grande de su suite. Cómo partir controladores grandes en piezas lo cuenta <a href="st-controladores-delgados.html">controladores delgados</a>, en el curso de Stimulus.</p>
+  </div>
+</div>
+<h2 id="tablas">
+            Tablas de casos: una fila, un test
+            <a href="#tablas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La búsqueda tiene varios comportamientos que comparten forma: una consulta entra, una lista de números de pedido sale. En vez de cuatro tests casi iguales, una tabla y un bucle que crea <strong>un <code>test()</code> por fila</strong>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/orders_view.test.mjs (cabecera)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { initialView, withStatus, withoutStatus, withQuery, withSortBy, visibleOrders } from '#app/features/orders/orders_view.js';
+import { deepFreeze } from '../../support/deep-freeze.mjs';
+
+const ORDERS = deepFreeze([
+  { id: 1044, customer: 'Íñigo Sáez', status: 'paid', total: 4590 },
+  { id: 1043, customer: 'Óscar Núñez', status: 'shipped', total: 12900 },
+  { id: 1042, customer: 'Lucía Martín', status: 'paid', total: 990 },
+]);
+
+const ids = (orders) =&gt; orders.map((order) =&gt; order.id);</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/orders_view.test.mjs (búsqueda)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const SEARCHES = [
+  { query: '1043', expected: [1043], behaviour: 'encuentra el pedido por su número' },
+  { query: 'INIGO', expected: [1044], behaviour: 'encuentra al cliente sin tildes ni mayúsculas' },
+  { query: ' lucía ', expected: [1042], behaviour: 'ignora los espacios de los bordes' },
+  { query: 'devuelto', expected: [], behaviour: 'no enseña nada si nadie coincide' },
+];
+
+for (const { query, expected, behaviour } of SEARCHES) {
+  test(`buscar «${query}» ${behaviour}`, () =&gt; {
+    const view = withQuery(initialView(), query);
+
+    assert.deepEqual(ids(visibleOrders(ORDERS, view)), expected);
+  });
+}</code></pre>
+</div>
+<p>Que cada fila sea su propio test importa por tres razones. Si falla la de las tildes, la salida dice «buscar «INIGO» encuentra al cliente sin tildes ni mayúsculas», no «la búsqueda falla». Las demás filas siguen ejecutándose. Y puedes lanzar solo esa con <code>--test-name-pattern=tildes</code>. Un único test con un <code>for</code> dentro pierde las tres cosas: se para en la primera fila rota y no dice cuál era.</p>
+<p>La columna <code>behaviour</code> no es decorativa: obliga a escribir el porqué de cada fila. Una fila que no sabes nombrar suele ser una fila que sobra.</p>
+<p>El carrito con cupones es el caso de libro para una tabla, porque las reglas de dinero tienen bordes: por debajo del mínimo, justo en el mínimo, redondeos, descuentos mayores que el subtotal.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const COUPON_KINDS = Object.freeze({ PERCENT: 'percent', FIXED: 'fixed' });
+
+const PERCENT_BASE = 100;
+
+export function emptyCart() {
+  return { lines: [], coupon: null };
+}
+
+export function withLine(cart, product, quantity) {
+  if (quantity &lt;= 0) return withoutLine(cart, product.sku);
+
+  const line = { sku: product.sku, unitPrice: product.unitPrice, quantity };
+  const isInCart = cart.lines.some((current) =&gt; current.sku === product.sku);
+
+  if (!isInCart) return { ...cart, lines: [...cart.lines, line] };
+
+  return { ...cart, lines: cart.lines.map((current) =&gt; (current.sku === product.sku ? line : current)) };
+}
+
+export function withoutLine(cart, sku) {
+  return { ...cart, lines: cart.lines.filter((line) =&gt; line.sku !== sku) };
+}
+
+export function withCoupon(cart, coupon) {
+  return { ...cart, coupon };
+}
+
+export function withoutCoupon(cart) {
+  return { ...cart, coupon: null };
+}
+
+export function cartTotals({ lines, coupon }) {
+  const subtotal = lines.reduce((sum, line) =&gt; sum + line.unitPrice * line.quantity, 0);
+  const discount = couponDiscount(coupon, subtotal);
+
+  return { subtotal, discount, total: subtotal - discount };
+}
+
+function couponDiscount(coupon, subtotal) {
+  if (!coupon || subtotal &lt; coupon.minimumSubtotal) return 0;
+
+  if (coupon.kind === COUPON_KINDS.PERCENT) return Math.round((subtotal * coupon.amount) / PERCENT_BASE);
+
+  return Math.min(coupon.amount, subtotal);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/cart.test.mjs (cabecera)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { COUPON_KINDS, emptyCart, withLine, withoutLine, withCoupon, withoutCoupon, cartTotals } from '#app/features/cart/cart.js';
+import { deepFreeze } from '../../support/deep-freeze.mjs';
+
+const MUG = { sku: 'TAZA-01', unitPrice: 1250 };
+const SHIRT = { sku: 'CAMI-03', unitPrice: 1990 };
+const NOTEBOOK = { sku: 'LIBR-05', unitPrice: 1995 };
+const SUMMER = { code: 'VERANO10', kind: COUPON_KINDS.PERCENT, amount: 10, minimumSubtotal: 1500 };
+const WELCOME = { code: 'BIENVENIDA', kind: COUPON_KINDS.FIXED, amount: 500, minimumSubtotal: 0 };
+
+const cartWith = (...lines) =&gt; deepFreeze(lines.reduce((cart, [product, quantity]) =&gt; withLine(cart, product, quantity), emptyCart()));</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/cart.test.mjs (totales)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const TOTALS = [
+  { name: 'sin cupón no hay descuento', lines: [[MUG, 2]], coupon: null, expected: { subtotal: 2500, discount: 0, total: 2500 } },
+  { name: 'un porcentaje se calcula sobre el subtotal', lines: [[MUG, 2]], coupon: SUMMER, expected: { subtotal: 2500, discount: 250, total: 2250 } },
+  { name: 'un porcentaje redondea al céntimo más cercano', lines: [[NOTEBOOK, 1]], coupon: SUMMER, expected: { subtotal: 1995, discount: 200, total: 1795 } },
+  { name: 'un porcentaje no se aplica por debajo del mínimo', lines: [[MUG, 1]], coupon: SUMMER, expected: { subtotal: 1250, discount: 0, total: 1250 } },
+  { name: 'un importe fijo no se aplica por debajo del mínimo', lines: [[SHIRT, 1]], coupon: { ...WELCOME, minimumSubtotal: 3000 }, expected: { subtotal: 1990, discount: 0, total: 1990 } },
+  { name: 'un importe fijo se aplica justo en el mínimo', lines: [[MUG, 1], [SHIRT, 1]], coupon: { ...WELCOME, minimumSubtotal: 3240 }, expected: { subtotal: 3240, discount: 500, total: 2740 } },
+  { name: 'un importe fijo nunca deja el total en negativo', lines: [[MUG, 1]], coupon: { ...WELCOME, amount: 5000 }, expected: { subtotal: 1250, discount: 1250, total: 0 } },
+];
+
+for (const { name, lines, coupon, expected } of TOTALS) {
+  test(name, () =&gt; {
+    const cart = withCoupon(cartWith(...lines), coupon);
+
+    assert.deepEqual(cartTotals(cart), expected);
+  });
+}</code></pre>
+</div>
+<p>Los importes van en céntimos enteros, nunca en euros con decimales: <code>0.1 + 0.2</code> no es <code>0.3</code> en coma flotante, y un test de dinero que compara decimales acaba con tolerancias que esconden errores. El formato a euros se hace al pintar, con el <code>formatEuros</code> de <a href="tj-node-test.html">la lección anterior</a>.</p>
+<h2 id="secuencias">
+            Secuencias: el ciclo de ordenación
+            <a href="#secuencias" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Algunas reglas no son una entrada y una salida, sino una secuencia. La ordenación de una columna recorre ascendente, descendente y sin ordenar, y vuelve a empezar. El test aplica la transición cuatro veces y afirma la secuencia entera de una vez:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/orders_view.test.mjs (ordenación)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('pulsar la misma columna ordena ascendente, descendente y vuelve al orden de llegada', () =&gt; {
+  const steps = [];
+  let view = initialView();
+
+  for (let click = 0; click &lt; 4; click += 1) {
+    view = withSortBy(view, 'total');
+    steps.push([view.sort.direction, ids(visibleOrders(ORDERS, view))]);
+  }
+
+  assert.deepEqual(steps, [
+    ['asc', [1042, 1044, 1043]],
+    ['desc', [1043, 1044, 1042]],
+    [null, [1044, 1043, 1042]],
+    ['asc', [1042, 1044, 1043]],
+  ]);
+});</code></pre>
+</div>
+<p>Afirmar la lista de pasos completa con un solo <code>deepEqual</code>, en vez de cuatro <code>equal</code> sueltos, tiene una ventaja cuando falla: el diff enseña la secuencia entera, esperada y real, y ves de un vistazo en qué clic se torció. El backoffice real prueba su ciclo de ordenación de la misma forma, aplicando la transición una y otra vez sobre un estado neutro, y la idea de afirmar el resultado entero reaparece en <a href="tj-tests-de-arquitectura.html">los tests de arquitectura</a> con <code>deepEqual(violaciones, [])</code>.</p>
+<h2 id="inmutabilidad">
+            Comprobar que nada se muta
+            <a href="#inmutabilidad" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Que las transiciones no muten la entrada es una promesa del módulo, y una promesa se prueba. La forma más barata es <strong>congelar la entrada</strong> en profundidad: en un módulo ES (siempre en modo estricto), escribir en un objeto congelado lanza <code>TypeError</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/deep-freeze.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function deepFreeze(value) {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return value;
+
+  Object.values(value).forEach(deepFreeze);
+
+  return Object.freeze(value);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/orders_view.test.mjs (inmutabilidad)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('ninguna transición toca la vista que recibe', () =&gt; {
+  const view = deepFreeze(initialView());
+
+  assert.doesNotThrow(() =&gt; withSortBy(withQuery(withoutStatus(withStatus(view, 'paid'), 'paid'), 'lucía'), 'total'));
+});</code></pre>
+</div>
+<p>Los datos de prueba también se congelan (<code>ORDERS</code> y los carritos de <code>cartWith</code>), así que cualquier test que pase por una función que mute revienta, no solo este. Si alguien reescribe <code>withStatus</code> con un <code>push</code>, el fallo es inmediato:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · una withStatus que muta</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ ninguna transición toca la vista que recibe (0.738337ms)
+  AssertionError [ERR_ASSERTION]: Got unwanted exception.
+  Actual message: "Cannot add property 0, object is not extensible"</code></pre>
+</div>
+<p>Sin el congelado, ese <code>push</code> pasaría todos los tests de filtrado y aparecería semanas después como «el filtro se queda pegado al volver atrás».</p>
+<p>La suite completa del módulo y del carrito, 21 tests, corre en unos 200 ms contando el arranque de Node:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/features/orders/orders_view.test.mjs test/features/cart/cart.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ cambiar la cantidad de una línea la deja en su sitio (1.136589ms)
+✔ poner una cantidad a cero quita la línea, igual que withoutLine (0.236877ms)
+✔ quitar el cupón deja el carrito como estaba antes de ponerlo (0.074501ms)
+✔ sin cupón no hay descuento (0.090959ms)
+✔ un porcentaje se calcula sobre el subtotal (0.043417ms)
+✔ un porcentaje redondea al céntimo más cercano (0.041708ms)
+✔ un porcentaje no se aplica por debajo del mínimo (0.039417ms)
+✔ un importe fijo no se aplica por debajo del mínimo (0.038125ms)
+✔ un importe fijo se aplica justo en el mínimo (0.149501ms)
+✔ un importe fijo nunca deja el total en negativo (0.105542ms)
+✔ la vista inicial enseña todos los pedidos en el orden en que llegan (1.133047ms)
+✔ filtrar por estado deja solo los pedidos de ese estado (0.131876ms)
+✔ quitar el último estado vuelve a enseñarlo todo (0.15225ms)
+✔ añadir un estado que ya estaba devuelve la misma vista (0.045958ms)
+✔ buscar «1043» encuentra el pedido por su número (0.308251ms)
+✔ buscar «INIGO» encuentra al cliente sin tildes ni mayúsculas (0.04325ms)
+✔ buscar « lucía » ignora los espacios de los bordes (0.050625ms)
+✔ buscar «devuelto» no enseña nada si nadie coincide (0.613336ms)
+✔ pulsar la misma columna ordena ascendente, descendente y vuelve al orden de llegada (0.200876ms)
+✔ pulsar otra columna empieza de nuevo en ascendente (0.135668ms)
+✔ ninguna transición toca la vista que recibe (0.118209ms)
+ℹ tests 21</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al extraer lógica</p>
+    <p><strong>Probar los helpers privados.</strong> Exportar <code>normalize</code> solo para probarlo ata el test a la implementación. Pruébalo a través de la búsqueda.</p>
+    <p><strong>Calcular el esperado con la misma fórmula.</strong> <code>expected: Math.round(subtotal * 10 / 100)</code> repite el código bajo prueba, errores incluidos. Escribe el número: <code>250</code>.</p>
+    <p><strong>Meter el reloj o el azar dentro.</strong> Una función que llama a <code>Date.now()</code> deja de ser pura. Recibe la fecha como parámetro; cómo fijarla en los tests lo ves en <a href="tj-asincronia-y-tiempo.html">asincronía y tiempo</a>.</p>
+    <p><strong>Llevarse el DOM puesto.</strong> Si la función pura recibe un elemento para «leer solo un atributo», ya no es pura. Pásale el valor.</p>
+    <p><strong>Dobles de funciones puras.</strong> No hay nada que falsear en <code>visibleOrders</code>: es rápida y determinista. Los <a href="test-doubles.html">dobles</a> se reservan para lo que sale del proceso: red, reloj, diálogos.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Extrae a funciones puras cuando…</h4>
+    <ul>
+      <li>El controlador decide algo: filtrar, ordenar, calcular, validar, transformar datos del servidor</li>
+      <li>La regla tiene bordes que merecen una tabla de casos (dinero, fechas, límites)</li>
+      <li>El estado se lee del DOM en varios sitios y nadie sabe cuál manda</li>
+      <li>Vas a reutilizar la regla en otra pantalla</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No compensa cuando…</h4>
+    <ul>
+      <li>El controlador solo alterna una clase o un atributo: no hay decisión que extraer</li>
+      <li>La «lógica» es una llamada a una API del navegador (copiar al portapapeles, abrir un diálogo)</li>
+      <li>Extraer obligaría a pasar media docena de elementos como parámetros: la frontera está mal elegida</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Lo que decide sale del controlador a funciones puras; lo que lee o pinta el DOM se queda.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El estado es un valor: transiciones <code>withX</code>/<code>withoutX</code> que devuelven copias, o el mismo objeto si nada cambia.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Exporta solo lo que usa el controlador y prueba los helpers a través de ello.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Tablas de casos con un <code>test()</code> por fila y una columna que nombra el porqué; secuencias afirmadas enteras con un <code>deepEqual</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Congela entradas y datos de prueba con un <code>deepFreeze</code>: cualquier mutación revienta en el acto.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Dinero en céntimos enteros y formato solo al pintar; reloj y azar, como parámetros.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-node-test.html">
+              <small>← Anterior</small>
+              <b>node --test a fondo: el runner que ya tienes instalado</b>
+            </a>
+            <a href="tj-dom-minimo.html" class="next">
+              <small>Siguiente →</small>
+              <b>Un DOM mínimo hecho a mano: lo justo para probar sin navegador</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
