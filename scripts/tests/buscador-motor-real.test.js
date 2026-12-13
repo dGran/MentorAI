@@ -12,7 +12,22 @@ const run = (query) => searchIn(site, query);
 const MAXIMUM_MILLISECONDS_PER_QUERY = 50;
 const RUNS_PER_QUERY = 3;
 const TOP_RESULTS = 10;
-const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes", "x", "c", "s"];
+const MEASURED_QUERIES = [
+  "docker",
+  "cómo funciona un índice",
+  "sql",
+  "contenedores",
+  "C#",
+  "postgr",
+  "docker kubernetes",
+  "x",
+  "c",
+  "s",
+  "sql c",
+  "CI/C/D",
+  "CI/C",
+  "contenedor c",
+];
 
 const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
 const metadataOf = (item) =>
@@ -137,10 +152,14 @@ test(`a query over the whole index, with its fragments, takes less than ${MAXIMU
 
     return performance.now() - start;
   };
-  const timings = MEASURED_QUERIES.map((query) => Math.min(...Array.from({ length: RUNS_PER_QUERY }, () => timeOf(query))));
-  const slowest = Math.max(...timings);
+  const timings = MEASURED_QUERIES.map((query) => ({
+    query,
+    milliseconds: Math.min(...Array.from({ length: RUNS_PER_QUERY }, () => timeOf(query))),
+  }));
+  const slowest = timings.reduce((one, other) => (other.milliseconds > one.milliseconds ? other : one));
+  const report = `«${slowest.query}» ${slowest.milliseconds.toFixed(1)} ms`;
 
   context.diagnostic(`first query, with the one-time preparation of the index: ${preparation.toFixed(1)} ms`);
-  context.diagnostic(`slowest of ${timings.length} queries, best of ${RUNS_PER_QUERY} runs each: ${slowest.toFixed(1)} ms`);
-  assert.ok(slowest < MAXIMUM_MILLISECONDS_PER_QUERY, `${slowest.toFixed(1)} ms`);
+  context.diagnostic(`slowest of ${timings.length} queries, best of ${RUNS_PER_QUERY} runs each: ${report}`);
+  assert.ok(slowest.milliseconds < MAXIMUM_MILLISECONDS_PER_QUERY, report);
 });
