@@ -116,7 +116,8 @@ en alguna ruta de `paths.js`. Hoy **ningún curso queda fuera de una ruta**.
 
 - **Buscar dentro del contenido.** El índice full-text (~3 MB) no se carga con
   la página: se inyecta la primera vez que escribes en un buscador. Los
-  resultados del inicio muestran el fragmento con la coincidencia resaltada.
+  resultados de la paleta de búsqueda (`/` o Ctrl K, también desde el botón del
+  inicio) muestran el fragmento con la coincidencia resaltada.
 - **Leer sin conexión.** Descarga toda la academia desde `offline.html` y
   funciona en un avión, con el buscador incluido.
 - **Evaluarse.** Examen por curso, comprobaciones de dos o tres preguntas al

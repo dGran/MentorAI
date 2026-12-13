@@ -2,12 +2,8 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
 
-const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
-const MODULES_IN_PAGE_ORDER = ["ui-text.js", "ui-icons.js", "search.js", "search-engine.js", "home.js"];
+const { loadSearchWith, searchIn } = require("./buscador-sitio.js");
 
 const TUTORIALS = [
   {
@@ -142,129 +138,62 @@ const CONTENT_INDEX = {
   "proximo-supabase": "contenido de supabase que aun no se publica",
 };
 
-function fakeElement() {
-  return { hidden: true, innerHTML: "", textContent: "", value: "", addEventListener() {} };
-}
+const DATA = { tutorials: TUTORIALS, courses: COURSES, paths: PATHS };
 
-function loadHome({ withContentIndex }) {
-  const elements = {};
-  const sandbox = {
-    console,
-    location: { pathname: "/index.html" },
-    ACADEMIA_TUTORIALS: TUTORIALS,
-    MENTORAI_COURSES: COURSES,
-    MENTORAI_PATHS: PATHS,
-    document: {
-      getElementById: (id) => (elements[id] ??= fakeElement()),
-      createElement: () => fakeElement(),
-    },
-  };
-  sandbox.window = sandbox;
+const loadSite = ({ withContentIndex = true } = {}) => loadSearchWith({ ...DATA, index: withContentIndex ? CONTENT_INDEX : null });
 
-  if (withContentIndex) sandbox.MENTORAI_SEARCH = CONTENT_INDEX;
+const search = (query, options) => searchIn(loadSite(options), query);
 
-  vm.createContext(sandbox);
-
-  for (const file of MODULES_IN_PAGE_ORDER) {
-    const source = path.join(MODULES, file);
-
-    if (fs.existsSync(source)) vm.runInContext(fs.readFileSync(source, "utf8"), sandbox);
-  }
-
-  return { MentorAI: sandbox.MentorAI, elements };
-}
-
-function search(query, { withContentIndex = true } = {}) {
-  const { MentorAI, elements } = loadHome({ withContentIndex });
-  const listeners = [];
-
-  elements["home-search"] = { ...fakeElement(), value: query, addEventListener: (event, listener) => listeners.push(listener) };
-  MentorAI.Home.initSearch();
-  listeners[0]();
-
-  const results = elements["home-results"];
-  const hrefs = [...results.innerHTML.matchAll(/class="mini-card" href="([^"]+)"/g)].map((match) => match[1]);
-
-  return { hrefs, status: elements["home-search-status"].textContent, html: results.innerHTML };
-}
-
+const NOTHING = { paths: [], courses: [], tutorials: [] };
 const REFERENCE_QUERIES = [
   {
     query: "supabase",
-    expected: [
-      "rutas.html#ruta-construir-un-servicio",
-      "curso.html?slug=supabase",
-      "tutorials/sb-rls.html",
-      "tutorials/sec-autorizacion.html",
-    ],
+    expected: { paths: ["construir-un-servicio"], courses: ["supabase"], tutorials: ["sb-rls", "sec-autorizacion"] },
   },
-  { query: "rls", expected: ["curso.html?slug=supabase", "tutorials/sb-rls.html"] },
+  { query: "rls", expected: { ...NOTHING, courses: ["supabase"], tutorials: ["sb-rls"] } },
   {
     query: "indice",
-    expected: [
-      "rutas.html#ruta-construir-un-servicio",
-      "tutorials/indices-btree.html",
-      "tutorials/consultas-lentas.html",
-      "tutorials/planes-de-ejecucion.html",
-      "tutorials/sb-rls.html",
-    ],
+    expected: { ...NOTHING, paths: ["construir-un-servicio"], tutorials: ["indices-btree", "consultas-lentas", "planes-de-ejecucion", "sb-rls"] },
   },
-  { query: "compose docker", expected: ["curso.html?slug=docker", "tutorials/docker-compose.html"] },
+  { query: "compose docker", expected: { ...NOTHING, courses: ["docker"], tutorials: ["docker-compose"] } },
   {
     query: "ÍNDICES",
-    expected: [
-      "rutas.html#ruta-construir-un-servicio",
-      "tutorials/indices-btree.html",
-      "tutorials/consultas-lentas.html",
-      "tutorials/planes-de-ejecucion.html",
-      "tutorials/sb-rls.html",
-    ],
+    expected: { ...NOTHING, paths: ["construir-un-servicio"], tutorials: ["indices-btree", "consultas-lentas", "planes-de-ejecucion", "sb-rls"] },
   },
-  {
-    query: "postgres",
-    expected: [
-      "curso.html?slug=supabase",
-      "tutorials/sb-rls.html",
-      "tutorials/sec-autorizacion.html",
-      "tutorials/docker-compose.html",
-    ],
-  },
-  { query: "arbol equilibrado", expected: ["tutorials/indices-btree.html"] },
-  { query: "kubernetes", expected: [] },
+  { query: "postgres", expected: { ...NOTHING, courses: ["supabase"], tutorials: ["sb-rls", "sec-autorizacion", "docker-compose"] } },
+  { query: "arbol equilibrado", expected: { ...NOTHING, tutorials: ["indices-btree"] } },
+  { query: "kubernetes", expected: NOTHING },
 ];
 
+const piecesOf = ({ paths, courses, tutorials }) => ({ paths, courses, tutorials });
+
 for (const { query, expected } of REFERENCE_QUERIES) {
-  test(`the home search keeps its results and order for «${query}»`, () => {
-    assert.deepEqual(search(query).hrefs, expected);
+  test(`the engine keeps its results and order for «${query}»`, () => {
+    assert.deepEqual(piecesOf(search(query)), expected);
   });
 }
 
-test("collections come first, then metadata matches, then content matches", () => {
-  const hrefs = search("postgres").hrefs;
-
-  assert.equal(hrefs[0], "curso.html?slug=supabase");
-  assert.deepEqual(hrefs.slice(2), ["tutorials/sec-autorizacion.html", "tutorials/docker-compose.html"]);
+test("metadata matches come before content matches", () => {
+  assert.deepEqual(search("postgres").tutorials.slice(1), ["sec-autorizacion", "docker-compose"]);
 });
 
 test("a title match comes before a description match even when it is later in the manifest", () => {
-  const hrefs = search("indice").hrefs;
+  const tutorials = search("indice").tutorials;
 
-  assert.ok(hrefs.indexOf("tutorials/indices-btree.html") < hrefs.indexOf("tutorials/planes-de-ejecucion.html"));
+  assert.ok(tutorials.indexOf("indices-btree") < tutorials.indexOf("planes-de-ejecucion"));
 });
 
 test("unpublished tutorials never appear, not even through their content", () => {
-  assert.deepEqual(search("proxima version").hrefs, []);
+  assert.deepEqual(piecesOf(search("proxima version")), NOTHING);
 });
 
-test("a query without matches says so", () => {
-  assert.match(search("kubernetes").status, /Sin resultados para kubernetes/);
-});
-
-test("before the content index loads, only metadata matches show and an empty result keeps looking", () => {
-  assert.deepEqual(search("postgres", { withContentIndex: false }).hrefs, ["curso.html?slug=supabase", "tutorials/sb-rls.html"]);
-  assert.match(search("arbol equilibrado", { withContentIndex: false }).status, /Buscando dentro del contenido/);
+test("before the content index loads, only metadata matches show", () => {
+  assert.deepEqual(piecesOf(search("postgres", { withContentIndex: false })), { ...NOTHING, courses: ["supabase"], tutorials: ["sb-rls"] });
+  assert.deepEqual(piecesOf(search("arbol equilibrado", { withContentIndex: false })), NOTHING);
 });
 
 test("content matches show the excerpt with the term highlighted", () => {
-  assert.match(search("arbol equilibrado").html, /<mark>arbol<\/mark>/);
+  const { MentorAI } = loadSite();
+
+  assert.match(MentorAI.Search.fragmento("indices-btree", MentorAI.SearchEngine.search("arbol equilibrado")), /<mark>arbol<\/mark>/);
 });
