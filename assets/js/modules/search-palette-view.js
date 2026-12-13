@@ -1,0 +1,144 @@
+(function () {
+  "use strict";
+
+  const MentorAI = (window.MentorAI = window.MentorAI || {});
+
+  const IDS = {
+    DIALOG: "search-palette",
+    INPUT: "search-palette-input",
+    LIST: "search-palette-list",
+    TITLE: "search-palette-title",
+    OPTION_PREFIX: "search-palette-option-",
+    GROUP_PREFIX: "search-palette-group-",
+  };
+  const APPLE_PLATFORM = /mac|iphone|ipad/i;
+  const SHORTCUTS = {
+    APPLE: { label: "⌘K", keys: "Meta+K /" },
+    OTHERS: { label: "Ctrl K", keys: "Control+K /" },
+  };
+  const TEXT = {
+    TRIGGER: "Buscar",
+    TITLE: "Buscar en MentorAI",
+    PLACEHOLDER: "Rutas, cursos, artículos y lecciones",
+    CLOSE: "Cerrar",
+    RETRY: "Reintentar",
+    SHORT_HINT: "Escribe 3 letras para buscar también dentro de las lecciones",
+    NO_RESULTS_HINT: "Prueba con menos palabras o revisa cómo se escribe.",
+    RECENT: "Seguir viendo",
+    PAGES: "Ir a",
+    RESULTS: "Resultados",
+  };
+  const SEARCH_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+
+  const platform = () => navigator.userAgentData?.platform ?? navigator.platform ?? "";
+  const shortcut = () => (APPLE_PLATFORM.test(platform()) ? SHORTCUTS.APPLE : SHORTCUTS.OTHERS);
+  const optionId = (index) => `${IDS.OPTION_PREFIX}${index}`;
+
+  function createTrigger() {
+    const { label, keys } = shortcut();
+    const trigger = document.createElement("button");
+
+    trigger.type = "button";
+    trigger.className = "search-trigger";
+    trigger.title = `${TEXT.TRIGGER} (${label})`;
+    trigger.setAttribute("aria-label", TEXT.TRIGGER);
+    trigger.setAttribute("aria-keyshortcuts", keys);
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-controls", IDS.DIALOG);
+    trigger.innerHTML = `${SEARCH_ICON}<span class="search-trigger__label" aria-hidden="true">${TEXT.TRIGGER}</span><kbd class="search-trigger__shortcut" aria-hidden="true">${label}</kbd>`;
+
+    return trigger;
+  }
+
+  function createDialog() {
+    const dialog = document.createElement("dialog");
+
+    dialog.id = IDS.DIALOG;
+    dialog.className = "search-palette";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-labelledby", IDS.TITLE);
+    dialog.innerHTML = `<div class="search-palette__panel">
+        <div class="search-palette__head">
+          <label class="search-palette__title" id="${IDS.TITLE}" for="${IDS.INPUT}">${TEXT.TITLE}</label>
+          <button type="button" class="search-palette__close">${TEXT.CLOSE}</button>
+        </div>
+        <div class="search-palette__field">${SEARCH_ICON}<input id="${IDS.INPUT}" class="search-palette__input" type="text" role="combobox" aria-expanded="false" aria-controls="${IDS.LIST}" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${TEXT.PLACEHOLDER}" /></div>
+        <div class="search-palette__status" hidden></div>
+        <div class="search-palette__results">
+          <div class="search-palette__list" id="${IDS.LIST}" role="listbox" aria-label="${TEXT.RESULTS}"></div>
+          <div class="search-palette__empty" hidden></div>
+        </div>
+        <p class="search-palette__legend" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> cerrar</p>
+        <p class="visually-hidden" role="status"></p>
+      </div>`;
+
+    return dialog;
+  }
+
+  function optionHtml(row, index) {
+    const { escapeHtml, Icons } = MentorAI;
+    const tag = row.href ? "a" : "div";
+    const href = row.href ? ` href="${escapeHtml(row.href)}" tabindex="-1"` : "";
+    const fragment = row.fragment ? `<span class="search-palette__match">${row.fragment}</span>` : "";
+
+    if (row.isMore) {
+      return `<${tag} role="option" id="${optionId(index)}" class="search-palette__option search-palette__option--more" aria-selected="false"${href}>${escapeHtml(row.title)}</${tag}>`;
+    }
+
+    return `<${tag} role="option" id="${optionId(index)}" class="search-palette__option" aria-selected="false"${href}>
+        <span class="search-palette__icon" aria-hidden="true">${Icons.for(row.icon)}</span>
+        <span class="search-palette__text">
+          <span class="search-palette__option-title">${escapeHtml(row.title)}</span>
+          <span class="search-palette__detail">${escapeHtml(row.detail)}</span>
+          ${fragment}
+        </span>
+      </${tag}>`;
+  }
+
+  const moreRow = (more, groupId) => ({ id: more.id, title: more.label, href: more.href, isMore: true, isExpander: more.isExpander, groupId });
+
+  const selectableRows = (group) => [...group.rows.map((row) => ({ ...row, groupId: group.id })), ...(group.more ? [moreRow(group.more, group.id)] : [])];
+
+  function groupHtml(group, rows, firstIndex) {
+    const { escapeHtml } = MentorAI;
+    const count = group.total ? `<span class="search-palette__count">${group.total}</span>` : "";
+
+    return `<div class="search-palette__group" role="group" aria-labelledby="${IDS.GROUP_PREFIX}${group.id}">
+        <div class="search-palette__group-head" id="${IDS.GROUP_PREFIX}${group.id}">${escapeHtml(group.label)}${count}</div>
+        ${rows.map((row, offset) => optionHtml(row, firstIndex + offset)).join("")}
+      </div>`;
+  }
+
+  function list(groups) {
+    const rows = [];
+    const html = groups.map((group) => {
+      const groupRows = selectableRows(group);
+      const groupMarkup = groupHtml(group, groupRows, rows.length);
+
+      rows.push(...groupRows);
+
+      return groupMarkup;
+    });
+
+    return { html: html.join(""), rows };
+  }
+
+  function statusHtml(status) {
+    const { CONTENT, MESSAGES } = MentorAI.PaletteResults;
+
+    if (status === CONTENT.SHORT) return `<p>${TEXT.SHORT_HINT}</p>`;
+
+    if (status === CONTENT.LOADING) return `<p class="is-loading"><span class="search-palette__spinner" aria-hidden="true"></span>${MESSAGES.LOADING}</p>`;
+
+    if (status === CONTENT.FAILED) return `<p>${MESSAGES.FAILED}</p><button type="button" class="search-palette__retry">${TEXT.RETRY}</button>`;
+
+    return "";
+  }
+
+  const emptyHtml = (query) =>
+    `<p class="search-palette__empty-title">${MentorAI.PaletteResults.MESSAGES.NO_RESULTS} para «${MentorAI.escapeHtml(query)}»</p><p>${TEXT.NO_RESULTS_HINT}</p>`;
+
+  MentorAI.PaletteView = { IDS, TEXT, optionId, createTrigger, createDialog, list, statusHtml, emptyHtml };
+})();
