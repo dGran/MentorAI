@@ -1064,4 +1064,50 @@ window.MENTORAI_COURSES = [
       },
     ],
   },
+  {
+    slug: "gherkin-bdd",
+    title: "BDD y Gherkin: especificaciones que se ejecutan",
+    summary:
+      "BDD de principio a fin con Gherkin: qué problema resuelve, cómo se descubren los ejemplos con Example Mapping, la sintaxis y los datos de un .feature, escribir escenarios que se leen y los antipatrones que los estropean, automatizarlos con Behat 4 contra la capa adecuada, llevar el mismo .feature a Cucumber-JS y pytest-bdd, correr la suite en CI como documentación viva y usar Gherkin como criterio de aceptación en el equipo.",
+    level: "Principiante",
+    icon: "code",
+    modules: [
+      {
+        title: "Por qué BDD",
+        summary: "Qué problema resuelve, de dónde viene y cómo se descubren los ejemplos antes de escribir una línea.",
+        lessons: [
+          "gk-que-es-bdd",
+          "gk-descubrimiento",
+        ],
+      },
+      {
+        title: "El lenguaje Gherkin",
+        summary: "La anatomía de un .feature, los datos dentro de los escenarios y cómo escribirlos para que se lean y se mantengan.",
+        lessons: [
+          "gk-sintaxis",
+          "gk-datos-en-escenarios",
+          "gk-escribir-bien",
+          "gk-antipatrones",
+        ],
+      },
+      {
+        title: "Automatizar con Behat",
+        summary: "De la frase al código: Behat 4, definiciones de pasos, la capa contra la que se prueba y el mismo .feature en otros ejecutores.",
+        lessons: [
+          "gk-behat-primeros-pasos",
+          "gk-step-definitions",
+          "gk-capas-y-estado",
+          "gk-otros-ejecutores",
+        ],
+      },
+      {
+        title: "En el equipo",
+        summary: "La suite en CI como documentación viva, y Gherkin como criterio de aceptación: adopción, IA y cuándo no merece la pena.",
+        lessons: [
+          "gk-ci-y-documentacion-viva",
+          "gk-en-el-equipo",
+        ],
+      },
+    ],
+  },
 ];
