@@ -52,11 +52,10 @@
     trigger.type = "button";
     trigger.className = "search-trigger";
     trigger.title = `${TEXT.TRIGGER} (${label})`;
-    trigger.setAttribute("aria-label", TEXT.TRIGGER);
     trigger.setAttribute("aria-keyshortcuts", keys);
     trigger.setAttribute("aria-haspopup", "dialog");
     trigger.setAttribute("aria-controls", IDS.DIALOG);
-    trigger.innerHTML = `${SEARCH_ICON}<span class="search-trigger__label" aria-hidden="true">${TEXT.TRIGGER}</span><kbd class="search-trigger__shortcut" aria-hidden="true">${label}</kbd>`;
+    trigger.innerHTML = `${SEARCH_ICON}<span class="search-trigger__label">${TEXT.TRIGGER}</span><kbd class="search-trigger__shortcut" aria-hidden="true">${label}</kbd>`;
 
     return trigger;
   }
@@ -200,5 +199,5 @@
     };
   }
 
-  MentorAI.PaletteView = { IDS, optionId, createDialog, list, mount, paint, paintSelection };
+  MentorAI.PaletteView = { IDS, optionId, createTrigger, createDialog, list, mount, paint, paintSelection };
 })();

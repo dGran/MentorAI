@@ -38,3 +38,12 @@ test("the scrolling results are a named region that the keyboard can reach", () 
   assert.match(region, /aria-label="[^"]+"/);
   assert.doesNotMatch(region, /aria-label="Resultados"/);
 });
+
+test("the header button is named by its visible «Buscar» and keeps the shortcut out of the name", () => {
+  const trigger = loadView().createTrigger();
+
+  assert.equal(trigger.attributes["aria-label"], undefined);
+  assert.match(trigger.innerHTML, /<span class="search-trigger__label">Buscar<\/span>/);
+  assert.match(trigger.innerHTML, /<kbd class="search-trigger__shortcut" aria-hidden="true">/);
+  assert.equal(trigger.attributes["aria-keyshortcuts"], "Control+K /");
+});
