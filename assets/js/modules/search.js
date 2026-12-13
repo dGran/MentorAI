@@ -45,6 +45,47 @@
   const indice = () => window.MENTORAI_SEARCH ?? null;
   const estaListo = () => indice() !== null;
 
+  const ESTADOS_DE_CARGA = { SIN_PEDIR: "sin-pedir", CARGANDO: "cargando", LISTO: "listo", FALLIDO: "fallido" };
+
+  function crearCargador({
+    cargarIndice = cargar,
+    estaCargado = estaListo,
+    programar = (alVencer, demora) => window.setTimeout(alVencer, demora),
+    cancelar = (temporizador) => window.clearTimeout(temporizador),
+    plazoMs,
+    alCambiar,
+  }) {
+    let estado = ESTADOS_DE_CARGA.SIN_PEDIR;
+
+    const cambiarA = (siguiente) => {
+      estado = siguiente;
+      alCambiar();
+    };
+
+    function empezar() {
+      cambiarA(ESTADOS_DE_CARGA.CARGANDO);
+
+      const temporizador = programar(() => {
+        if (estado === ESTADOS_DE_CARGA.CARGANDO) cambiarA(ESTADOS_DE_CARGA.FALLIDO);
+      }, plazoMs);
+
+      cargarIndice().then(() => {
+        cancelar(temporizador);
+        cambiarA(estaCargado() ? ESTADOS_DE_CARGA.LISTO : ESTADOS_DE_CARGA.FALLIDO);
+      });
+    }
+
+    return {
+      estado: () => (estaCargado() ? ESTADOS_DE_CARGA.LISTO : estado),
+      pedir() {
+        if (estado === ESTADOS_DE_CARGA.SIN_PEDIR && !estaCargado()) empezar();
+      },
+      reintentar() {
+        if (estado === ESTADOS_DE_CARGA.FALLIDO && !estaCargado()) empezar();
+      },
+    };
+  }
+
   function entradaNueva(palabras, palabra) {
     const entrada = { ...MentorAI.wordEntry(palabra), apariciones: [] };
 
@@ -226,10 +267,22 @@
     return porTipo[PREFIX];
   }
 
-  function sinSolapes(tramos) {
+  function fusionados(tramos) {
     const ordenados = [...tramos].sort((uno, otro) => uno.start - otro.start || otro.end - uno.end);
+    const unidos = [];
 
-    return ordenados.filter((tramo, posicion) => posicion === 0 || tramo.start >= ordenados[posicion - 1].end);
+    for (const { start, end } of ordenados) {
+      const ultimo = unidos.at(-1);
+
+      if (ultimo && start <= ultimo.end) {
+        ultimo.end = Math.max(ultimo.end, end);
+        continue;
+      }
+
+      unidos.push({ start, end });
+    }
+
+    return unidos;
   }
 
   function conMarcas(texto, ventana, tramos) {
@@ -278,7 +331,7 @@
 
     const ventana = ventanaAlrededor(texto, primerTramoDelTerminoMasRaro(porTermino));
     const isDentro = (tramo) => tramo.start >= ventana.inicio && tramo.end <= ventana.fin;
-    const html = conMarcas(texto, ventana, sinSolapes(porTermino.flat().filter(isDentro)));
+    const html = conMarcas(texto, ventana, fusionados(porTermino.flat().filter(isDentro)));
 
     return `${ventana.isRecortadoAlPrincipio ? "…" : ""}${html}${ventana.isRecortadoAlFinal ? "…" : ""}`;
   }
@@ -293,5 +346,5 @@
     });
   }
 
-  MentorAI.Search = { MINIMO_PARA_PREFIJO_EN_CUERPO, cargar, estaListo, cuerpo, indexar, coincidencias, fragmento, alBuscar };
+  MentorAI.Search = { MINIMO_PARA_PREFIJO_EN_CUERPO, ESTADOS_DE_CARGA, cargar, crearCargador, estaListo, cuerpo, indexar, coincidencias, fragmento, alBuscar };
 })();

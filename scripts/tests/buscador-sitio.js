@@ -8,7 +8,14 @@ const { construir } = require("../generar-indice.js");
 
 const ROOT = path.join(__dirname, "..", "..");
 const SITE_DATA = ["tutorials/manifest.js", "tutorials/courses.js", "tutorials/paths.js"];
-const SEARCH_MODULES = ["ui-text.js", "search.js", "search-engine.js"].map((file) => `assets/js/modules/${file}`);
+const SEARCH_MODULES = [
+  "ui-text.js",
+  "catalog-filters.js",
+  "search.js",
+  "search-engine.js",
+  "search-palette-rows.js",
+  "search-palette-results.js",
+].map((file) => `assets/js/modules/${file}`);
 
 function runModules(sandbox) {
   for (const file of SEARCH_MODULES) {
