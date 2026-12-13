@@ -244,38 +244,13 @@
 
     document.body.append(backdrop, drawer);
 
-    const focusTrap = MentorAI.FocusTrap.create(drawer, DRAWER_FOCUSABLE);
-
-    const setOpen = (isOpen) => {
-      drawer.classList.toggle("is-open", isOpen);
-      backdrop.classList.toggle("is-open", isOpen);
-      drawer.inert = !isOpen;
-      burger.setAttribute("aria-expanded", String(isOpen));
-
-      if (isOpen) {
-        MentorAI.ScrollLock.lock(drawer);
-        requestAnimationFrame(() => drawer.querySelector(".nav-drawer__link")?.focus());
-        return;
-      }
-
-      MentorAI.ScrollLock.release(drawer);
-      burger.focus();
-    };
-
-    const isOpen = () => drawer.classList.contains("is-open");
-
-    burger.addEventListener("click", () => setOpen(true));
-    backdrop.addEventListener("click", () => setOpen(false));
-    drawer.querySelector(".nav-drawer__close").addEventListener("click", () => setOpen(false));
-    document.addEventListener("keydown", (event) => {
-      if (!isOpen()) return;
-
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-
-      if (event.key === "Tab") focusTrap.handleTab(event);
+    MentorAI.Drawer.create({
+      panel: drawer,
+      opener: burger,
+      backdrop,
+      closers: [drawer.querySelector(".nav-drawer__close")],
+      focusable: DRAWER_FOCUSABLE,
+      initialFocus: () => drawer.querySelector(".nav-drawer__link"),
     });
 
     const themeToggle = drawer.querySelector(".nav-drawer__theme-toggle");

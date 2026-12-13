@@ -29,8 +29,6 @@
   };
   const DRAWER_FOCUSABLE = "button, select";
   const ACTIVE_CHIP = ".chip.is-active";
-  const OPEN_CLASS = "is-open";
-  const KEYS = { ESCAPE: "Escape", TAB: "Tab" };
   let currentQuery = "";
 
   function standaloneTutorials(all) {
@@ -137,41 +135,13 @@
 
     if (!opener || !drawer) return;
 
-    const backdrop = document.getElementById("filter-drawer-backdrop");
-    const focusTrap = MentorAI.FocusTrap.create(drawer, DRAWER_FOCUSABLE);
-    const isOpen = () => drawer.classList.contains(OPEN_CLASS);
-
-    const setOpen = (shouldOpen) => {
-      drawer.classList.toggle(OPEN_CLASS, shouldOpen);
-      backdrop?.classList.toggle(OPEN_CLASS, shouldOpen);
-      drawer.inert = !shouldOpen;
-      opener.setAttribute("aria-expanded", String(shouldOpen));
-
-      if (shouldOpen) {
-        MentorAI.ScrollLock.lock(drawer);
-        requestAnimationFrame(() => (drawer.querySelector(ACTIVE_CHIP) ?? drawer.querySelector(DRAWER_FOCUSABLE))?.focus());
-        return;
-      }
-
-      MentorAI.ScrollLock.release(drawer);
-      opener.focus();
-    };
-
-    drawer.inert = true;
-    opener.setAttribute("aria-expanded", "false");
-    opener.addEventListener("click", () => setOpen(true));
-    document.getElementById("close-filters")?.addEventListener("click", () => setOpen(false));
-    backdrop?.addEventListener("click", () => setOpen(false));
-    document.addEventListener("keydown", (event) => {
-      if (!isOpen()) return;
-
-      if (event.key === KEYS.ESCAPE) {
-        event.preventDefault();
-        setOpen(false);
-        return;
-      }
-
-      if (event.key === KEYS.TAB) focusTrap.handleTab(event);
+    MentorAI.Drawer.create({
+      panel: drawer,
+      opener,
+      backdrop: document.getElementById("filter-drawer-backdrop"),
+      closers: [document.getElementById("close-filters")].filter(Boolean),
+      focusable: DRAWER_FOCUSABLE,
+      initialFocus: () => drawer.querySelector(ACTIVE_CHIP) ?? drawer.querySelector(DRAWER_FOCUSABLE),
     });
   }
 

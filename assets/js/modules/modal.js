@@ -4,6 +4,8 @@
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
   const LOCKED_OVERFLOW = "hidden";
+  const OPEN_CLASS = "is-open";
+  const KEYS = { ESCAPE: "Escape", TAB: "Tab" };
 
   const isRendered = (element) => element.getClientRects().length > 0;
 
@@ -50,6 +52,51 @@
     if (owners.size === 0) document.body.style.overflow = overflowBeforeLock;
   }
 
+  function createDrawer({ panel, opener, backdrop = null, closers = [], focusable, initialFocus = () => panel.querySelector(focusable) }) {
+    const focusTrap = create(panel, focusable);
+    const isOpen = () => panel.classList.contains(OPEN_CLASS);
+
+    function show(shouldOpen) {
+      panel.classList.toggle(OPEN_CLASS, shouldOpen);
+      backdrop?.classList.toggle(OPEN_CLASS, shouldOpen);
+      panel.inert = !shouldOpen;
+      opener.setAttribute("aria-expanded", String(shouldOpen));
+    }
+
+    function open() {
+      show(true);
+      lock(panel);
+      requestAnimationFrame(() => initialFocus()?.focus());
+    }
+
+    function close() {
+      if (!isOpen()) return;
+
+      show(false);
+      release(panel);
+      opener.focus();
+    }
+
+    show(false);
+    opener.addEventListener("click", open);
+    backdrop?.addEventListener("click", close);
+    closers.forEach((closer) => closer.addEventListener("click", close));
+    document.addEventListener("keydown", (event) => {
+      if (!isOpen()) return;
+
+      if (event.key === KEYS.ESCAPE) {
+        event.preventDefault();
+        close();
+        return;
+      }
+
+      if (event.key === KEYS.TAB) focusTrap.handleTab(event);
+    });
+
+    return { open, close, isOpen };
+  }
+
   MentorAI.FocusTrap = { create };
   MentorAI.ScrollLock = { lock, release };
+  MentorAI.Drawer = { create: createDrawer };
 })();
