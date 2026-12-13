@@ -1531,4 +1531,35 @@ window.MENTORAI_PRACTICE = {
       },
     },
   ],
+  "gherkin-bdd": [
+    {
+      id: "rb0e001",
+      title: "El escenario que solo entiende el navegador",
+      statement:
+        "Este escenario de la tienda funciona, pero nadie de negocio lo lee. Reescríbelo para que describa la regla y no los clics, sin perder lo que comprueba. Después pregúntate: si mañana el botón cambia de sitio, ¿qué escenario se rompe, el tuyo o este?",
+      code: { lang: "gherkin", source: "# language: es\nCaracterística: Envío\n\n  Escenario: Comprobar envío\n    Dado que abro \"/carrito\"\n    Y hago clic en \"#anadir-taza\"\n    Y escribo \"5\" en \"input[name=unidades]\"\n    Y hago clic en \"#ir-a-caja\"\n    Entonces veo \"0,00 €\" en \".envio\"" },
+      solution:
+        "El original es un guion de interfaz: mezcla la regla (envío gratis desde 50 €) con detalles incidentales (rutas, selectores, cuántas tazas y a qué precio). Un escenario declarativo nombra el estado de partida en el idioma del negocio, una sola acción y un resultado observable. Así sobrevive a un rediseño, porque los selectores viven en las definiciones de pasos, y además dice por qué el envío sale gratis: el importe roza el umbral. Si quieres cubrir el límite, añade el ejemplo de 49,99 € con su 4,95 €: dos ejemplos de la misma regla, no dos guiones.",
+      solutionCode: { lang: "gherkin", source: "# language: es\nCaracterística: Envío gratis a partir de 50 €\n\n  Escenario: Un pedido que llega justo al umbral no paga envío\n    Dado que el carrito tiene productos por 50,00 €\n    Cuando Ana pasa por caja\n    Entonces el envío cuesta 0,00 €\n\n  Escenario: Un céntimo por debajo del umbral paga el envío estándar\n    Dado que el carrito tiene productos por 49,99 €\n    Cuando Ana pasa por caja\n    Entonces el envío cuesta 4,95 €" },
+    },
+    {
+      id: "rb0e002",
+      title: "Del rojo al verde con Behat 4",
+      statement:
+        "En un proyecto vacío con Docker (composer require --dev behat/behat dentro de la imagen composer), automatiza el escenario «un pedido que llega justo al umbral no paga envío» contra una clase Carrito de dominio. Antes de escribir código, ejecuta Behat y lee qué te propone. Pista: si copias un tutorial con behat.yml o con @Given en un docblock, Behat no hará nada con ellos.",
+      solution:
+        "Behat 4 retiró la configuración YAML y las anotaciones: solo lee behat.php y los atributos #[Given], #[When] y #[Then]. Por eso un behat.yml se ignora en silencio y un paso con @Given en el docblock sigue indefinido. El ciclo es el de TDD un nivel más arriba: la primera ejecución marca los pasos como indefinidos y propone snippets (--append-snippets los escribe en el contexto), después quedan pendientes, luego rojos contra el Carrito y por fin verdes al implementar la regla. Ojo con el código de salida: indefinidos y pendientes salen con 0 salvo que añadas --strict, que es lo que quieres en CI.",
+      solutionCode: { lang: "php", source: "<?php\n\n// behat.php\ndeclare(strict_types=1);\n\nuse Behat\\Config\\Config;\nuse Behat\\Config\\Profile;\nuse Behat\\Config\\Suite;\n\nreturn (new Config())\n    ->withProfile(\n        (new Profile('default'))\n            ->withSuite(\n                (new Suite('tienda'))\n                    ->withPaths('%paths.base%/features')\n                    ->withContexts(FeatureContext::class)\n            )\n    );\n\n// features/bootstrap/FeatureContext.php\nfinal class FeatureContext implements Behat\\Behat\\Context\\Context\n{\n    private Tienda\\Carrito $carrito;\n    private Tienda\\ResumenDePedido $resumen;\n\n    public function __construct()\n    {\n        $this->carrito = new Tienda\\Carrito();\n    }\n\n    #[Behat\\Step\\Given('que el carrito tiene productos por :importe €')]\n    public function queElCarritoTieneProductosPor(string $importe): void\n    {\n        $this->carrito->anadir('Productos variados', $this->dinero($importe));\n    }\n\n    #[Behat\\Step\\When('Ana pasa por caja')]\n    public function anaPasaPorCaja(): void\n    {\n        $this->resumen = $this->carrito->pasarPorCaja();\n    }\n}" },
+    },
+    {
+      id: "rb0e003",
+      title: "El filtro de CI que no ejecuta nada",
+      statement:
+        "Tu pipeline lanza solo los escenarios de humo que no están en curso, y lleva semanas en verde. Reprodúcelo: etiqueta dos escenarios con @humo y uno con @wip, y ejecuta Behat 4 con el filtro que pondrías intuitivamente. Mira cuántos escenarios corren y con qué código sale. Después arréglalo para que el pipeline no pueda volver a pasar en verde sin ejecutar nada.",
+      code: { lang: "bash", source: "vendor/bin/behat --tags \"@humo and not @wip\"\necho \"salida: $?\"" },
+      solution:
+        "En Behat 4.1.1, --tags no entiende las tag expressions de Cucumber: con «@humo and not @wip» no casa ningún escenario, Behat informa de 0 escenarios y sale con 0, así que el pipeline queda en verde sin haber probado nada. Las expresiones van en --tag-expression. Y para que un filtro mal escrito no vuelva a colarse, se añade --strict: con él, una ejecución sin escenarios (y cualquier paso indefinido o pendiente) sale con 1. Las dos cosas a la vez: la opción correcta y un modo que convierte el silencio en rojo.",
+      solutionCode: { lang: "bash", source: "vendor/bin/behat --tag-expression \"@humo and not @wip\" --strict\necho \"salida: $?\"" },
+    },
+  ],
 };

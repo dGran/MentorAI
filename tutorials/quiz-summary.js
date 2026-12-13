@@ -146,5 +146,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "supabase": {
     "total": 37,
     "passingScore": null
+  },
+  "gherkin-bdd": {
+    "total": 36,
+    "passingScore": null
   }
 };
