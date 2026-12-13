@@ -13,7 +13,7 @@ const SEARCH_SOURCE = fs.readFileSync(path.join(MODULES, "search.js"), "utf8");
 const CONTEXT_CHARACTERS = 70;
 const FILLER_WORD = "relleno ";
 
-function loadSearch(index) {
+function loadSearchModule(index) {
   const sandbox = { console, document: {}, location: { pathname: "/index.html" } };
   sandbox.window = sandbox;
 
@@ -23,8 +23,10 @@ function loadSearch(index) {
   vm.runInContext(UI_TEXT_SOURCE, sandbox);
   vm.runInContext(SEARCH_SOURCE, sandbox);
 
-  return sandbox.MentorAI.Search;
+  return sandbox.MentorAI;
 }
+
+const loadSearch = (index) => loadSearchModule(index).Search;
 
 const filler = (words) => FILLER_WORD.repeat(words).trim();
 
@@ -85,9 +87,10 @@ test("indexed text is escaped as HTML around the mark", () => {
 });
 
 test("an indexed text with case and accents is found by its normalized terms", () => {
-  const search = loadSearch({ seguridad: "Configura la Autenticación con JWT" });
+  const { Search, searchTerm } = loadSearchModule({ seguridad: "Configura la Autenticación con JWT" });
+  const isFound = (term) => Search.coincidencias(Search.cuerpo(), searchTerm(term)).has("seguridad");
 
-  assert.equal(search.coincide("seguridad", ["autenticacion", "jwt"]), true);
+  assert.equal(isFound("autenticacion") && isFound("jwt"), true);
 });
 
 test("the fragment shows the original case and accents around the mark", () => {

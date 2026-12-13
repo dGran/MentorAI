@@ -43,7 +43,7 @@ test("sql finds the lessons that only say MySQL or PostgreSQL", () => {
   const onlyCompounds = slugsWhere((item) => {
     const text = `${metadataOf(item)} ${bodyOf(item)}`;
 
-    return /(mysql|postgresql)/.test(text) && !wholeWord("sql").test(text);
+    return wholeWord("(mysql|postgresql)").test(text) && !wholeWord("sql").test(text);
   });
 
   assert.ok(onlyCompounds.length > 0);
@@ -87,15 +87,16 @@ test("diseno and espanol, typed without ñ, find the lessons about diseño and e
 });
 
 test(`a query over the whole index takes less than ${MAXIMUM_MILLISECONDS_PER_QUERY} ms`, (context) => {
+  const freshSite = loadRealSite();
   const preparationStart = performance.now();
 
-  run("preparar");
+  searchIn(freshSite, "preparar");
 
   const preparation = performance.now() - preparationStart;
   const timings = MEASURED_QUERIES.map((query) => {
     const start = performance.now();
 
-    run(query);
+    searchIn(freshSite, query);
 
     return performance.now() - start;
   });

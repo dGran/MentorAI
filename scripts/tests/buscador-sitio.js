@@ -51,21 +51,18 @@ function loadRealSite() {
   return sandbox;
 }
 
-const slugsOf = (items) => Array.from(items, (item) => item.slug);
+const slugsOf = (results) => Array.from(results, (result) => result.item.slug);
 
 function searchIn(sandbox, query) {
-  const MentorAI = sandbox.MentorAI;
-  const terms = Array.from(MentorAI.searchTerms(query.trim()));
-
-  if (terms.length === 0) return { terms, paths: [], courses: [], tutorials: [] };
-
-  const found = MentorAI.SearchEngine.find(terms);
+  const { SearchEngine } = sandbox.MentorAI;
+  const found = SearchEngine.search(query);
+  const groups = SearchEngine.groupByKind(found.results);
 
   return {
-    terms,
-    paths: slugsOf(found.paths),
-    courses: slugsOf(found.courses),
-    tutorials: slugsOf([...found.inMetadata, ...found.inContent]),
+    terms: Array.from(found.terms),
+    paths: slugsOf(groups[SearchEngine.KINDS.PATH]),
+    courses: slugsOf(groups[SearchEngine.KINDS.COURSE]),
+    tutorials: slugsOf(groups[SearchEngine.KINDS.TUTORIAL]),
   };
 }
 

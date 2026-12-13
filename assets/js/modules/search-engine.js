@@ -3,48 +3,226 @@
 
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
-  const publishedTutorials = () =>
-    (window.ACADEMIA_TUTORIALS ?? []).filter((tutorial) => tutorial.status !== "soon");
+  const KINDS = { PATH: "path", COURSE: "course", TUTORIAL: "tutorial" };
+  const FIELDS = { TITLE: "title", KEYS: "keys", DESCRIPTION: "description", CONTENTS: "contents" };
+  const FIELD_WEIGHTS = { title: 8, keys: 5, description: 3, contents: 2 };
+  const MATCH_FACTORS = { WHOLE: 1, PREFIX: 0.5, END: 0.25 };
+  const PREFIX_MATCH = "PREFIX";
+  const MATCH_PREFERENCE = ["WHOLE", PREFIX_MATCH, "END"];
+  const OCCURRENCES_FOR_FULL_CONTENTS_WEIGHT = 5;
+  const DOCUMENTS_THAT_MAKE_A_KNOWN_WORD = 3;
+  const SHORTEST_PREFIX_IN_CONTENTS = 3;
+  const FREQUENT_TERM_SHARE = 1 / 3;
+  const FREQUENT_TERM_FACTOR = 0.25;
+  const NOTHING = Object.freeze([]);
 
-  const tutorialHaystack = (tutorial) =>
-    MentorAI.normalize(
-      [
-        tutorial.title,
-        tutorial.description,
-        tutorial.topic,
-        (tutorial.categories ?? []).join(" "),
-        (tutorial.tags ?? []).join(" "),
-      ].join(" ")
-    );
+  const isPublished = (tutorial) => tutorial.status !== "soon";
 
-  const collectionHaystack = (collection) => MentorAI.normalize(`${collection.title} ${collection.summary ?? ""}`);
+  const lessonsOf = (course) =>
+    Array.isArray(course.modules) ? course.modules.flatMap((module) => module.lessons ?? []) : course.lessons ?? [];
 
-  function byRelevance(items, terms) {
-    const hasTermsInTitle = (item) => MentorAI.containsAllTerms(MentorAI.normalize(item.title), terms);
+  const titleIn = (items) => (slug) => items.get(slug)?.title ?? "";
 
-    return [...items.filter(hasTermsInTitle), ...items.filter((item) => !hasTermsInTitle(item))];
+  const tutorialFields = (tutorial) => ({
+    title: [tutorial.title],
+    keys: [tutorial.slug, tutorial.topic, ...(tutorial.categories ?? []), ...(tutorial.tags ?? [])],
+    description: [tutorial.description],
+  });
+
+  const courseFields = (course, catalog) => ({
+    title: [course.title],
+    keys: [course.slug, ...(course.modules ?? []).map((module) => module.title)],
+    description: [course.summary],
+    contents: [...(course.modules ?? []).map((module) => module.summary), ...lessonsOf(course).map(titleIn(catalog.tutorials))],
+  });
+
+  const stepTitle = (step, catalog) => titleIn(step.type === "course" ? catalog.courses : catalog.tutorials)(step.ref);
+
+  const pathFields = (path, catalog) => ({
+    title: [path.title],
+    keys: [path.slug],
+    description: [path.summary],
+    contents: (path.steps ?? []).map((step) => stepTitle(step, catalog)),
+  });
+
+  const SOURCES = {
+    [KINDS.PATH]: { list: () => window.MENTORAI_PATHS ?? NOTHING, select: (paths) => paths, fieldsOf: pathFields },
+    [KINDS.COURSE]: { list: () => window.MENTORAI_COURSES ?? NOTHING, select: (courses) => courses, fieldsOf: courseFields },
+    [KINDS.TUTORIAL]: {
+      list: () => window.ACADEMIA_TUTORIALS ?? NOTHING,
+      select: (tutorials) => tutorials.filter(isPublished),
+      fieldsOf: tutorialFields,
+    },
+  };
+
+  const bySlug = (items) => new Map(items.map((item) => [item.slug, item]));
+
+  function indexFields(items, fieldsOf) {
+    const catalog = { tutorials: bySlug(SOURCES[KINDS.TUTORIAL].list()), courses: bySlug(SOURCES[KINDS.COURSE].list()) };
+    const textsByField = new Map();
+
+    for (const item of items) {
+      for (const [field, texts] of Object.entries(fieldsOf(item, catalog))) {
+        if (!textsByField.has(field)) textsByField.set(field, new Map());
+
+        textsByField.get(field).set(item.slug, MentorAI.normalize(texts.filter(Boolean).join(" ")));
+      }
+    }
+
+    return new Map([...textsByField].map(([field, texts]) => [field, MentorAI.Search.indexar(texts)]));
   }
 
-  function matching(items, haystackOf, terms) {
-    return byRelevance(
-      items.filter((item) => MentorAI.containsAllTerms(haystackOf(item), terms)),
-      terms
+  const preparedKinds = new Map();
+
+  function prepared(kind) {
+    const source = SOURCES[kind];
+    const list = source.list();
+    const cached = preparedKinds.get(kind);
+
+    if (cached?.list === list) return cached;
+
+    const items = source.select(list);
+    const fresh = { list, items, fields: indexFields(items, source.fieldsOf) };
+
+    preparedKinds.set(kind, fresh);
+
+    return fresh;
+  }
+
+  function matchesByField(kind, term) {
+    const fields = new Map(prepared(kind).fields);
+    const body = kind === KINDS.TUTORIAL ? MentorAI.Search.cuerpo() : null;
+
+    if (body) fields.set(FIELDS.CONTENTS, body);
+
+    return new Map([...fields].map(([field, index]) => [field, MentorAI.Search.coincidencias(index, term)]));
+  }
+
+  function bestMatch(counts, field, rule) {
+    const isPrefixAllowed = rule.isPrefixAllowed && (field !== FIELDS.CONTENTS || rule.isLongEnoughForContents);
+
+    return (
+      MATCH_PREFERENCE.find((match) => counts[MentorAI.WORD_MATCH[match]] > 0 && (match !== PREFIX_MATCH || isPrefixAllowed)) ?? null
     );
   }
 
-  function find(terms) {
-    const inMetadata = matching(publishedTutorials(), tutorialHaystack, terms);
-    const foundInMetadata = new Set(inMetadata.map((tutorial) => tutorial.slug));
+  function fieldScore(counts, field, rule) {
+    const match = bestMatch(counts, field, rule);
+
+    if (match === null) return 0;
+
+    const weight = FIELD_WEIGHTS[field] * MATCH_FACTORS[match];
+
+    if (field !== FIELDS.CONTENTS) return weight;
+
+    const occurrences = Math.min(counts[MentorAI.WORD_MATCH[match]], OCCURRENCES_FOR_FULL_CONTENTS_WEIGHT);
+
+    return (weight * occurrences) / OCCURRENCES_FOR_FULL_CONTENTS_WEIGHT;
+  }
+
+  function termScores(matches, rule) {
+    const scores = new Map();
+
+    for (const [field, byKey] of matches) {
+      for (const [key, counts] of byKey) {
+        const score = fieldScore(counts, field, rule);
+
+        if (score === 0) continue;
+
+        const current = scores.get(key) ?? { metadata: 0, contents: 0 };
+
+        if (field === FIELDS.CONTENTS) current.contents = score;
+
+        if (field !== FIELDS.CONTENTS) current.metadata = Math.max(current.metadata, score);
+
+        scores.set(key, current);
+      }
+    }
+
+    return scores;
+  }
+
+  function ruleFor(term, tutorialMatches) {
+    const keysWithTheWholeWord = new Set();
+
+    for (const byKey of tutorialMatches.values()) {
+      for (const [key, counts] of byKey) {
+        if (counts[MentorAI.WORD_MATCH.WHOLE] > 0) keysWithTheWholeWord.add(key);
+      }
+    }
 
     return {
-      paths: matching(window.MENTORAI_PATHS ?? [], collectionHaystack, terms),
-      courses: matching(window.MENTORAI_COURSES ?? [], collectionHaystack, terms),
-      inMetadata,
-      inContent: publishedTutorials().filter(
-        (tutorial) => !foundInMetadata.has(tutorial.slug) && MentorAI.Search.coincide(tutorial.slug, terms)
-      ),
+      isPrefixAllowed: !term.isPlainWord || keysWithTheWholeWord.size < DOCUMENTS_THAT_MAKE_A_KNOWN_WORD,
+      isLongEnoughForContents: !term.isPlainWord || term.text.length >= SHORTEST_PREFIX_IN_CONTENTS,
     };
   }
 
-  MentorAI.SearchEngine = { byRelevance, find };
+  function scoredTerms(terms) {
+    const tutorialCount = Math.max(prepared(KINDS.TUTORIAL).items.length, 1);
+
+    const scored = terms.map((term) => {
+      const tutorialMatches = matchesByField(KINDS.TUTORIAL, term);
+      const rule = ruleFor(term, tutorialMatches);
+      const tutorialScores = termScores(tutorialMatches, rule);
+
+      return {
+        isFrequent: tutorialScores.size / tutorialCount > FREQUENT_TERM_SHARE,
+        scores: {
+          [KINDS.TUTORIAL]: tutorialScores,
+          [KINDS.COURSE]: termScores(matchesByField(KINDS.COURSE, term), rule),
+          [KINDS.PATH]: termScores(matchesByField(KINDS.PATH, term), rule),
+        },
+      };
+    });
+
+    const isEveryTermFrequent = scored.every((term) => term.isFrequent);
+
+    return scored.map((term) => ({ ...term, isRequired: isEveryTermFrequent || !term.isFrequent }));
+  }
+
+  function resultFor(kind, item, terms) {
+    let score = 0;
+    let isContentMatch = false;
+
+    for (const term of terms) {
+      const match = term.scores[kind].get(item.slug);
+
+      if (!match && term.isRequired) return null;
+
+      if (!match) continue;
+
+      const total = match.metadata + match.contents;
+
+      score += term.isRequired ? total : total * FREQUENT_TERM_FACTOR;
+      isContentMatch = isContentMatch || (term.isRequired && match.metadata === 0);
+    }
+
+    return { kind, item, score, isContentMatch };
+  }
+
+  function search(query) {
+    const words = [...new Set(MentorAI.searchTerms(String(query ?? "").trim()))];
+
+    if (words.length === 0) return { terms: [], results: [] };
+
+    const terms = scoredTerms(words.map(MentorAI.searchTerm));
+    const results = Object.values(KINDS)
+      .flatMap((kind) => prepared(kind).items.map((item) => resultFor(kind, item, terms)))
+      .filter(Boolean)
+      .sort((one, other) => other.score - one.score);
+
+    return { terms: words, results };
+  }
+
+  function groupByKind(results) {
+    const groups = Object.fromEntries(Object.values(KINDS).map((kind) => [kind, []]));
+
+    for (const result of results) {
+      groups[result.kind].push(result);
+    }
+
+    return groups;
+  }
+
+  MentorAI.SearchEngine = { KINDS, search, groupByKind };
 })();

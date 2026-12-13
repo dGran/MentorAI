@@ -204,13 +204,22 @@ const REFERENCE_QUERIES = [
     expected: [
       "rutas.html#ruta-construir-un-servicio",
       "tutorials/indices-btree.html",
-      "tutorials/planes-de-ejecucion.html",
       "tutorials/consultas-lentas.html",
+      "tutorials/planes-de-ejecucion.html",
       "tutorials/sb-rls.html",
     ],
   },
-  { query: "compose docker", expected: ["tutorials/docker-compose.html"] },
-  { query: "ÍNDICES", expected: ["rutas.html#ruta-construir-un-servicio", "tutorials/indices-btree.html"] },
+  { query: "compose docker", expected: ["curso.html?slug=docker", "tutorials/docker-compose.html"] },
+  {
+    query: "ÍNDICES",
+    expected: [
+      "rutas.html#ruta-construir-un-servicio",
+      "tutorials/indices-btree.html",
+      "tutorials/consultas-lentas.html",
+      "tutorials/planes-de-ejecucion.html",
+      "tutorials/sb-rls.html",
+    ],
+  },
   {
     query: "postgres",
     expected: [

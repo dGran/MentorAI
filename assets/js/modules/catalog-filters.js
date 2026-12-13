@@ -46,7 +46,7 @@
     python: "Python",
   };
 
-  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, terms: [] };
+  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, query: "", terms: [], foundSlugs: new Set() };
 
   let cards = [];
   let emptyEl = null;
@@ -56,14 +56,15 @@
     return CATEGORY_LABELS[category] ?? category[0].toUpperCase() + category.slice(1);
   }
 
-  /* ---------- Coincidencias ----------
-     Primero los metadatos, que están en el dataset y no cuestan nada;
-     el contenido solo si el índice ya se cargó. */
-
   function coincideConLaBusqueda(dataset) {
-    if (MentorAI.containsAllTerms(dataset.search, state.terms)) return true;
+    return state.foundSlugs.has(dataset.slug) || MentorAI.containsAllTerms(dataset.search, state.terms);
+  }
 
-    return MentorAI.Search.coincide(dataset.slug, state.terms);
+  function slugsFoundByTheEngine() {
+    const { SearchEngine } = MentorAI;
+    const tutorials = SearchEngine.groupByKind(SearchEngine.search(state.query).results)[SearchEngine.KINDS.TUTORIAL];
+
+    return new Set(tutorials.map((result) => result.item.slug));
   }
 
   function matches(card) {
@@ -97,6 +98,8 @@
 
   function apply() {
     let visible = 0;
+
+    state.foundSlugs = state.terms.length > 0 ? slugsFoundByTheEngine() : new Set();
 
     for (const card of cards) {
       const isVisible = matches(card);
@@ -204,6 +207,7 @@
     if (!input) return;
 
     input.addEventListener("input", () => {
+      state.query = input.value;
       state.terms = MentorAI.searchTerms(input.value);
       apply();
     });

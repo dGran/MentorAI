@@ -7,6 +7,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const { textoDelCuerpo } = require("../generar-indice.js");
+const { searchIn } = require("./buscador-sitio.js");
 
 const ROOT = path.join(__dirname, "..", "..");
 const DATA_IN_PAGE_ORDER = ["tutorials/manifest.js", "tutorials/courses.js", "tutorials/paths.js", "tutorials/search-index.js"];
@@ -52,13 +53,9 @@ const site = loadSite();
 const MentorAI = site.MentorAI;
 
 function searchSite(query) {
-  const found = MentorAI.SearchEngine.find(MentorAI.searchTerms(query));
+  const { terms, ...results } = searchIn(site, query);
 
-  return {
-    paths: Array.from(found.paths, (item) => item.slug),
-    courses: Array.from(found.courses, (item) => item.slug),
-    tutorials: Array.from([...found.inMetadata, ...found.inContent], (item) => item.slug),
-  };
+  return results;
 }
 
 test("the copy button label is not indexed but the code it copies is", () => {
