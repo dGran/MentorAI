@@ -115,6 +115,18 @@ test("the fragment of «qué es docker» highlights docker", () => {
   assert.match(fragment, /<mark>docker<\/mark>/i);
 });
 
+test("the fragments only highlight what the engine counts as a match: año does not mark tamaño", () => {
+  const { SearchEngine, Search } = MentorAI;
+  const found = SearchEngine.search("año");
+  const highlighted = found.results
+    .filter((result) => result.isContentMatch)
+    .flatMap(({ item }) => Array.from(Search.fragmento(item.slug, found.terms, found.contentRules).matchAll(/<mark>(.*?)<\/mark>/g)))
+    .map(([, word]) => MentorAI.normalize(word));
+
+  assert.ok(highlighted.includes("año"));
+  assert.deepEqual([...new Set(highlighted)].sort(), ["año", "años"]);
+});
+
 test("año only finds lessons with ñ", () => {
   const withoutEnye = run("año").tutorials.filter((slug) => {
     const item = published.find((candidate) => candidate.slug === slug);
