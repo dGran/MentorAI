@@ -102,7 +102,7 @@
       .filter((tutorial) => tutorial.status !== "soon")
       .map((tutorial) => `tutorials/${tutorial.slug}.html`);
 
-    /* El índice de búsqueda pesa ~1,9 MB y normalmente se carga bajo demanda;
+    /* El índice de búsqueda pesa ~3 MB y normalmente se carga bajo demanda;
        aquí entra a propósito, para poder buscar dentro del contenido sin red. */
     return [...SHELL_PAGES, "tutorials/search-index.js", ...tutoriales].map(absolute);
   }

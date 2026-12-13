@@ -83,3 +83,24 @@ test("indexed text is escaped as HTML around the mark", () => {
     "usa &lt;?php y la <mark>precarga</mark> &amp; mas"
   );
 });
+
+test("an indexed text with case and accents is found by its normalized terms", () => {
+  const search = loadSearch({ seguridad: "Configura la Autenticación con JWT" });
+
+  assert.equal(search.coincide("seguridad", ["autenticacion", "jwt"]), true);
+});
+
+test("the fragment shows the original case and accents around the mark", () => {
+  const search = loadSearch({ seguridad: "Configura la Autenticación en producción" });
+
+  assert.equal(
+    search.fragmento("seguridad", ["autenticacion"]),
+    "Configura la <mark>Autenticación</mark> en producción"
+  );
+});
+
+test("a text whose length changes when normalized still marks the right word", () => {
+  const search = loadSearch({ cafe: "un cafe\u0301 con la precarga activa" });
+
+  assert.equal(search.fragmento("cafe", ["precarga"]), "un cafe con la <mark>precarga</mark> activa");
+});
