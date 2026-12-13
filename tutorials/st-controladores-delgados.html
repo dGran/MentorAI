@@ -183,7 +183,7 @@ export function totalsOf(cart) {
   return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, isCouponApplicable };
 }</code></pre>
 </div>
-<p>El patrón <code>withX</code>/<code>withoutX</code> es el mismo que usarías en PHP con objetos inmutables (lo tienes en <a href="pm-enums-e-inmutabilidad.html">enums e inmutabilidad</a>): en vez de modificar, devuelves una copia con el cambio. <code>Object.freeze</code> convierte el descuido en un error visible: en un módulo ES, que siempre va en modo estricto, hacer <code>push</code> sobre unas líneas congeladas lanza <code>TypeError</code>.</p>
+<p>El patrón <code>withX</code>/<code>withoutX</code> es el mismo que usarías en PHP con objetos inmutables (lo tienes en <a href="pm-enums-e-inmutabilidad.html">enums e inmutabilidad</a>): en vez de modificar, devuelves una copia con el cambio. <code>Object.freeze</code> convierte el descuido en un error visible: hacer <code>push</code> sobre unas líneas congeladas lanza <code>TypeError</code> siempre, y en un módulo ES, que va en modo estricto, también lo hace una asignación como <code>cart.coupon = …</code>, que fuera del modo estricto se ignoraría sin avisar.</p>
 <p>¿Por qué tomarse la molestia en el navegador, donde nadie comparte hilos?</p>
 <ul>
   <li><strong>Deshacer es gratis.</strong> Guardas el carrito anterior y, si el servidor rechaza el cambio, lo repones. Es el <code>restore</code> de los eventos cancelables, sin código especial.</li>
@@ -288,7 +288,7 @@ test('quitar el cupón devuelve el total sin descuento', () =&gt; {
             Segundo corte: partes que se copian al prototipo
             <a href="#partes" class="anchor" aria-hidden="true">#</a>
           </h2>
-<p>Sacada la lógica, al controlador le queda traducir eventos y pintar. En uno grande, eso sigue siendo mucho. La documentación de Stimulus solo propone herencia, y la herencia sirve para «es un», no para «tiene estas responsabilidades». El backoffice usa otra técnica: <strong>partes</strong>, clases que nunca se instancian, una por responsabilidad, cuyos métodos se copian al prototipo del controlador.</p>
+<p>Sacada la lógica, al controlador le queda traducir eventos y pintar. En uno grande, eso sigue siendo mucho. La referencia de Stimulus no dice cómo partir un controlador grande; la herencia, que es lo que tienes a mano, sirve para «es un», no para «tiene estas responsabilidades». El backoffice usa otra técnica: <strong>partes</strong>, clases que nunca se instancian, una por responsabilidad, cuyos métodos se copian al prototipo del controlador.</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">js · assets/js/core/with_parts.js</span>
@@ -318,6 +318,29 @@ test('quitar el cupón devuelve el total sin descuento', () =&gt; {
 }</code></pre>
 </div>
 <p>Cada parte se escribe como si fuera el controlador: usa <code>this.cart</code>, <code>this.totalTarget</code> o <code>this.repaint()</code> con normalidad, porque cuando se ejecute, <code>this</code> será la instancia del controlador.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_parts/cart_lines.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { withLine, withQuantity } from '../cart_state.js';
+
+export class CartLines {
+  add({ params: { sku, priceCents } }) {
+    this.cart = withLine(this.cart, { sku, priceCents });
+    this.repaint();
+  }
+
+  decrease({ params: { sku } }) {
+    const line = this.cart.lines.find((candidate) =&gt; candidate.sku === sku);
+    this.cart = withQuantity(this.cart, sku, line.quantity - 1);
+    this.repaint();
+  }
+}</code></pre>
+</div>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">js · assets/js/features/cart/cart_parts/cart_coupon.js</span>
@@ -498,6 +521,19 @@ export function adapterRegistry(kind) {
   <pre><code data-lang="js">import { adapterRegistry } from '../../core/adapter_registry.js';
 
 export const rowAdapters = adapterRegistry('Adaptador de filas');</code></pre>
+</div>
+<p>Las funciones que convierten un registro en celdas viven en su feature, no en el componente:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_rows.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+
+export const refundedOrders = (order) =&gt; [`#${order.number}`, order.customer, formatEuros(order.refundedCents)];</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">

@@ -168,6 +168,7 @@ test('si el usuario se echa atrás, no pide nada ni recarga', async () =&gt; {
       </button>
   </div>
   <pre><code data-lang="js">function setup(t, { answer = true, reply = { status: 204 } } = {}) {
+  Object.assign(globalThis, { document: dom.document, window: dom.window });
   dom.document.body.replaceChildren();
   dom.html(CONFIRM_DIALOG);
   const element = dom.html(`
@@ -207,7 +208,7 @@ test('si el usuario se echa atrás, no pide nada ni recarga', async () =&gt; {
 </div>
 <p>Las reglas de un buen <code>setup()</code>, sacadas de cómo lo usa el backoffice real (donde hay 1 <code>beforeEach</code> en toda la suite):</p>
 <ul>
-  <li><strong>Empieza limpiando.</strong> <code>dom.document.body.replaceChildren()</code> y registros a cero. Cada test arranca del mismo sitio aunque el anterior dejara basura.</li>
+  <li><strong>Empieza limpiando.</strong> <code>dom.document.body.replaceChildren()</code> y registros a cero, y si el código lee <code>document</code> o <code>window</code> globales, vuelve a apuntarlos al DOM de tu fichero (<code>Object.assign(globalThis, { document: dom.document, window: dom.window })</code>). Cada test arranca del mismo sitio aunque el anterior dejara basura.</li>
   <li><strong>Opciones con valores por defecto que describen el caso feliz.</strong> El test solo nombra lo que lo hace distinto: <code>{ answer: false }</code>, <code>{ reply: { status: 500 } }</code>.</li>
   <li><strong>Devuelve un objeto con lo que el test usa.</strong> El controlador, los registros de los dobles y pequeñas acciones con nombre (<code>cancel()</code>, <code>type(text)</code>, <code>rows()</code>) que hacen que el test se lea como lo que el usuario hace.</li>
   <li><strong>Recibe <code>t</code> si toca globales</strong> y registra la limpieza con <code>t.after</code>. La limpieza queda junto a lo que la necesita, no en un <code>afterEach</code> lejano.</li>
@@ -433,7 +434,7 @@ test('sin resultados lo dice en vez de dejar la lista vacía', async (t) =&gt; {
   <pre><code data-lang="text">✔ con Madrid fijada: la entrega de las 00:30 es el 2 de julio (14.835798ms)
 ✔ sin fijar zona: la entrega de las 00:30 es el 2 de julio (0.148293ms)</code></pre>
 </div>
-<p>El segundo test está mal (depende de la zona de la máquina), y con aislamiento lo ves. Sin aislamiento pasa, porque hereda la zona que fijó el primero. Mañana alguien borra el primer fichero, o el runner los carga en otro orden, y falla algo que nadie tocó. La suite del laboratorio, en cambio, pasa igual en los dos modos, porque cada <code>setup()</code> reinstala lo que usa y los dobles se restauran con <code>t.after</code>.</p>
+<p>El segundo test está mal (depende de la zona de la máquina), y con aislamiento lo ves. Sin aislamiento pasa, porque hereda la zona que fijó el primero. Mañana alguien borra el primer fichero, o el runner los carga en otro orden, y falla algo que nadie tocó. La suite del laboratorio no pasó a la primera: con <code>--test-isolation=none</code> fallaron los 6 tests de cancelar pedido, porque cada fichero instala su DOM en la cabecera y el <code>document</code> global acaba siendo el del último fichero cargado; el controlador buscaba el diálogo en ese otro documento y recibía <code>null</code>. Pasa en los dos modos (37 de 37) desde que su <code>setup()</code> reinstala también los globales, con la línea <code>Object.assign(globalThis, { document: dom.document, window: dom.window })</code>, y los dobles se restauran con <code>t.after</code>.</p>
 <p>Con eso, las palancas para que mil ficheros sigan siendo rápidos son estas:</p>
 <ul>
   <li><strong>Mantén la mayoría de la suite pura.</strong> En el backoffice real, 431 ficheros son funciones puras (<a href="tj-logica-pura.html">lógica pura</a>): no instalan nada y no dependen del aislamiento.</li>

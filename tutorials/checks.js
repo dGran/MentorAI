@@ -3891,9 +3891,9 @@ window.MENTORAI_CHECKS = {
     { id: "cb3e005", q: "¿Qué URL pide el navegador para <script type=\"module\" src=\"/assets/js/application.js\"> si el import map mapea esa ruta a ?v=abc?",
       o: ["/assets/js/application.js, sin versión", "/assets/js/application.js?v=abc, con versión", "Ninguna: el import map bloquea esa carga"], a: 0,
       w: "El import map solo se aplica a especificadores de import; el src es una URL normal." },
-    { id: "cb3e006", q: "Abres por file:// una página con la UMD y tus controladores como módulos ES. ¿Qué pasa?",
+    { id: "cb3e006", q: "Abres por file://, en un navegador con su configuración de serie, una página con la UMD y tus controladores como módulos ES. ¿Qué pasa?",
       o: ["Funciona igual que servida por http, sin ninguna diferencia", "Carga los módulos pero no la UMD, que exige un servidor", "Los módulos fallan por CORS y no hay controladores"], a: 2,
-      w: "Por file:// el origen es null y los scripts de módulo exigen CORS; solo los scripts clásicos funcionan." },
+      w: "Por file:// el origen es null y los scripts de módulo exigen CORS, también en Firefox mientras no se desactive security.fileuri.strict_origin_policy; solo los scripts clásicos funcionan." },
   ],
 
   "st-anatomia": [
@@ -3904,7 +3904,7 @@ window.MENTORAI_CHECKS = {
       o: ["Sí llama, exactamente igual que si pulsas Enter solo", "No llama: los modificadores deben coincidir", "Sí llama, y dos veces: una por cada tecla"], a: 1,
       w: "Stimulus compara los cuatro modificadores; Shift pulsado no coincide con un filtro sin shift." },
     { id: "cb3e009", q: "¿Cómo llega data-cart-sku-param=\"0042\" en event.params?",
-      o: ["Como el número 42", "Como el octal 0042", "Como el texto \"0042\""], a: 2,
+      o: ["Como el número 42", "Como el número 34, leído en octal", "Como el texto \"0042\""], a: 2,
       w: "Los parámetros pasan por JSON.parse y un cero a la izquierda no es JSON válido, así que queda el texto." },
   ],
 
@@ -3949,7 +3949,7 @@ window.MENTORAI_CHECKS = {
       o: ["Se ejecuta al insertarse, igual que cualquier script de la página", "No se ejecuta, pero un onerror en el mismo texto sí lo haría", "Se ejecuta salvo que una política CSP lo impida"], a: 1,
       w: "Los script insertados con innerHTML no corren, pero los manejadores on… y los href con javascript: sí; filtrar scripts no protege." },
     { id: "cb3e108", q: "¿Por qué los huecos de la plantilla de fila se marcan con data-field y no con data-product-list-target?",
-      o: ["Porque las filas insertadas se sumarían a los targets", "Porque Stimulus no lee atributos dentro de un elemento template", "Porque cloneNode(true) descarta los atributos data-*-target"], a: 0,
+      o: ["Porque las filas insertadas se sumarían a los targets", "Porque un nombre de target no puede repetirse en varios elementos", "Porque cloneNode(true) descarta los atributos data-*-target"], a: 0,
       w: "Una fila clonada e insertada lleva sus atributos; si son de target, crecen los rowTargets del controlador." },
     { id: "cb3e109", q: "En la confirmación con dialog y form method=\"dialog\", ¿de dónde sale dialog.returnValue al pulsar un botón?",
       o: ["Del texto visible del botón pulsado", "Del atributo name del formulario que lo envía", "Del atributo value del botón pulsado"], a: 2,
@@ -3984,7 +3984,7 @@ window.MENTORAI_CHECKS = {
     { id: "cb3e204", q: "Sin bundler, ¿qué pasa si un módulo importado de forma estática usa una sintaxis que el navegador no entiende?",
       o: ["Solo falla la línea con esa sintaxis al ejecutarse", "No se ejecuta ningún módulo de ese grafo estático", "El navegador la ignora y sigue con la siguiente"], a: 1,
       w: "Un SyntaxError al parsear impide enlazar el grafo, y con él caen también los módulos sanos que lo comparten." },
-    { id: "cb3e205", q: "Escuchas scroll@window con una acción y quieres que el navegador desplace sin esperar a tu método. ¿Qué añades al descriptor?",
+    { id: "cb3e205", q: "Escuchas wheel en la lista de pedidos con una acción y quieres que el navegador desplace sin esperar a tu método. ¿Qué añades al descriptor?",
       o: ["El filtro :prevent para cortar el evento", "La opción :once para escuchar una sola vez", "La opción :passive en el descriptor"], a: 2,
       w: "Stimulus pasa :passive a addEventListener, y un oyente pasivo promete no llamar a preventDefault." },
     { id: "cb3e206", q: "¿Por qué la función con debounce del buscador se crea en connect y no a nivel de módulo?",
