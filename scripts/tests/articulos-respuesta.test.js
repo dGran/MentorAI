@@ -121,6 +121,15 @@ test("if the index fails it warns with a retry", () => {
   assert.equal(feedback.empty, null);
 });
 
+test("with no cards and a failed index it only warns and offers the retry, since the content was not searched", () => {
+  for (const hasActiveFilters of [false, true]) {
+    const feedback = Catalog.feedbackFor({ hasTerms: true, hasActiveFilters, visibleCount: 0, loaderState: FALLIDO });
+
+    assert.equal(feedback.status, Catalog.FEEDBACK.FAILED);
+    assert.equal(feedback.empty, null);
+  }
+});
+
 test("with visible cards and the index ready there is nothing to say", () => {
   assert.deepEqual({ ...Catalog.feedbackFor({ hasTerms: true, hasActiveFilters: false, visibleCount: 2, loaderState: LISTO }) }, { status: null, empty: null });
 });

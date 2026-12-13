@@ -85,7 +85,7 @@
   }
 
   function emptyFor({ hasTerms, hasActiveFilters, visibleCount }, status) {
-    if (visibleCount > 0 || status === FEEDBACK.LOADING) return null;
+    if (visibleCount > 0 || status !== null) return null;
 
     if (hasTerms && !hasActiveFilters) return FEEDBACK.NO_MATCH_FOR_QUERY;
 
