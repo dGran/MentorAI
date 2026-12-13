@@ -65,6 +65,8 @@
       () => MentorAI.Offline?.initOfflinePage(),
 
       () => MentorAI.Sync?.init(),
+
+      () => MentorAI.SearchPalette.init(),
     ].forEach(ejecutarAislado);
   });
 

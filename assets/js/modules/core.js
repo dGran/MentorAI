@@ -161,6 +161,7 @@
   ];
 
   const DRAWER_ID = "nav-drawer";
+  const DRAWER_FOCUSABLE = "a[href], button";
   const LESSONS_FOLDER = "/tutorials/";
   const COURSES_SECTION = "cursos";
   const ARTICLES_SECTION = "articulos";
@@ -243,41 +244,25 @@
 
     document.body.append(backdrop, drawer);
 
-    const focusables = () => [...drawer.querySelectorAll("a[href], button")];
+    const focusTrap = MentorAI.FocusTrap.create(drawer, DRAWER_FOCUSABLE);
 
     const setOpen = (isOpen) => {
       drawer.classList.toggle("is-open", isOpen);
       backdrop.classList.toggle("is-open", isOpen);
       drawer.inert = !isOpen;
       burger.setAttribute("aria-expanded", String(isOpen));
-      document.body.style.overflow = isOpen ? "hidden" : "";
 
       if (isOpen) {
+        MentorAI.ScrollLock.lock(drawer);
         requestAnimationFrame(() => drawer.querySelector(".nav-drawer__link")?.focus());
         return;
       }
 
+      MentorAI.ScrollLock.release(drawer);
       burger.focus();
     };
 
     const isOpen = () => drawer.classList.contains("is-open");
-
-    const keepFocusInside = (event) => {
-      const items = focusables();
-      const first = items[0];
-      const last = items[items.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-        return;
-      }
-
-      if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
 
     burger.addEventListener("click", () => setOpen(true));
     backdrop.addEventListener("click", () => setOpen(false));
@@ -290,7 +275,7 @@
         return;
       }
 
-      if (event.key === "Tab") keepFocusInside(event);
+      if (event.key === "Tab") focusTrap.handleTab(event);
     });
 
     const themeToggle = drawer.querySelector(".nav-drawer__theme-toggle");

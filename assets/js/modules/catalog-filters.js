@@ -16,6 +16,7 @@
   const DURATION_THRESHOLD = 15;
   const LEVEL_ORDER = ["Principiante", "Intermedio", "Avanzado"];
   const CATEGORY_PARAM = "categoria";
+  const QUERY_PARAM = "q";
 
   const CATEGORY_LABELS = {
     php: "PHP",
@@ -46,7 +47,7 @@
     python: "Python",
   };
 
-  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, terms: [] };
+  const state = { category: ALL, level: ALL, duration: ALL, tag: ALL, query: "", terms: [], foundSlugs: new Set() };
 
   let cards = [];
   let emptyEl = null;
@@ -56,14 +57,15 @@
     return CATEGORY_LABELS[category] ?? category[0].toUpperCase() + category.slice(1);
   }
 
-  /* ---------- Coincidencias ----------
-     Primero los metadatos, que están en el dataset y no cuestan nada;
-     el contenido solo si el índice ya se cargó. */
-
   function coincideConLaBusqueda(dataset) {
-    if (MentorAI.containsAllTerms(dataset.search, state.terms)) return true;
+    return state.foundSlugs.has(dataset.slug) || MentorAI.containsAllTerms(dataset.search, state.terms);
+  }
 
-    return MentorAI.Search.coincide(dataset.slug, state.terms);
+  function slugsFoundByTheEngine() {
+    const { SearchEngine } = MentorAI;
+    const tutorials = SearchEngine.groupByKind(SearchEngine.search(state.query, { isEveryTermRequired: true }).results)[SearchEngine.KINDS.TUTORIAL];
+
+    return new Set(tutorials.map((result) => result.item.slug));
   }
 
   function matches(card) {
@@ -97,6 +99,8 @@
 
   function apply() {
     let visible = 0;
+
+    state.foundSlugs = state.terms.length > 0 ? slugsFoundByTheEngine() : new Set();
 
     for (const card of cards) {
       const isVisible = matches(card);
@@ -204,11 +208,19 @@
     if (!input) return;
 
     input.addEventListener("input", () => {
+      state.query = input.value;
       state.terms = MentorAI.searchTerms(input.value);
       apply();
     });
 
     MentorAI.Search.alBuscar(input, apply);
+
+    const requestedQuery = new URLSearchParams(window.location.search).get(QUERY_PARAM);
+
+    if (!requestedQuery) return;
+
+    input.value = requestedQuery;
+    input.dispatchEvent(new Event("input"));
   }
 
   function wireBookmarks(filtersEl) {
@@ -228,8 +240,6 @@
     }
   }
 
-  /* ---------- Cajón de filtros en móvil ---------- */
-
   function wireDrawer() {
     const openButton = document.getElementById("open-filters");
     const closeButton = document.getElementById("close-filters");
@@ -241,7 +251,13 @@
     const setOpen = (isOpen) => {
       drawer.classList.toggle("is-open", isOpen);
       backdrop?.classList.toggle("is-open", isOpen);
-      document.body.style.overflow = isOpen ? "hidden" : "";
+
+      if (isOpen) {
+        MentorAI.ScrollLock.lock(drawer);
+        return;
+      }
+
+      MentorAI.ScrollLock.release(drawer);
     };
 
     openButton.addEventListener("click", () => setOpen(true));
@@ -259,6 +275,7 @@
   MentorAI.CatalogFilters = {
     LEVEL_ORDER,
     CATEGORY_PARAM,
+    QUERY_PARAM,
     labelFor,
     selectCategory,
     chipsHtml,

@@ -254,7 +254,11 @@
     </a>`;
   }
 
-  function collectionCards({ paths, courses }) {
+  function collectionCards(groups) {
+    const { PATH, COURSE } = MentorAI.SearchEngine.KINDS;
+    const paths = groups[PATH].map((result) => result.item);
+    const courses = groups[COURSE].map((result) => result.item);
+
     return [
       ...paths.map((path) =>
         collectionCardHtml(path, `rutas.html#ruta-${encodeURIComponent(path.slug)}`, "Ruta", `${path.steps.length} pasos`)
@@ -277,11 +281,11 @@
 
     if (!input || !host) return;
 
-    const escapeHtml = MentorAI.escapeHtml;
+    const { escapeHtml, Search, SearchEngine } = MentorAI;
     const term = input.value.trim();
-    const terms = MentorAI.searchTerms(term);
+    const found = SearchEngine.search(term);
 
-    if (terms.length === 0) {
+    if (found.terms.length === 0) {
       host.hidden = true;
       host.innerHTML = "";
       announce("");
@@ -293,17 +297,15 @@
       hideShelf(id);
     }
 
-    const Search = MentorAI.Search;
-    const found = MentorAI.SearchEngine.find(terms);
-    const colecciones = collectionCards(found);
-    const enMetadatos = found.inMetadata;
-    const enContenido = found.inContent;
-
-    const matches = [...colecciones, ...enMetadatos, ...enContenido];
+    const groups = SearchEngine.groupByKind(found.results);
+    const colecciones = collectionCards(groups);
+    const tutoriales = groups[SearchEngine.KINDS.TUTORIAL];
+    const enContenido = tutoriales.filter((result) => result.isContentMatch);
+    const total = colecciones.length + tutoriales.length;
 
     host.hidden = false;
 
-    if (matches.length === 0) {
+    if (total === 0) {
       const buscando = !Search.estaListo();
 
       announce(buscando ? "Buscando dentro del contenido…" : `Sin resultados para ${term}`);
@@ -318,20 +320,19 @@
       return;
     }
 
-    announce(
-      `${matches.length} ${matches.length === 1 ? "coincidencia" : "coincidencias"} para ${term}`
-    );
+    announce(`${total} ${total === 1 ? "coincidencia" : "coincidencias"} para ${term}`);
 
     const resultados = [
       ...colecciones,
-      ...enMetadatos.map((tutorial) => miniCardHtml(tutorial)),
-      ...enContenido.map((tutorial) => miniCardHtml(tutorial, Search.fragmento(tutorial.slug, terms))),
+      ...tutoriales.map(({ item, isContentMatch }) =>
+        miniCardHtml(item, isContentMatch ? Search.fragmento(item.slug, found) : "")
+      ),
     ].join("");
 
     host.innerHTML = `<header class="shelf__head"><div>
         <h3 class="shelf__title">Resultados</h3>
-        <p class="shelf__sub">${matches.length} ${
-          matches.length === 1 ? "coincidencia" : "coincidencias"
+        <p class="shelf__sub">${total} ${
+          total === 1 ? "coincidencia" : "coincidencias"
         } para “${escapeHtml(term)}”${
           colecciones.length ? ` · ${colecciones.length} entre rutas y cursos` : ""
         }${

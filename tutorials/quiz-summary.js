@@ -154,5 +154,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "stimulus": {
     "total": 33,
     "passingScore": null
+  },
+  "gherkin-bdd": {
+    "total": 36,
+    "passingScore": null
   }
 };

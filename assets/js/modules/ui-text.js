@@ -51,10 +51,120 @@
       .replace(COMBINING_MARKS, "");
 
   const EMPTY_WORDS = new Set([
-    "a", "al", "con", "de", "del", "el", "en", "la", "las", "lo", "los", "o", "para", "por", "que", "se", "su", "sus", "un", "una", "y",
+    "a", "al", "como", "con", "cual", "de", "del", "e", "el", "en", "es", "la", "las", "lo", "los", "o", "para", "por", "que", "se",
+    "su", "sus", "u", "un", "una", "y",
   ]);
 
+  const PLAIN_N = "n";
+  const ENYE_ANYWHERE = new RegExp(ENYE, "g");
+  const PLAIN_WORD = /^[a-z0-9ñ]+$/;
+  const LETTERS_ONLY = /^[a-zñ]+$/;
+  const SHORTEST_WORD_TO_STEM = 4;
+  const SHORTEST_COMPOUND_END = 3;
+  const PLURAL_ENDING = "s";
+  const DOUBLE_S = "ss";
+  const FINAL_E_AFTER_CONSONANT = /[^aeiou]e$/;
+  const WORD_WITH_JOINERS = /[a-z0-9ñ]+(?:[-_][a-z0-9ñ]+)*/g;
+  const JOINERS = /[-_]/;
+  const BOUNDARY_BEFORE = "(^|[^a-z0-9ñ])";
+  const WORD_CHARACTER = /[a-z0-9ñ]/;
+
+  MentorAI.WORD_MATCH = { WHOLE: "whole", PREFIX: "prefix", END: "end" };
+
+  MentorAI.emptyMatchCounts = () =>
+    Object.fromEntries(Object.values(MentorAI.WORD_MATCH).map((match) => [match, 0]));
+
+  MentorAI.withoutEnye = (text) => text.replace(ENYE_ANYWHERE, PLAIN_N);
+
+  const withoutPluralEnding = (word) =>
+    word.endsWith(PLURAL_ENDING) && !word.endsWith(DOUBLE_S) ? word.slice(0, -1) : word;
+
+  const withoutFinalE = (word) =>
+    word.length >= SHORTEST_WORD_TO_STEM && FINAL_E_AFTER_CONSONANT.test(word) ? word.slice(0, -1) : word;
+
+  MentorAI.stem = (word) => {
+    if (word.length < SHORTEST_WORD_TO_STEM || !LETTERS_ONLY.test(word)) return word;
+
+    return withoutFinalE(withoutPluralEnding(word));
+  };
+
+  MentorAI.wordCounts = (normalizedText) => {
+    const counts = new Map();
+    const count = (word) => counts.set(word, (counts.get(word) ?? 0) + 1);
+
+    for (const [compound] of normalizedText.matchAll(WORD_WITH_JOINERS)) {
+      const parts = compound.split(JOINERS);
+
+      parts.forEach(count);
+
+      if (parts.length > 1) count(parts.join(""));
+    }
+
+    return counts;
+  };
+
+  const PART_OF_WORD = /[a-z0-9ñ]+/g;
+
+  MentorAI.wordSpans = (normalizedText) =>
+    Array.from(normalizedText.matchAll(WORD_WITH_JOINERS), (compound) => {
+      const parts = Array.from(compound[0].matchAll(PART_OF_WORD), (part) => ({
+        start: compound.index + part.index,
+        end: compound.index + part.index + part[0].length,
+        word: part[0],
+      }));
+
+      if (parts.length === 1) return parts;
+
+      const joined = { start: compound.index, end: compound.index + compound[0].length, word: parts.map((part) => part.word).join("") };
+
+      return [...parts, joined];
+    }).flat();
+
+  MentorAI.wordEntry = (word) => {
+    const folded = MentorAI.withoutEnye(word);
+
+    return { word, stem: MentorAI.stem(word), folded, foldedStem: MentorAI.stem(folded) };
+  };
+
   const escapeForPattern = (term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  MentorAI.searchTerm = (text) => {
+    const isPlainWord = PLAIN_WORD.test(text);
+
+    return {
+      text,
+      stem: MentorAI.stem(text),
+      hasEnye: text.includes(ENYE),
+      isPlainWord,
+      pattern: isPlainWord ? null : new RegExp(`${BOUNDARY_BEFORE}${escapeForPattern(text)}`, "g"),
+    };
+  };
+
+  MentorAI.wordMatch = (term, entry) => {
+    const word = term.hasEnye ? entry.word : entry.folded;
+    const stem = term.hasEnye ? entry.stem : entry.foldedStem;
+
+    if (stem === term.stem) return MentorAI.WORD_MATCH.WHOLE;
+
+    if (word.startsWith(term.text)) return MentorAI.WORD_MATCH.PREFIX;
+
+    if (term.text.length >= SHORTEST_COMPOUND_END && word.endsWith(term.text)) return MentorAI.WORD_MATCH.END;
+
+    return null;
+  };
+
+  MentorAI.symbolMatches = (term, normalizedText) => {
+    const text = term.hasEnye ? normalizedText : MentorAI.withoutEnye(normalizedText);
+    const counts = MentorAI.emptyMatchCounts();
+
+    for (const match of text.matchAll(term.pattern)) {
+      const isFollowedByWord = WORD_CHARACTER.test(text.charAt(match.index + match[0].length));
+
+      counts[isFollowedByWord ? MentorAI.WORD_MATCH.PREFIX : MentorAI.WORD_MATCH.WHOLE] += 1;
+    }
+
+    return counts;
+  };
 
   MentorAI.searchTerms = (text) =>
     MentorAI.normalize(text)

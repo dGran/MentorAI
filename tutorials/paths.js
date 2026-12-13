@@ -71,6 +71,7 @@ window.MENTORAI_PATHS = [
       { type: "course", ref: "framework-por-dentro" },
       { type: "course", ref: "testing" },
       { type: "course", ref: "phpunit" },
+      { type: "course", ref: "gherkin-bdd" },
       { type: "course", ref: "git" },
       { type: "course", ref: "apis-rest" },
       { type: "course", ref: "seguridad-backend" },
