@@ -38,14 +38,15 @@ function loadSearchWith({ tutorials, courses = [], paths = [], index = null }) {
   return sandbox;
 }
 
-function loadRealSite() {
+function loadRealSite({ withContentIndex = true } = {}) {
   const sandbox = emptySandbox();
 
   for (const file of SITE_DATA) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, file), "utf8"), sandbox, { filename: file });
   }
 
-  vm.runInContext(construir(), sandbox, { filename: "tutorials/search-index.js" });
+  if (withContentIndex) vm.runInContext(construir(), sandbox, { filename: "tutorials/search-index.js" });
+
   runModules(sandbox);
 
   return sandbox;
@@ -53,9 +54,9 @@ function loadRealSite() {
 
 const slugsOf = (results) => Array.from(results, (result) => result.item.slug);
 
-function searchIn(sandbox, query) {
+function searchIn(sandbox, query, options) {
   const { SearchEngine } = sandbox.MentorAI;
-  const found = SearchEngine.search(query);
+  const found = SearchEngine.search(query, options);
   const groups = SearchEngine.groupByKind(found.results);
 
   return {
