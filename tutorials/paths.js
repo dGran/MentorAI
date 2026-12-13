@@ -155,4 +155,16 @@ window.MENTORAI_PATHS = [
       { type: "course", ref: "python" },
     ],
   },
+  {
+    slug: "frontend-sin-build",
+    title: "Frontend sin build",
+    summary:
+      "JavaScript de frontend sin bundler ni dependencias: primero Stimulus para que el HTML que pinta tu backend se comporte, después probar esos controladores en Node con node:test y dobles hechos a mano, y por último Playwright para lo que solo se ve en un navegador real.",
+    icon: "code",
+    steps: [
+      { type: "course", ref: "stimulus" },
+      { type: "course", ref: "tests-js-frontend" },
+      { type: "article", ref: "tests-e2e-playwright" },
+    ],
+  },
 ];
