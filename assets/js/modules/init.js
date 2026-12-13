@@ -47,6 +47,7 @@
       () => MentorAI.Exams?.renderHome(),
 
       () => MentorAI.Home.render(),
+      () => MentorAI.Home.renderPaths(),
       () => MentorAI.Home.initPaletteButton(),
       () => MentorAI.initHeroStat(),
 

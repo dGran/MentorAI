@@ -10,7 +10,7 @@ const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
 const MODULES_IN_PAGE_ORDER = ["storage.js", "ui-text.js", "ui-icons.js", "paths.js", "home.js"];
 const PROGRESS_KEY = "academia-progress";
 const READING_KEY = "academia-reading";
-const COMPACT_HERO_CLASS = "hero--compact";
+const LEARNER_ACTIVITY_ATTRIBUTE = "data-learner-activity";
 const START_ROUTE_SLUGS = ["el-grado-que-no-hiciste", "backend-cimientos"];
 const OTHER_ROUTE_SLUG = "php-a-fondo";
 
@@ -45,6 +45,15 @@ function fakeElement() {
   };
 }
 
+function fakeRootElement() {
+  const attributes = new Set();
+
+  return {
+    toggleAttribute: (name, isOn) => (isOn ? attributes.add(name) : attributes.delete(name)),
+    hasAttribute: (name) => attributes.has(name),
+  };
+}
+
 function fakePaletteButton() {
   const attributes = {};
   const listeners = {};
@@ -60,16 +69,17 @@ function fakePaletteButton() {
   };
 }
 
-function loadHome(storedEntries = {}, { paletteButton = null } = {}) {
+function loadHome(storedEntries = {}, { paletteButton = null, shouldRender = true } = {}) {
   const entries = new Map(Object.entries(storedEntries).map(([key, value]) => [key, JSON.stringify(value)]));
   const elements = paletteButton ? { "home-search": paletteButton } : {};
+  const root = fakeRootElement();
   const sandbox = {
     console,
     ACADEMIA_TUTORIALS: TUTORIALS,
     MENTORAI_COURSES: COURSES,
     MENTORAI_PATHS: PATHS,
     localStorage: { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value) },
-    document: { getElementById: (id) => (elements[id] ??= fakeElement()), querySelector: () => null },
+    document: { documentElement: root, getElementById: (id) => (elements[id] ??= fakeElement()), querySelector: () => null },
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
@@ -78,9 +88,23 @@ function loadHome(storedEntries = {}, { paletteButton = null } = {}) {
     vm.runInContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, { filename: file });
   }
 
-  sandbox.MentorAI.Home.render();
+  if (shouldRender) startHome(sandbox.MentorAI);
 
-  return { elements, MentorAI: sandbox.MentorAI };
+  return { elements, root, MentorAI: sandbox.MentorAI };
+}
+
+function startHome(MentorAI) {
+  const failures = [];
+
+  for (const step of [() => MentorAI.Home.render(), () => MentorAI.Home.renderPaths()]) {
+    try {
+      step();
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  return failures;
 }
 
 const routeSlugsIn = (element) => [...element.innerHTML.matchAll(/href="rutas\.html#ruta-([^"]+)"/g)].map((match) => match[1]);
@@ -90,15 +114,28 @@ const WITH_A_LESSON_DONE = { [PROGRESS_KEY]: ["git-ramas"] };
 const WITH_A_READING_IN_PROGRESS = { [READING_KEY]: { "sql-joins": { percent: 40, updatedAt: 1 } } };
 
 test("a reader without activity keeps the full hero", () => {
-  assert.equal(loadHome(WITHOUT_ACTIVITY).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), false);
+  assert.equal(loadHome(WITHOUT_ACTIVITY).root.hasAttribute(LEARNER_ACTIVITY_ATTRIBUTE), false);
 });
 
 test("a reader with a lesson done gets the compact hero", () => {
-  assert.equal(loadHome(WITH_A_LESSON_DONE).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
+  assert.equal(loadHome(WITH_A_LESSON_DONE).root.hasAttribute(LEARNER_ACTIVITY_ATTRIBUTE), true);
 });
 
 test("a reader with a reading in progress gets the compact hero", () => {
-  assert.equal(loadHome(WITH_A_READING_IN_PROGRESS).elements["home-hero"].classList.contains(COMPACT_HERO_CLASS), true);
+  assert.equal(loadHome(WITH_A_READING_IN_PROGRESS).root.hasAttribute(LEARNER_ACTIVITY_ATTRIBUTE), true);
+});
+
+test("a failure drawing the routes leaves the rest of the home drawn", () => {
+  const { elements, MentorAI } = loadHome(WITH_A_READING_IN_PROGRESS, { shouldRender: false });
+
+  MentorAI.Paths.renderHome = () => {
+    throw new Error("routes failed");
+  };
+  startHome(MentorAI);
+
+  assert.equal(elements["home-continue"].hidden, false);
+  assert.equal(elements["home-new"].hidden, false);
+  assert.match(elements["home-new"].innerHTML, /Lección git-ramas/);
 });
 
 test("without activity, the Rutas shelf leaves out the routes that «Empieza aquí» already shows", () => {

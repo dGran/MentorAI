@@ -18,8 +18,8 @@
   const MIN_PERCENT = 5;
   const DONE_PERCENT = 90;
   const SHELF_LIMIT = 4;
-  const IDS = { HERO: "home-hero", PALETTE_BUTTON: "home-search" };
-  const COMPACT_HERO_CLASS = "hero--compact";
+  const IDS = { PALETTE_BUTTON: "home-search" };
+  const LEARNER_ACTIVITY_ATTRIBUTE = "data-learner-activity";
   const SHORTCUT_LABEL_SELECTOR = "[data-palette-shortcut]";
 
   const publishedTutorials = () =>
@@ -217,12 +217,9 @@
 
     const map = manifestMap();
     const list = publishedTutorials();
-    const hasActivity = hasLearnerActivity();
-    const startRoutes = hasActivity ? [] : START_ROUTES;
 
-    renderHero(hasActivity);
-    renderStart(startRoutes);
-    renderPaths(startRoutes);
+    markLearnerActivity();
+    renderStart(startRoutes());
     renderContinue(map);
     renderNew(list);
     renderPopular(list);
@@ -233,12 +230,14 @@
     return MentorAI.Progress.count() > 0 || MentorAI.Reading.list().length > 0;
   }
 
-  function renderHero(isCompact) {
-    document.getElementById(IDS.HERO)?.classList.toggle(COMPACT_HERO_CLASS, isCompact);
+  const startRoutes = () => (hasLearnerActivity() ? [] : START_ROUTES);
+
+  function markLearnerActivity() {
+    document.documentElement.toggleAttribute(LEARNER_ACTIVITY_ATTRIBUTE, hasLearnerActivity());
   }
 
-  function renderPaths(startRoutes) {
-    MentorAI.Paths?.renderHome({ excludedSlugs: startRoutes.map((route) => route.slug) });
+  function renderPaths() {
+    MentorAI.Paths?.renderHome({ excludedSlugs: startRoutes().map((route) => route.slug) });
   }
 
   function renderStart(startRoutes) {
@@ -308,6 +307,6 @@
     }
   }
 
-  MentorAI.Home = { render, initPaletteButton };
+  MentorAI.Home = { render, renderPaths, initPaletteButton };
   MentorAI.initHeroStat = initHeroStat;
 })();
