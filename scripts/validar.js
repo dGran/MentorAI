@@ -473,19 +473,9 @@ function validarTutoriales() {
   }
 }
 
-/* ---------- 5b. Ids duplicados ----------
-   Un id repetido rompe en silencio lo que ancla sobre él: el TOC, el
-   scrollspy y los enlaces con #. */
-
 function validarIdsDuplicados() {
   for (const fichero of htmlDelCatalogo()) {
-    const vistos = new Set();
-
-    for (const [, id] of leer(fichero).matchAll(/\sid="([^"]+)"/g)) {
-      if (vistos.has(id)) error(`${fichero}: el id «${id}» está repetido`);
-
-      vistos.add(id);
-    }
+    for (const id of reglas.idsRepetidos(leer(fichero))) error(`${fichero}: el id «${id}» está repetido`);
   }
 }
 
