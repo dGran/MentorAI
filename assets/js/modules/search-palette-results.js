@@ -10,6 +10,25 @@
   const MINIMUM_READ_PERCENT = 5;
   const FINISHED_READ_PERCENT = 90;
   const SEPARATOR = " · ";
+  const UNPUBLISHED_STATUS = "soon";
+  const ROW_KINDS = { LESSON: "lesson", ARTICLE: "article", COURSE: "course", PATH: "path", MORE: "more", PAGE: "page" };
+  const COURSE_PAGE = "curso.html?slug=";
+  const PATH_ANCHOR = "rutas.html#ruta-";
+  const LABELS = {
+    ARTICLE: "Artículo",
+    COURSE: "Curso",
+    PATH: "Ruta",
+    MINUTES: "min",
+    LESSON: { one: "lección", many: "lecciones" },
+    STEP: { one: "paso", many: "pasos" },
+    RESULT: { one: "resultado", many: "resultados" },
+    PATHS_PAGE: { one: "ruta de aprendizaje", many: "rutas de aprendizaje" },
+    COURSES_PAGE: { one: "curso", many: "cursos" },
+    ARTICLES_PAGE: { one: "artículo suelto", many: "artículos sueltos" },
+    lessonPosition: (number, total) => `lección ${number} de ${total}`,
+    done: (count, total) => `${count}/${total} hechas`,
+    seeAll: (total) => `Ver todos (${total})`,
+  };
   const LOADER = { IDLE: "idle", LOADING: "loading", READY: "ready", FAILED: "failed" };
   const CONTENT = { SHORT: "short", LOADING: "loading", READY: "ready", FAILED: "failed" };
   const MESSAGES = {
@@ -25,7 +44,7 @@
     { id: GROUP_IDS.LESSONS, label: "Lecciones", page: null, one: "lección", many: "lecciones" },
   ];
 
-  const counted = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  const counted = (count, { one, many }) => `${count} ${count === 1 ? one : many}`;
 
   const isContentQuery = (query) => String(query ?? "").trim().length >= MINIMUM_FOR_CONTENT;
 
@@ -33,7 +52,7 @@
 
   const search = (query) => MentorAI.SearchEngine.search(query, { isLimitedToTitles: !isContentQuery(query) });
 
-  const isPublished = (tutorial) => Boolean(tutorial) && tutorial.status !== "soon";
+  const isPublished = (tutorial) => Boolean(tutorial) && tutorial.status !== UNPUBLISHED_STATUS;
 
   const lessonsOf = (course) =>
     Array.isArray(course.modules) ? course.modules.flatMap((module) => module.lessons ?? []) : course.lessons ?? [];
@@ -56,13 +75,13 @@
 
   function tutorialRow(tutorial, { base, places, fragment = "" }) {
     const place = places.get(tutorial.slug);
-    const minutes = `${tutorial.minutes} min`;
+    const minutes = `${tutorial.minutes} ${LABELS.MINUTES}`;
     const detail = place
-      ? [place.course.title, `lección ${place.number} de ${place.total}`, minutes]
-      : ["Artículo", minutes, tutorial.level].filter(Boolean);
+      ? [place.course.title, LABELS.lessonPosition(place.number, place.total), minutes]
+      : [LABELS.ARTICLE, minutes, tutorial.level].filter(Boolean);
 
     return {
-      id: `${place ? "lesson" : "article"}:${tutorial.slug}`,
+      id: `${place ? ROW_KINDS.LESSON : ROW_KINDS.ARTICLE}:${tutorial.slug}`,
       title: tutorial.title,
       detail: detail.join(SEPARATOR),
       fragment,
@@ -77,21 +96,21 @@
     const done = published.filter(isDone).length;
 
     return {
-      id: `course:${course.slug}`,
+      id: `${ROW_KINDS.COURSE}:${course.slug}`,
       title: course.title,
-      detail: ["Curso", counted(published.length, "lección", "lecciones"), `${done}/${published.length} hechas`].join(SEPARATOR),
+      detail: [LABELS.COURSE, counted(published.length, LABELS.LESSON), LABELS.done(done, published.length)].join(SEPARATOR),
       fragment: "",
-      href: `${base}curso.html?slug=${encodeURIComponent(course.slug)}`,
+      href: `${base}${COURSE_PAGE}${encodeURIComponent(course.slug)}`,
       icon: course.icon,
     };
   }
 
   const pathRow = (path, { base }) => ({
-    id: `path:${path.slug}`,
+    id: `${ROW_KINDS.PATH}:${path.slug}`,
     title: path.title,
-    detail: ["Ruta", counted((path.steps ?? []).length, "paso", "pasos")].join(SEPARATOR),
+    detail: [LABELS.PATH, counted((path.steps ?? []).length, LABELS.STEP)].join(SEPARATOR),
     fragment: "",
-    href: `${base}rutas.html#ruta-${encodeURIComponent(path.slug)}`,
+    href: `${base}${PATH_ANCHOR}${encodeURIComponent(path.slug)}`,
     icon: path.icon,
   });
 
@@ -122,11 +141,12 @@
   }
 
   function moreLink(group, total, { query, base }) {
-    const label = `Ver todos (${total})`;
+    const id = `${ROW_KINDS.MORE}:${group.id}`;
+    const label = LABELS.seeAll(total);
 
-    if (!group.page) return { id: `more:${group.id}`, label, href: null, isExpander: true };
+    if (!group.page) return { id, label, href: null, isExpander: true };
 
-    return { id: `more:${group.id}`, label, href: `${base}${group.page}?${QUERY_PARAM}=${encodeURIComponent(query)}`, isExpander: false };
+    return { id, label, href: `${base}${group.page}?${QUERY_PARAM}=${encodeURIComponent(query)}`, isExpander: false };
   }
 
   function groupsOf(found, { query, base, expandedGroups, isDone }) {
@@ -168,13 +188,13 @@
   function shortcutRows(base) {
     const articles = [...tutorialsBySlug().values()].filter((tutorial) => isPublished(tutorial) && !lessonPlaces().has(tutorial.slug));
     const details = {
-      [GROUP_IDS.PATHS]: counted((window.MENTORAI_PATHS ?? []).length, "ruta de aprendizaje", "rutas de aprendizaje"),
-      [GROUP_IDS.COURSES]: counted((window.MENTORAI_COURSES ?? []).length, "curso", "cursos"),
-      [GROUP_IDS.ARTICLES]: counted(articles.length, "artículo suelto", "artículos sueltos"),
+      [GROUP_IDS.PATHS]: counted((window.MENTORAI_PATHS ?? []).length, LABELS.PATHS_PAGE),
+      [GROUP_IDS.COURSES]: counted((window.MENTORAI_COURSES ?? []).length, LABELS.COURSES_PAGE),
+      [GROUP_IDS.ARTICLES]: counted(articles.length, LABELS.ARTICLES_PAGE),
     };
 
     return GROUPS.filter((group) => group.page).map((group) => ({
-      id: `page:${group.id}`,
+      id: `${ROW_KINDS.PAGE}:${group.id}`,
       title: group.label,
       detail: details[group.id],
       fragment: "",
@@ -202,11 +222,9 @@
     if (total === 0) return statusMessage ?? MESSAGES.NO_RESULTS;
 
     const kinds = groups.map((group) => {
-      const { one, many } = GROUPS.find((candidate) => candidate.id === group.id);
-
-      return counted(group.total, one, many);
+      return counted(group.total, GROUPS.find((candidate) => candidate.id === group.id));
     });
-    const summary = `${counted(total, "resultado", "resultados")}: ${kinds.join(", ")}`;
+    const summary = `${counted(total, LABELS.RESULT)}: ${kinds.join(", ")}`;
 
     return statusMessage ? `${summary}. ${statusMessage}` : summary;
   }
@@ -255,6 +273,7 @@
 
   MentorAI.PaletteResults = {
     QUERY_PARAM,
+    MINIMUM_FOR_CONTENT,
     GROUP_IDS,
     LOADER,
     CONTENT,

@@ -214,7 +214,7 @@
 
     MentorAI.Search.alBuscar(input, apply);
 
-    const requestedQuery = new URLSearchParams(window.location.search).get(MentorAI.PaletteResults.QUERY_PARAM);
+    const requestedQuery = new URLSearchParams(window.location.search).get(MentorAI.PaletteResults?.QUERY_PARAM);
 
     if (!requestedQuery) return;
 

@@ -22,7 +22,9 @@
     PLACEHOLDER: "Rutas, cursos, artículos y lecciones",
     CLOSE: "Cerrar",
     RETRY: "Reintentar",
-    SHORT_HINT: "Escribe 3 letras para buscar también dentro de las lecciones",
+    shortHint: (minimum) => `Escribe ${minimum} letras para buscar también dentro de las lecciones`,
+    noResultsFor: (message, query) => `${message} para «${query}»`,
+    LEGEND: "<kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> cerrar",
     NO_RESULTS_HINT: "Prueba con menos palabras o revisa cómo se escribe.",
     RECENT: "Seguir viendo",
     PAGES: "Ir a",
@@ -70,7 +72,7 @@
           <div class="search-palette__list" id="${IDS.LIST}" role="listbox" aria-label="${TEXT.RESULTS}"></div>
           <div class="search-palette__empty" hidden></div>
         </div>
-        <p class="search-palette__legend" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>Enter</kbd> abrir · <kbd>Esc</kbd> cerrar</p>
+        <p class="search-palette__legend" aria-hidden="true">${TEXT.LEGEND}</p>
         <p class="visually-hidden" role="status"></p>
       </div>`;
 
@@ -126,9 +128,9 @@
   }
 
   function statusHtml(status) {
-    const { CONTENT, MESSAGES } = MentorAI.PaletteResults;
+    const { CONTENT, MESSAGES, MINIMUM_FOR_CONTENT } = MentorAI.PaletteResults;
 
-    if (status === CONTENT.SHORT) return `<p>${TEXT.SHORT_HINT}</p>`;
+    if (status === CONTENT.SHORT) return `<p>${TEXT.shortHint(MINIMUM_FOR_CONTENT)}</p>`;
 
     if (status === CONTENT.LOADING) return `<p class="is-loading"><span class="search-palette__spinner" aria-hidden="true"></span>${MESSAGES.LOADING}</p>`;
 
@@ -138,7 +140,7 @@
   }
 
   const emptyHtml = (query) =>
-    `<p class="search-palette__empty-title">${MentorAI.PaletteResults.MESSAGES.NO_RESULTS} para «${MentorAI.escapeHtml(query)}»</p><p>${TEXT.NO_RESULTS_HINT}</p>`;
+    `<p class="search-palette__empty-title">${TEXT.noResultsFor(MentorAI.PaletteResults.MESSAGES.NO_RESULTS, MentorAI.escapeHtml(query))}</p><p>${TEXT.NO_RESULTS_HINT}</p>`;
 
   MentorAI.PaletteView = { IDS, TEXT, optionId, createTrigger, createDialog, list, statusHtml, emptyHtml };
 })();

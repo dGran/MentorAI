@@ -12,8 +12,26 @@
   const FOCUSABLE = "input, button:not([hidden])";
   const RECENT_GROUP = "recent";
   const PAGES_GROUP = "pages";
+  const MAIN_BUTTON = 0;
+  const KEYS = { DOWN: "ArrowDown", UP: "ArrowUp", ENTER: "Enter", TAB: "Tab", ESCAPE: "Escape" };
+  const SELECTORS = {
+    OPTION: '[role="option"]',
+    LIVE: '[role="status"]',
+    CLOSE: ".search-palette__close",
+    RETRY: ".search-palette__retry",
+    STATUS: ".search-palette__status",
+    EMPTY: ".search-palette__empty",
+    THEME_TOGGLE: ".theme-toggle",
+    BURGER: ".nav__burger",
+    NAV_ACTIONS: ".nav__actions",
+  };
+  const INPUT_KEYS = {
+    [KEYS.DOWN]: () => moveSelection(1),
+    [KEYS.UP]: () => moveSelection(-1),
+    [KEYS.ENTER]: () => activate(state.rows.find((row) => row.id === state.selectedId)),
+  };
 
-  const state = { query: "", expandedGroups: new Set(), selectedId: null, rows: [], returnFocusTo: null };
+  const state = { query: "", expandedGroups: new Set(), selectedId: null, rows: [], returnFocusTo: null, pageOverflow: "" };
   let elements = null;
   let loader = null;
 
@@ -55,7 +73,7 @@
     const { optionId } = MentorAI.PaletteView;
     const index = state.rows.findIndex((row) => row.id === state.selectedId);
 
-    for (const option of elements.list.querySelectorAll('[role="option"]')) {
+    for (const option of elements.list.querySelectorAll(SELECTORS.OPTION)) {
       const isSelected = option.id === optionId(index);
 
       option.classList.toggle(SELECTED_CLASS, isSelected);
@@ -113,7 +131,11 @@
     if (!elements.dialog.open) return;
 
     elements.dialog.close();
-    document.body.style.overflow = "";
+    restorePage();
+  }
+
+  function restorePage() {
+    document.body.style.overflow = state.pageOverflow;
     state.returnFocusTo?.focus();
   }
 
@@ -146,12 +168,6 @@
     paintSelection({ shouldScroll: true });
   }
 
-  const INPUT_KEYS = {
-    ArrowDown: () => moveSelection(1),
-    ArrowUp: () => moveSelection(-1),
-    Enter: () => activate(state.rows.find((row) => row.id === state.selectedId)),
-  };
-
   function keepFocusInside(event) {
     const focusables = [...elements.dialog.querySelectorAll(FOCUSABLE)].filter((element) => element.getClientRects().length > 0);
     const first = focusables[0];
@@ -168,6 +184,8 @@
       first.focus();
     }
   }
+
+  const isPlainClick = (event) => event.button === MAIN_BUTTON && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
   function rowOfOption(option) {
     const index = Number(option.id.slice(MentorAI.PaletteView.IDS.OPTION_PREFIX.length));
@@ -189,9 +207,9 @@
     });
 
     dialog.addEventListener("keydown", (event) => {
-      if (event.key === "Tab") keepFocusInside(event);
+      if (event.key === KEYS.TAB) keepFocusInside(event);
 
-      if (event.key !== "Escape") return;
+      if (event.key !== KEYS.ESCAPE) return;
 
       event.preventDefault();
       close();
@@ -200,14 +218,17 @@
       event.preventDefault();
       close();
     });
+    dialog.addEventListener("close", () => {
+      if (!dialog.open) restorePage();
+    });
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) close();
     });
-    dialog.querySelector(".search-palette__close").addEventListener("click", close);
+    dialog.querySelector(SELECTORS.CLOSE).addEventListener("click", close);
 
     list.addEventListener("mousedown", (event) => event.preventDefault());
     list.addEventListener("click", (event) => {
-      const option = event.target.closest('[role="option"]');
+      const option = event.target.closest(SELECTORS.OPTION);
 
       if (!option) return;
 
@@ -218,13 +239,11 @@
         return;
       }
 
-      const isPlainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-
-      if (isPlainClick) close();
+      if (isPlainClick(event)) close();
     });
 
     status.addEventListener("click", (event) => {
-      if (!event.target.closest(".search-palette__retry")) return;
+      if (!event.target.closest(SELECTORS.RETRY)) return;
 
       loader.retry();
       input.focus();
@@ -238,10 +257,10 @@
   }
 
   function onShortcut(event) {
-    if (event.defaultPrevented || event.altKey || event.shiftKey) return;
+    if (event.defaultPrevented || event.altKey) return;
 
     const hasCommand = event.ctrlKey || event.metaKey;
-    const isCommandK = hasCommand && event.key.toLowerCase() === COMMAND_KEY;
+    const isCommandK = hasCommand && !event.shiftKey && String(event.key ?? "").toLowerCase() === COMMAND_KEY;
     const isSlash = !hasCommand && event.key === SLASH_KEY && !event.target.closest?.(EDITABLE);
 
     if (!isCommandK && !isSlash) return;
@@ -252,12 +271,13 @@
     open();
   }
 
-  function open({ query = "", returnFocusTo = elements?.trigger } = {}) {
+  function open({ query = "", returnFocusTo = null } = {}) {
     if (!elements) return;
 
-    state.returnFocusTo = returnFocusTo;
+    state.returnFocusTo = returnFocusTo ?? elements.trigger;
 
     if (!elements.dialog.open) {
+      state.pageOverflow = document.body.style.overflow;
       elements.dialog.showModal();
       document.body.style.overflow = "hidden";
       elements.input.value = query;
@@ -268,7 +288,7 @@
   }
 
   function init() {
-    const nav = document.querySelector(".nav__actions");
+    const nav = document.querySelector(SELECTORS.NAV_ACTIONS);
 
     if (!nav || elements) return;
 
@@ -277,7 +297,7 @@
     const trigger = PaletteView.createTrigger();
     const dialog = PaletteView.createDialog();
 
-    nav.insertBefore(trigger, nav.querySelector(".theme-toggle") ?? nav.querySelector(".nav__burger"));
+    nav.insertBefore(trigger, nav.querySelector(SELECTORS.THEME_TOGGLE) ?? nav.querySelector(SELECTORS.BURGER));
     document.body.appendChild(dialog);
 
     elements = {
@@ -285,9 +305,9 @@
       dialog,
       input: dialog.querySelector(`#${IDS.INPUT}`),
       list: dialog.querySelector(`#${IDS.LIST}`),
-      status: dialog.querySelector(".search-palette__status"),
-      empty: dialog.querySelector(".search-palette__empty"),
-      live: dialog.querySelector('[role="status"]'),
+      status: dialog.querySelector(SELECTORS.STATUS),
+      empty: dialog.querySelector(SELECTORS.EMPTY),
+      live: dialog.querySelector(SELECTORS.LIVE),
     };
     loader = MentorAI.PaletteResults.createIndexLoader({
       load: () => MentorAI.Search.cargar(),
