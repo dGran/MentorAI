@@ -38,6 +38,7 @@ mentorai/
 │   ├── manifest.js       Fuente de verdad del catálogo
 │   ├── courses.js        paths.js  quizzes.js  checks.js  practica.js
 │   ├── search-index.js   Índice full-text (GENERADO)
+│   ├── catalog.json      Catálogo para lectores externos, como Nexo (GENERADO)
 │   ├── _PLANTILLA.html   Punto de partida de cada tutorial
 │   └── <slug>.html       Un tutorial = una página
 ├── assets/
@@ -64,6 +65,7 @@ El service worker y la descarga offline **solo funcionan por http(s)**, no por
 ```bash
 node scripts/validar.js            # valida el catálogo entero
 node scripts/generar-indice.js     # regenera el índice de búsqueda
+node scripts/generar-catalogo.js   # regenera tutorials/catalog.json
 node scripts/verificar-offline.js  # comprueba el modo offline de verdad
 ```
 
@@ -107,7 +109,7 @@ Se escribe a mano, en una sesión de Claude Code con la skill `/tutorial`
    }
    ```
 
-3. `node scripts/generar-indice.js && node scripts/validar.js`
+3. `node scripts/generar-indice.js && node scripts/generar-catalogo.js && node scripts/validar.js`
 
 Al publicar algo nuevo conviene mirar si encaja en algún curso de `courses.js` y
 en alguna ruta de `paths.js`. Hoy **ningún curso queda fuera de una ruta**.

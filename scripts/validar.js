@@ -680,6 +680,14 @@ function validarResumenDeExamenes() {
   }
 }
 
+function validarCatalogoPublico() {
+  try {
+    execFileSync("node", [path.join(ROOT, "scripts/generar-catalogo.js"), "--comprobar"], { stdio: "pipe" });
+  } catch {
+    error("tutorials/catalog.json está desfasado respecto al catálogo. Ejecuta: node scripts/generar-catalogo.js");
+  }
+}
+
 validarSintaxis();
 validarManifest();
 validarCursosYRutas();
@@ -719,6 +727,7 @@ validarListasDePaginas();
 validarCss();
 validarIndiceDeBusqueda();
 validarResumenDeExamenes();
+validarCatalogoPublico();
 
 console.log(`\n  Catálogo: ${manifest.length} tutoriales · ${cursos.length} cursos · ${rutas.length} rutas`);
 console.log(

@@ -15,6 +15,11 @@ sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en
 **El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3)
 y MEN-102 (datos raros de `localStorage` en el inicio, P3).
 
+**Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
+y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
+Cada PR que toque manifest, cursos, rutas o exámenes lo regenera, como el índice de búsqueda; si dos PRs chocan en
+él, se regenera tras el rebase en vez de resolver el conflicto a mano.
+
 **Buscador global, tanda cerrada (2026-12-13, MEN-96 → MEN-100, v107-v115).** Índice limpio (MEN-96), header sin
 desbordes (MEN-97), motor reconstruido con una batería de 42 consultas como test (MEN-98,
 `scripts/tests/buscador-consultas.js`), paleta global en el header con `Ctrl+K`/`/` (MEN-95: `search-palette*.js` y
