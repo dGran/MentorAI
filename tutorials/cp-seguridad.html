@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Seguridad: secretos, almacenamiento, CSP y el puente — MentorAI</title>
+    <meta name="description" content="Qué protege Capacitor y qué te toca a ti: secretos fuera del paquete, Preferences sin cifrar, una CSP en un meta y quién puede llamar al puente, con el aviso crítico GHSA-7h4g-wwcm-g79w de la 9.2.0." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Capacitor</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Seguridad: secretos, almacenamiento, CSP y el puente</h1>
+        <p class="tutorial-hero__lead">
+          Tu app es una web con acceso a la cámara, al almacenamiento y a todo plugin que instales. Un XSS ya no solo roba una cookie. Aquí cierras las puertas que Capacitor deja en tus manos y revisas la configuración con un script antes de cada versión.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            36 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Capacitor
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#reparto">Qué protege Capacitor y qué te toca a ti</a></li>
+            <li><a href="#secretos">El paquete se abre: nada de secretos</a></li>
+            <li><a href="#almacenamiento">Preferences no cifra</a></li>
+            <li><a href="#red">Solo HTTPS, y OAuth con PKCE</a></li>
+            <li><a href="#csp">Una CSP en un meta, porque no hay servidor</a></li>
+            <li><a href="#puente">El puente: quién puede llamar a lo nativo</a></li>
+            <li><a href="#aviso">El aviso GHSA-7h4g-wwcm-g79w</a></li>
+            <li><a href="#produccion">La configuración de producción</a></li>
+            <li><a href="#revision">La lista de comprobación, como código</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="cp-deep-links.html">la lección de deep links</a> la tienda aprendió a abrirse desde un enlace de otro dominio. Cada puerta que abres hacia fuera es también una puerta hacia dentro. Aquí repasas qué protege Capacitor por ti, qué no protege nunca y qué te toca revisar antes de cada versión, con el aviso crítico de diciembre de 2026 como caso real.</p>
+<h2 id="reparto">
+            Qué protege Capacitor y qué te toca a ti
+            <a href="#reparto" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una app Capacitor es una web en la WebView del sistema con un puente hacia lo nativo (<a href="cp-por-dentro.html">cómo carga tu web</a>). Tiene los agujeros de cualquier web y uno más: con el puente, un XSS puede llamar a la cámara, a Preferences o a cualquier plugin instalado.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Tema</th><th>Lo que hace Capacitor</th><th>Lo que haces tú</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Quién llama al puente</td><td>En la 9.2.0 solo acepta mensajes del frame principal y de orígenes permitidos</td><td>No ampliar esos orígenes sin motivo y actualizar cuando sale un parche</td></tr>
+      <tr><td>Origen de la web</td><td>La sirve desde <code>https://localhost</code> (Android) y <code>capacitor://localhost</code> (iOS)</td><td>No cambiar el esquema ni apuntar <code>server.url</code> a otra parte en producción</td></tr>
+      <tr><td>Tráfico sin cifrar</td><td>Android lo bloquea por defecto desde la API 28</td><td>No activar <code>cleartext</code> ni <code>allowMixedContent</code> en release</td></tr>
+      <tr><td>Secretos</td><td>Nada: el paquete se puede abrir</td><td>No meter claves en el código ni en variables de build</td></tr>
+      <tr><td>Datos guardados</td><td>Preferences guarda en texto plano</td><td>Lo sensible, en memoria o en Keychain/Keystore con un plugin</td></tr>
+      <tr><td>XSS</td><td>Nada específico</td><td>Una CSP en <code>index.html</code> y escapar lo que pintas</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="secretos">
+            El paquete se abre: nada de secretos
+            <a href="#secretos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un APK es un zip, y el AAB que subes a Google Play también. Tu web va dentro tal cual la generó Vite. Esto es lo que trae el AAB de release de la tienda, el que firmarás en <a href="cp-publicar.html">la lección de publicar</a>. Basta con <code>jar</code>, que viene con el JDK: lánzalo desde la raíz de la tienda dentro del mismo contenedor <code>eclipse-temurin:21-jdk</code> de los builds, con el proyecto montado en <code>/app</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · lo que cualquiera ve en tu paquete</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">cd android/app/build/outputs/bundle/release
+jar tf app-release-signed.aab | grep '^base/assets/public/'
+jar xf app-release-signed.aab base/assets/public/assets
+grep -rhoE 'https://api\.tienda\.example/[a-z]+' base/assets/public/assets | sort -u</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">base/assets/public/assets/diagnostico-DN-e9ZCv.js
+base/assets/public/assets/index-3MtQRMvO.js
+base/assets/public/assets/index-CBdiHnCW.js
+base/assets/public/assets/preload-helper-DPb_hSpc.js
+base/assets/public/assets/style-C06LRv7p.js
+base/assets/public/assets/style-DfKfbDVD.css
+base/assets/public/assets/tienda-C2SYT2Pm.js
+base/assets/public/assets/web-B9Bk5-rw.js
+base/assets/public/assets/web-BiJNAo-P.js
+base/assets/public/assets/web-CDF5NE7e.js
+base/assets/public/assets/web-DJJ202x2.js
+base/assets/public/assets/web-bLOW1KJL.js
+base/assets/public/cordova.js
+base/assets/public/cordova_plugins.js
+base/assets/public/diagnostico.html
+base/assets/public/index.html
+https://api.tienda.example/dispositivos
+https://api.tienda.example/pedidos</code></pre>
+</div>
+<p>Los ficheros <code>cordova.js</code> y <code>cordova_plugins.js</code> también van dentro aunque la tienda no use Cordova; en <a href="cp-mantener-la-app.html">la lección de mantenimiento</a> se ve cuándo entra de verdad esa capa.</p>
+<p>Sin descompilar nada. R8 optimiza el código Java y Kotlin, no tu web, y minificar no borra las cadenas. La URL de la API no es secreta; una clave de pagos o un token de mapas con cuota aparecerían igual. La guía de seguridad de Capacitor lo dice sin rodeos: nada de secretos en la app, tampoco inyectados por variables de entorno en el build.</p>
+<p>Si una clave da acceso a algo que cuesta dinero o a datos de otros, vive en tu backend, y la app llama a tu backend con la sesión del usuario; <a href="sec-secretos-y-cadena-de-suministro.html">secretos y cadena de suministro</a> lo cuenta para el servidor.</p>
+<h2 id="almacenamiento">
+            Preferences no cifra
+            <a href="#almacenamiento" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El carrito y la cola de pedidos viven en Preferences, y está bien: no son secretos. Un token de sesión es otra cosa. En Android, el plugin abre un <code>SharedPreferences</code> privado de la app:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">java · node_modules/@capacitor/preferences/android/…/Preferences.java (línea 17)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">this.preferences = context.getSharedPreferences(configuration.group, Activity.MODE_PRIVATE);</code></pre>
+</div>
+<p><code>MODE_PRIVATE</code> impide que otras apps lo lean, pero el fichero es un XML en texto plano dentro del almacenamiento de la app. En iOS es <code>UserDefaults.standard</code>, también sin cifrar, y en la web, <code>localStorage</code>. Quien tenga el dispositivo con root, una copia de seguridad o un depurador lo puede leer.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Dato</th><th>Dónde</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Carrito, preferencias de vista, cola de pedidos</td><td>Preferences</td></tr>
+      <tr><td>Token de acceso de corta duración</td><td>Memoria (una variable del módulo); se pide otro al arrancar</td></tr>
+      <tr><td>Token de refresco, credenciales</td><td>Keychain (iOS) o Keystore (Android) a través de un plugin</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>No hay plugin oficial gratuito para Keychain y Keystore; la documentación remite a Identity Vault, de pago. Los de la comunidad no los hemos probado con la 9: si eliges uno, comprueba que declara compatibilidad con Capacitor 9.</p>
+<h2 id="red">
+            Solo HTTPS, y OAuth con PKCE
+            <a href="#red" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Android bloquea el tráfico sin cifrar por defecto desde la API 28. La opción <code>server.cleartext</code> lo reabre escribiendo <code>cleartextTrafficPermitted="true"</code> en el <code>network-security-config.xml</code> de la app. Existe para el live reload de <a href="cp-ciclo-de-desarrollo.html">el ciclo de desarrollo</a>, y su documentación dice «This is not intended for use in production».</p>
+<p>Con login OAuth 2, la guía de Capacitor es tajante: PKCE obligatorio. Una app no puede guardar un <code>client_secret</code>, y sin PKCE otra app que intercepte el código lo canjea. Para volver tras el login, un enlace verificado por dominio, no un esquema propio como <code>tienda://</code>, que cualquier otra app puede registrar (<a href="cp-deep-links.html">deep links</a> explica la diferencia).</p>
+<h2 id="csp">
+            Una CSP en un meta, porque no hay servidor
+            <a href="#csp" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En una web normal, la <em>Content Security Policy</em> la manda el servidor en una cabecera (<a href="pr-cabeceras-que-importan.html">las cabeceras que importan</a> la explica). En Capacitor no hay servidor tuyo: la WebView lee los ficheros del paquete. La única vía es un <code>&lt;meta http-equiv="Content-Security-Policy"&gt;</code>, y la guía de Capacitor la recomienda así. Este es el <code>index.html</code> de la tienda con su CSP:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · src/index.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.tienda.example; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    /&gt;
+    &lt;title&gt;Tienda&lt;/title&gt;
+    &lt;meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" /&gt;
+    &lt;link rel="stylesheet" href="./css/style.css" /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main&gt;
+      &lt;h1&gt;Tienda&lt;/h1&gt;
+      &lt;p id="red" role="status"&gt;Comprobando la conexión…&lt;/p&gt;
+      &lt;section id="pedido" hidden&gt;
+        &lt;h2&gt;Pedido &lt;span id="pedido-id"&gt;&lt;/span&gt;&lt;/h2&gt;
+        &lt;p&gt;Tu pedido ha salido del almacén.&lt;/p&gt;
+      &lt;/section&gt;
+      &lt;ul id="catalogo"&gt;&lt;/ul&gt;
+      &lt;button id="escanear" type="button"&gt;Escanear para añadir&lt;/button&gt;
+      &lt;p id="mensaje-escaner" role="status"&gt;&lt;/p&gt;
+      &lt;h2&gt;Carrito (&lt;span id="unidades"&gt;0&lt;/span&gt;)&lt;/h2&gt;
+      &lt;p&gt;Total: &lt;strong id="total"&gt;0,00 €&lt;/strong&gt;&lt;/p&gt;
+      &lt;button id="pedir" type="button"&gt;Hacer pedido&lt;/button&gt;
+      &lt;button id="vaciar" type="button"&gt;Vaciar carrito&lt;/button&gt;
+      &lt;p&gt;Pedidos pendientes de enviar: &lt;span id="pendientes"&gt;0&lt;/span&gt;&lt;/p&gt;
+      &lt;p id="mensaje-pedido" role="status"&gt;&lt;/p&gt;
+      &lt;button id="avisos" type="button"&gt;Avisarme cuando salga mi pedido&lt;/button&gt;
+      &lt;button id="abrir-ajustes" type="button" hidden&gt;Activar los avisos en Ajustes&lt;/button&gt;
+      &lt;p id="mensaje-avisos" role="status"&gt;&lt;/p&gt;
+      &lt;h2&gt;Devoluciones&lt;/h2&gt;
+      &lt;button id="foto-devolucion" type="button"&gt;Foto del producto que devuelves&lt;/button&gt;
+      &lt;p id="mensaje-devolucion" role="status"&gt;&lt;/p&gt;
+      &lt;img id="vista-devolucion" alt="Foto adjunta a la devolución" width="240" hidden /&gt;
+      &lt;p&gt;&lt;a href="./diagnostico.html"&gt;Diagnóstico&lt;/a&gt;&lt;/p&gt;
+    &lt;/main&gt;
+    &lt;script src="./js/app.js" type="module"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<p>La tienda tiene otra página, la de <a href="cp-por-dentro.html">diagnóstico</a>, y una CSP en <code>meta</code> solo protege el documento que la contiene. Cada HTML lleva la suya:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · src/diagnostico.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.tienda.example; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    /&gt;
+    &lt;title&gt;Diagnóstico · Tienda&lt;/title&gt;
+    &lt;meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" /&gt;
+    &lt;link rel="stylesheet" href="./css/style.css" /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main&gt;
+      &lt;h1&gt;Diagnóstico&lt;/h1&gt;
+      &lt;dl id="entorno"&gt;&lt;/dl&gt;
+      &lt;h2&gt;Plugins&lt;/h2&gt;
+      &lt;ul id="plugins"&gt;&lt;/ul&gt;
+      &lt;p&gt;&lt;a href="./index.html"&gt;Volver a la tienda&lt;/a&gt;&lt;/p&gt;
+    &lt;/main&gt;
+    &lt;script src="./js/diagnostico.js" type="module"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Directiva</th><th>Qué deja hacer</th><th>Por qué en la tienda</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>default-src 'self'</code></td><td>Todo lo no listado, solo desde el origen de la app</td><td>Cierra lo que se te olvide</td></tr>
+      <tr><td><code>script-src 'self'</code></td><td>Scripts de tus ficheros; ningún script en línea</td><td>Un <code>&lt;script&gt;</code> inyectado no corre</td></tr>
+      <tr><td><code>style-src 'self'</code></td><td>Solo hojas de estilo propias</td><td>Vite genera un <code>.css</code> enlazado</td></tr>
+      <tr><td><code>img-src 'self' blob:</code></td><td>Imágenes propias y URLs <code>blob:</code></td><td>La foto de la devolución: <code>/_capacitor_file_/…</code> en Android, <code>blob:</code> en web</td></tr>
+      <tr><td><code>connect-src 'self' https://api.tienda.example</code></td><td><code>fetch</code> solo a tu API</td><td>Nada sale hacia otro dominio</td></tr>
+      <tr><td><code>frame-src 'none'</code></td><td>Ningún iframe</td><td>Mitiga el aviso de más abajo</td></tr>
+      <tr><td><code>object-src 'none'</code>, <code>base-uri 'self'</code>, <code>form-action 'none'</code></td><td>Sin plugins, URL base ni formularios</td><td>La tienda no los usa</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Vite conserva el <code>meta</code> en <code>dist/</code>, que es lo que <code>cap sync</code> copia. Lo probamos sirviendo <code>dist/</code> a Chromium sin interfaz (imagen de Playwright 1.65.1, en Docker) con cuatro intrusos añadidos a mano: un script en línea al principio de <code>&lt;head&gt;</code>, otro al final del <code>body</code>, un iframe de otro origen y un <code>fetch</code> a un dominio ajeno:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · Chromium contra la CSP de la tienda</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">[consola error] Executing inline script violates the following Content Security Policy directive 'script-src 'self''. Either the 'unsafe-inline' keyword, a hash ('sha256-bmM85175qHOue9BoJmIm/vfRFZvZ01SpC+JMA8NDScY='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.
+[consola error] Connecting to 'https://otro-dominio.example/robar' violates the following Content Security Policy directive: "connect-src 'self' https://api.tienda.example". The action has been blocked.
+[consola error] Fetch API cannot load https://otro-dominio.example/robar. Refused to connect because it violates the document's Content Security Policy.
+[consola error] Framing 'http://127.0.0.1:8081/' violates the following Content Security Policy directive: "frame-src 'none'". The request has been blocked.
+
+puente inyectado antes del meta: true
+script en línea tras el meta: false
+catálogo pintado: 3 productos
+violaciones: [
+  'script-src-elem bloqueó inline',
+  'connect-src bloqueó https://otro-dominio.example/robar',
+  'frame-src bloqueó http://127.0.0.1:8081'
+]</code></pre>
+</div>
+<p>La tienda pinta sus tres productos sin violaciones y los tres intrusos tardíos se bloquean. El script colocado <strong>antes</strong> del <code>meta</code> sí corre: una CSP en <code>meta</code> solo rige lo que viene después. Capacitor se apoya en eso: si la WebView de Android no permite inyectar scripts al empezar el documento, mete el puente como <code>&lt;script&gt;</code> en línea justo detrás de <code>&lt;head&gt;</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">java · node_modules/@capacitor/android/…/JSInjector.java (líneas 92-99)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    String js = "&lt;script type=\"text/javascript\"&gt;" + getScriptString() + "&lt;/script&gt;";
+    String html = this.readAssetStream(responseStream);
+
+    // Insert the js string at the position after &lt;head&gt; or before &lt;/head&gt; using StringBuilder
+    StringBuilder modifiedHtml = new StringBuilder(html);
+    if (html.contains("&lt;head&gt;")) {
+        modifiedHtml.insert(html.indexOf("&lt;head&gt;") + "&lt;head&gt;".length(), "\n" + js + "\n");
+        html = modifiedHtml.toString();</code></pre>
+</div>
+<p>Por eso una CSP sin <code>'unsafe-inline'</code> no rompe Capacitor, y por eso el <code>meta</code> va lo más arriba posible. La prueba es en Chromium de escritorio, no en la WebView de un dispositivo.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que un meta no puede hacer</p>
+    <p>Tres directivas se ignoran si llegan por <code>meta</code>. Chromium lo dice en la consola, con una página de prueba que las incluía:</p>
+    <div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · consola de Chromium</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">[consola error] The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.
+[consola error] The Content Security Policy directive 'report-uri' is ignored when delivered via a &lt;meta&gt; element.
+[consola error] The Content Security Policy directive 'sandbox' is ignored when delivered via a &lt;meta&gt; element.</code></pre>
+</div>
+    <p>Y si activas <code>CapacitorHttp</code> (<code>plugins.CapacitorHttp.enabled</code>, desactivado por defecto), el puente sustituye <code>fetch</code>: los <code>GET</code> pasan por una URL del origen local y el resto por una llamada nativa, así que <code>connect-src</code> deja de cubrirte.</p>
+  </div>
+</div>
+<h2 id="puente">
+            El puente: quién puede llamar a lo nativo
+            <a href="#puente" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada llamada a un plugin acaba en un <code>postMessage</code> hacia el lado nativo. La pregunta de seguridad es quién puede enviar ese mensaje. En Android, Capacitor registra el puente con <code>WebViewCompat.addWebMessageListener</code>, que solo lo expone a una lista de orígenes, y además descarta lo que no venga del frame principal:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">java · node_modules/@capacitor/android/…/MessageHandler.java (líneas 30-37)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">WebViewCompat.WebMessageListener capListener = (view, message, sourceOrigin, isMainFrame, replyProxy) -&gt; {
+    if (isMainFrame) {
+        postMessage(message.getData());
+        javaScriptReplyProxy = replyProxy;
+    } else {
+        Logger.warn("Plugin execution is allowed in Main Frame only");
+    }
+};</code></pre>
+</div>
+<p>La lista la arma <code>Bridge.java</code>: el origen local (<code>https://localhost</code>), <code>server.url</code> si existe y cada host de <code>allowNavigation</code>, cuyo JavaScript podrá llamar a tus plugins. Con una WebView muy antigua, o con <code>android.useLegacyBridge</code>, Capacitor cae a <code>addJavascriptInterface</code>, que expone el puente a cualquier frame.</p>
+<p>En iOS, la 9.2.0 hace la misma comprobación en <code>WebViewDelegationHandler.swift</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">swift · node_modules/@capacitor/ios/Sources/Capacitor/WebViewDelegationHandler.swift (línea 195)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="swift">guard message.frameInfo.isMainFrame, isTrusted(message.frameInfo.securityOrigin) else {</code></pre>
+</div>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Tu JS llama a <code>Preferences.get()</code></b><small>El proxy de <code>registerPlugin</code> prepara el mensaje</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b><code>postMessage</code> al puente</b><small><code>androidBridge</code> o <code>webkit.messageHandlers.bridge</code></small></span>
+    </div>
+    <div class="flow__arrow" data-label="¿frame principal?"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Comprobación de origen</b><small>Origen local, <code>server.url</code> o un host de <code>allowNavigation</code></small></span>
+    </div>
+    <div class="flow__arrow" data-label="sí"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>El plugin nativo se ejecuta</b><small>Y la respuesta vuelve a la WebView</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Si el mensaje viene de un iframe o de un origen no permitido, se descarta en el paso 3. Hasta la 9.2.0, iOS no hacía esa comprobación.</p>
+</div>
+<h2 id="aviso">
+            El aviso GHSA-7h4g-wwcm-g79w
+            <a href="#aviso" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El 11 de diciembre de 2026, el equipo de Capacitor publicó un aviso <strong>crítico</strong> (<a href="https://github.com/ionic-team/capacitor/security/advisories/GHSA-7h4g-wwcm-g79w">GHSA-7h4g-wwcm-g79w</a>, sin CVE asignado). Lo que contaba:</p>
+<ul>
+  <li><strong>iOS:</strong> el puente aceptaba mensajes de cualquier frame. Un iframe podía llamar a cualquier plugin y, con un <code>callbackId</code> preparado, ejecutar script en el frame principal; y una comprobación de URL por prefijo daba acceso a dominios parecidos.</li>
+  <li><strong>iOS y Android:</strong> el canal de cookies aceptaba escrituras para cualquier dominio aunque <code>CapacitorCookies</code> estuviera desactivado, y cámara y micrófono se concedían sin mirar el origen.</li>
+  <li><strong>Impacto:</strong> llamadas a cualquier plugin, cookies de la app, cámara y micrófono. El atributo <code>sandbox</code> del iframe no lo impide.</li>
+</ul>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Rama</th><th>Afectadas</th><th>Parcheada en</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>8.0 a 8.3</td><td>8.0.0 a 8.3.8</td><td>8.3.9</td></tr>
+      <tr><td>8.4 en adelante</td><td>8.4.0 a 8.6.x</td><td>8.7.0</td></tr>
+      <tr><td>9</td><td>Desde 9.0.0-alpha.0 hasta antes de 9.2.0</td><td>9.2.0</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Afecta a <code>@capacitor/ios</code>, <code>@capacitor/android</code>, al paquete Maven <code>com.capacitorjs:core</code> y a los paquetes Swift. Hacía falta que la app embebiera contenido de otro origen o del usuario; en iOS, el bypass por dominio parecido pedía un <code>server.url</code> sin barra final o un host en <code>allowNavigation</code>. En el código nuevo, <code>isTrusted</code> compara esquema, host y puerto exactos; con un prefijo, <code>https://tienda.example</code> también encajaba con <code>https://tienda.example.evil.test</code>.</p>
+<p>La solución es actualizar: <code>^9.2.0</code> en <code>core</code>, <code>android</code>, <code>ios</code> y <code>cli</code>, <code>npm install</code> y <code>npx cap sync</code>. Las mitigaciones del aviso son buenas prácticas igualmente: barra final en <code>server.url</code>, hosts exactos en <code>allowNavigation</code>, no embeber frames de terceros (abrir el contenido externo en el plugin InAppBrowser) y una CSP con <code>frame-src</code>, como la de la tienda.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">npm audit no lo veía</p>
+    <p>Instalamos <code>@capacitor/core</code>, <code>android</code> e <code>ios</code> en la 9.1.1, una versión afectada, y pasamos <code>npm audit</code> el 13 de diciembre de 2026, dos días después del aviso:</p>
+    <div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm audit con Capacitor 9.1.1</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">found 0 vulnerabilities</code></pre>
+</div>
+    <p>La base de datos de <code>npm audit</code> aún no lo recogía. Suscríbete a los avisos de seguridad del repositorio <code>ionic-team/capacitor</code> en GitHub y lee sus notas de versión.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Capacitor 9.2.0 y el aviso tal como estaba el 13 de diciembre de 2026. Los rangos, la cobertura de <code>npm audit</code> y las líneas citadas del código pueden cambiar.</p>
+  </div>
+</div>
+<h2 id="produccion">
+            La configuración de producción
+            <a href="#produccion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Después de las lecciones anteriores, el <code>capacitor.config.json</code> de la tienda debe quedar así de corto. Lo que importa es lo que <strong>no</strong> tiene:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · capacitor.config.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "appId": "com.ejemplo.tienda",
+  "appName": "Tienda",
+  "webDir": "dist",
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "banner", "list"]
+    }
+  }
+}</code></pre>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Valor por defecto</th><th>Para qué existe</th><th>¿En producción?</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>server.url</code></td><td>Sin definir</td><td>Live reload contra Vite</td><td>No: la app cargaría tu portátil o una web externa</td></tr>
+      <tr><td><code>server.cleartext</code></td><td><code>false</code></td><td>Servir por HTTP en local</td><td>No</td></tr>
+      <tr><td><code>server.allowNavigation</code></td><td><code>[]</code></td><td>Navegar dentro de la WebView a otros hosts</td><td>Solo hosts exactos, y mejor ninguno</td></tr>
+      <tr><td><code>android.allowMixedContent</code></td><td><code>false</code></td><td>Mezclar HTTP en la página</td><td>No</td></tr>
+      <tr><td><code>android.webContentsDebuggingEnabled</code></td><td><code>false</code> (en debug se activa solo)</td><td>Inspeccionar la WebView desde el escritorio</td><td>No</td></tr>
+      <tr><td><code>android.useLegacyBridge</code></td><td><code>false</code></td><td>WebViews antiguas</td><td>No: pierde la comprobación del frame</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El riesgo es que lleguen a producción sin querer: alguien prueba el live reload, hace commit y el siguiente release carga la IP de su portátil. Por eso la lista no se revisa a mano.</p>
+<h2 id="revision">
+            La lista de comprobación, como código
+            <a href="#revision" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una lista en un documento se olvida; un script que falla el build, no. Estos ficheros revisan la configuración, la CSP de cada página de <code>dist/</code> que se va a empaquetar y las versiones instaladas de los paquetes del puente. El primero son funciones puras, para poder probarlas en <a href="cp-testing.html">la lección de testing</a>; el segundo las aplica a los ficheros reales.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · scripts/reglas-seguridad.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const VERSION_PARCHEADA = "9.2.0";
+export const PAQUETES_DEL_PUENTE = ["@capacitor/core", "@capacitor/android", "@capacitor/ios"];
+const DIRECTIVAS_OBLIGATORIAS = ["default-src", "script-src", "frame-src", "object-src"];
+const FUENTES_PELIGROSAS = ["'unsafe-inline'", "'unsafe-eval'", "*"];
+
+export function esAnteriorA(version, minima) {
+  const [base, preversion] = version.split("-");
+  const partes = base.split(".").map(Number);
+  const partesMinimas = minima.split(".").map(Number);
+
+  for (let indice = 0; indice &lt; partesMinimas.length; indice++) {
+    if (partes[indice] !== partesMinimas[indice]) {
+      return partes[indice] &lt; partesMinimas[indice];
+    }
+  }
+
+  return preversion !== undefined;
+}
+
+export function problemasDeConfiguracion(config) {
+  const problemas = [];
+  const servidor = config.server ?? {};
+  const android = config.android ?? {};
+
+  if (servidor.url) {
+    problemas.push(`server.url apunta a ${servidor.url}: es para live reload, no para producción`);
+  }
+
+  if (servidor.cleartext) {
+    problemas.push("server.cleartext permite HTTP sin cifrar");
+  }
+
+  for (const destino of servidor.allowNavigation ?? []) {
+    if (destino.includes("*")) {
+      problemas.push(`allowNavigation con comodín (${destino}): usa hosts exactos`);
+    }
+  }
+
+  if (android.allowMixedContent) {
+    problemas.push("android.allowMixedContent mezcla HTTP en una página HTTPS");
+  }
+
+  if (android.webContentsDebuggingEnabled) {
+    problemas.push("android.webContentsDebuggingEnabled deja inspeccionar la WebView en release");
+  }
+
+  if (android.useLegacyBridge) {
+    problemas.push("android.useLegacyBridge expone el puente a todos los frames");
+  }
+
+  return problemas;
+}
+
+export function directivasCsp(html) {
+  const meta = html.match(/&lt;meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]*)"/i);
+
+  if (!meta) {
+    return null;
+  }
+
+  return new Map(
+    meta[1]
+      .split(";")
+      .map((directiva) =&gt; directiva.trim().split(/\s+/))
+      .filter(([nombre]) =&gt; nombre)
+      .map(([nombre, ...fuentes]) =&gt; [nombre, fuentes]),
+  );
+}
+
+export function problemasDeCsp(html) {
+  const directivas = directivasCsp(html);
+
+  if (!directivas) {
+    return ["index.html no tiene CSP en un &lt;meta http-equiv&gt;"];
+  }
+
+  const faltan = DIRECTIVAS_OBLIGATORIAS.filter((nombre) =&gt; !directivas.has(nombre));
+  const peligrosas = (directivas.get("script-src") ?? []).filter((fuente) =&gt; FUENTES_PELIGROSAS.includes(fuente));
+
+  return [
+    ...faltan.map((nombre) =&gt; `la CSP no define ${nombre}`),
+    ...peligrosas.map((fuente) =&gt; `script-src permite ${fuente}`),
+  ];
+}
+
+export function problemasDeVersiones(versionesInstaladas) {
+  return Object.entries(versionesInstaladas)
+    .filter(([, version]) =&gt; esAnteriorA(version, VERSION_PARCHEADA))
+    .map(([paquete, version]) =&gt; `${paquete}@${version} es anterior a ${VERSION_PARCHEADA} (GHSA-7h4g-wwcm-g79w)`);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · scripts/revisar-seguridad.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { readFile, readdir } from "node:fs/promises";
+import {
+  PAQUETES_DEL_PUENTE,
+  problemasDeConfiguracion,
+  problemasDeCsp,
+  problemasDeVersiones,
+} from "./reglas-seguridad.js";
+
+const DIRECTORIO_WEB = "dist";
+
+async function leerJson(ruta) {
+  return JSON.parse(await readFile(ruta, "utf8"));
+}
+
+async function problemasDePaginas() {
+  const paginas = (await readdir(DIRECTORIO_WEB)).filter((fichero) =&gt; fichero.endsWith(".html"));
+  const problemas = [];
+
+  for (const pagina of paginas) {
+    const html = await readFile(`${DIRECTORIO_WEB}/${pagina}`, "utf8");
+    problemas.push(...problemasDeCsp(html).map((problema) =&gt; `${pagina}: ${problema}`));
+  }
+
+  return problemas;
+}
+
+async function versionesInstaladas() {
+  const versiones = {};
+
+  for (const paquete of PAQUETES_DEL_PUENTE) {
+    const manifiesto = await leerJson(`node_modules/${paquete}/package.json`).catch(() =&gt; null);
+
+    if (manifiesto) {
+      versiones[paquete] = manifiesto.version;
+    }
+  }
+
+  return versiones;
+}
+
+const problemas = [
+  ...problemasDeConfiguracion(await leerJson("capacitor.config.json")),
+  ...(await problemasDePaginas()),
+  ...problemasDeVersiones(await versionesInstaladas()),
+];
+
+for (const problema of problemas) {
+  console.error(`✘ ${problema}`);
+}
+
+if (problemas.length &gt; 0) {
+  process.exit(1);
+}
+
+console.log("✔ configuración, CSP y versiones del puente revisadas");</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · revisar la tienda tras el build</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim \
+  bash -c "npm run build &amp;&amp; node scripts/revisar-seguridad.js"</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real con la configuración de la tienda (tras la del build)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ configuración, CSP y versiones del puente revisadas</code></pre>
+</div>
+<p>Y contra una copia de la tienda con los vicios típicos (<code>server.url</code> a una IP local, <code>cleartext</code>, un comodín en <code>allowNavigation</code>, una CSP con <code>'unsafe-inline'</code> y Capacitor 9.1.1 instalado):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida con una configuración descuidada (código de salida 1)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✘ server.url apunta a http://192.168.1.40:5173: es para live reload, no para producción
+✘ server.cleartext permite HTTP sin cifrar
+✘ allowNavigation con comodín (*.tienda.example): usa hosts exactos
+✘ index.html: la CSP no define frame-src
+✘ index.html: la CSP no define object-src
+✘ index.html: script-src permite 'unsafe-inline'
+✘ @capacitor/core@9.1.1 es anterior a 9.2.0 (GHSA-7h4g-wwcm-g79w)
+✘ @capacitor/android@9.1.1 es anterior a 9.2.0 (GHSA-7h4g-wwcm-g79w)
+✘ @capacitor/ios@9.1.1 es anterior a 9.2.0 (GHSA-7h4g-wwcm-g79w)</code></pre>
+</div>
+<p>El código de salida 1 permite colgarlo del CI. No es una auditoría: cubre los errores de este curso y crece con cada uno nuevo.</p>
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas que vemos una y otra vez</p>
+    <ul>
+      <li><strong>«Lo leo de una variable de entorno, así que no está en el código».</strong> Vite sustituye cada <code>import.meta.env.VITE_*</code> por su valor en el build. Con <code>VITE_CLAVE_MAPAS=clave-de-mapas-123</code> en el <code>.env</code>, el JS generado termina en <code>console.log("clave-de-mapas-123",void 0);</code>: la clave queda en el APK, legible con <code>unzip</code>.</li>
+      <li><strong>El token de sesión en Preferences «porque es privado de la app».</strong> Es privado frente a otras apps, no frente a quien tiene el dispositivo o una copia de seguridad.</li>
+      <li><strong>El <code>meta</code> de la CSP debajo de otros scripts.</strong> Lo que va antes no queda cubierto.</li>
+      <li><strong>Una CSP en <code>index.html</code> y ninguna en las demás páginas.</strong> Cada documento lleva la suya; el script lo comprueba en todo <code>dist/</code>.</li>
+      <li><strong>Poner <code>frame-ancestors</code> en el <code>meta</code> y creer que estás protegido.</strong> Se ignora.</li>
+      <li><strong><code>allowNavigation: ["*"]</code> para que funcione un pago embebido.</strong> Le das al JavaScript de cualquier web cargada en la WebView acceso a tus plugins. Abre el pago en InAppBrowser.</li>
+      <li><strong>Fiarse de un <code>npm audit</code> limpio.</strong> El aviso de diciembre no aparecía dos días después.</li>
+    </ul>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Haz esta revisión siempre que…</h4>
+    <ul><li>Vas a generar un build de release o a subir una versión a las tiendas</li><li>Añades un plugin, un host en <code>allowNavigation</code> o contenido de terceros</li><li>Sale una versión de Capacitor con notas de seguridad</li><li>La app pinta contenido que escribe el usuario (reseñas, mensajes)</li></ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No te ayuda con…</h4>
+    <ul><li>La seguridad de tu API: la app es un cliente más, y la autorización vive en el servidor (<a href="sec-autorizacion.html">autorización</a>)</li><li>Un dispositivo comprometido: con root, lo que hay en la app se puede leer y modificar</li><li>Ocultar lógica de negocio: el JS del paquete se lee; si es un secreto comercial, va al backend</li></ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El paquete se abre como un zip: ninguna clave que valga algo va en la app, tampoco a través de variables de build.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Preferences guarda en texto plano; lo sensible va en memoria o en Keychain/Keystore mediante un plugin.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La CSP va en un <code>meta</code>, lo más arriba posible, con <code>script-src 'self'</code>, <code>connect-src</code> a tu API y <code>frame-src 'none'</code>; <code>frame-ancestors</code>, <code>report-uri</code> y <code>sandbox</code> se ignoran ahí.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El puente solo acepta el frame principal de orígenes permitidos; cada host en <code>allowNavigation</code> amplía quién puede llamar a tus plugins.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>GHSA-7h4g-wwcm-g79w dejaba que los iframes llegaran al puente de iOS y a cookies y cámara; se corrige con 9.2.0, 8.7.0 u 8.3.9, y <code>npm audit</code> no lo detectaba aún.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>server.url</code>, <code>cleartext</code>, <code>allowMixedContent</code> y la depuración de la WebView no van en release; un script en el CI lo comprueba por ti.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="cp-deep-links.html">
+              <small>← Anterior</small>
+              <b>App Links y Universal Links: abrir la app en un pedido</b>
+            </a>
+            <a href="cp-testing.html" class="next">
+              <small>Siguiente →</small>
+              <b>Testear una app Capacitor</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
