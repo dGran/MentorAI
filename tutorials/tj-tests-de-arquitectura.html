@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tests de arquitectura: la suite que lee el código en vez de ejecutarlo — MentorAI</title>
+    <meta name="description" content="Tests estáticos con node:fs que vigilan las capas, los registros de controladores, los contratos de las plantillas y el listón de navegador, con excepciones que caducan." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Tests de arquitectura: la suite que lee el código en vez de ejecutarlo</h1>
+        <p class="tutorial-hero__lead">
+          Las reglas de arquitectura escritas en un README se erosionan en tres sprints. Escritas como tests que leen ficheros, fallan en el mismo PR que las rompe y dicen qué fichero rompe qué. Sin dependencias: node:fs, unas regex y deepEqual contra una lista vacía.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            37 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#idea">Reglas que viven en un test, no en un README</a></li>
+            <li><a href="#soporte">Un soporte para leer el código</a></li>
+            <li><a href="#capas">Capas cuyas dependencias solo bajan</a></li>
+            <li><a href="#registros">Registros completos: lo que nadie conecta, no existe</a></li>
+            <li><a href="#plantillas">Contratos de plantillas</a></li>
+            <li><a href="#liston">El listón de navegador, vigilado por regex</a></li>
+            <li><a href="#excepciones">Excepciones con fecha de caducidad</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="tj-organizar-la-suite.html">organizar la suite</a> dejaste mil tests rápidos y fáciles de encontrar. Todos prueban comportamiento: llaman a una función o a un método de un controlador y miran qué pasa. Este módulo va de otra cosa: de que la suite vigile cómo está hecho el código, no solo qué hace. Empezamos por los tests que ni siquiera importan el código: lo leen como texto.</p>
+
+<h2 id="idea">
+            Reglas que viven en un test, no en un README
+            <a href="#idea" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El panel de la tienda tiene sus reglas de casa. Los componentes genéricos (la tabla ordenable, por ejemplo) no saben nada de pedidos ni de carritos. Una pantalla no importa de otra. Cada controlador está registrado en <code>application.js</code>. Ningún módulo usa sintaxis que el navegador más viejo que soportáis no entienda. Mientras el equipo son tres personas, las reglas viven en la cabeza de alguien. Con 320 controladores y gente que entra y sale, viven en un README que nadie relee.</p>
+<p>Un test de arquitectura convierte cada regla en código que se ejecuta con el resto de la suite. No monta nada ni necesita DOM: recorre ficheros con <code>node:fs</code>, extrae lo que le interesa con una regex y compara contra la regla. Un backoffice real de unos 320 controladores tiene unos 160 ficheros de test así, que solo leen ficheros, junto a unos 850 que prueban comportamiento (431 de funciones puras, 330 de controladores montados y unos 90 escritos a mano). Son baratos, corren en milisegundos y fallan en el PR que rompe la regla, no meses después en una revisión.</p>
+<p>Todos siguen la misma forma, y conviene fijarla desde el primero:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Recorrer</b><small>readdirSync con recursive: los .js, las plantillas</small></span>
+    </div>
+    <div class="flow__arrow" data-label="texto"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Extraer</b><small>imports, registros, atributos, sintaxis prohibida</small></span>
+    </div>
+    <div class="flow__arrow" data-label="hechos"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Construir la lista de violaciones</b><small>una cadena legible por cada incumplimiento</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>deepEqual(violaciones, [])</b><small>el fallo enseña exactamente qué fichero rompe qué</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">La forma de todos los tests de este capítulo.</p>
+</div>
+<p>El paso 4 es lo que los hace útiles. Un <code>assert.ok(todoBien)</code> falla con un «expected true» que no dice nada. Un <code>assert.deepEqual(violaciones, [])</code> falla imprimiendo la lista, y la lista ya es el informe: <code>components/data_table/row_badges.js → features/orders/order_status.js</code>. Quien rompe la regla lee el fallo y sabe qué tocar sin abrir el test.</p>
+
+<h2 id="soporte">
+            Un soporte para leer el código
+            <a href="#soporte" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tests de arquitectura comparten tres necesidades: localizar la raíz del proyecto sin depender del directorio desde el que se lanza <code>node --test</code>, listar ficheros y leerlos sin comentarios. Va en un soporte propio, como los demás de <code>test/support/</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/paths.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { fileURLToPath } from 'node:url';
+
+export const repoPath = (relativePath) =&gt; fileURLToPath(new URL(`../../${relativePath}`, import.meta.url));</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/source_files.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { repoPath } from './paths.mjs';
+
+export const APP_DIR = repoPath('assets/js');
+export const TEMPLATES_DIR = repoPath('templates');
+
+const COMMENTS = /\/\*[\s\S]*?\*\/|(?&lt;![:'"`\\])\/\/.*$/gm;
+const RELATIVE_IMPORT = /\bimport\s*(?:[\w$*{},\s]+\s+from\s*|\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+
+const listFiles = (dir, extension) =&gt;
+  readdirSync(dir, { recursive: true })
+    .filter((file) =&gt; file.endsWith(extension))
+    .map((file) =&gt; file.split('\\').join('/'))
+    .sort();
+
+export const sourceFiles = () =&gt; listFiles(APP_DIR, '.js');
+
+export const templateFiles = () =&gt; listFiles(TEMPLATES_DIR, '.html');
+
+export const withoutComments = (code) =&gt; code.replace(COMMENTS, '');
+
+export const readSource = (file) =&gt; withoutComments(readFileSync(join(APP_DIR, file), 'utf8'));
+
+export const readTemplate = (file) =&gt; readFileSync(join(TEMPLATES_DIR, file), 'utf8');
+
+export const relativeImports = (code) =&gt; [...code.matchAll(RELATIVE_IMPORT)].map((match) =&gt; match[1]);</code></pre>
+</div>
+<p>Tres decisiones de este fichero:</p>
+<ul>
+  <li><strong><code>import.meta.url</code> y no <code>process.cwd()</code>.</strong> La raíz se calcula desde la posición del propio fichero, así que da igual lanzar la suite desde la raíz, desde <code>test/</code> o desde el IDE.</li>
+  <li><strong><code>readdirSync(dir, { recursive: true })</code></strong> devuelve rutas relativas de todo el árbol. Se normalizan a <code>/</code> para que los mensajes sean iguales en Windows y se ordenan para que el fallo salga siempre en el mismo orden.</li>
+  <li><strong>Quitar comentarios antes de buscar.</strong> Si no, un <code>// antes usábamos findLast</code> dispara la regla de compatibilidad. La regex es aproximada: no entiende de cadenas que contienen <code>/*</code>. Para un código base propio con estilo homogéneo basta; si te da falsos positivos, es el momento de pensar en un parser, no antes.</li>
+</ul>
+
+<h2 id="capas">
+            Capas cuyas dependencias solo bajan
+            <a href="#capas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El código del panel vive en tres capas, con un rango cada una: <code>core/</code> abajo, <code>components/</code> en medio y <code>features/</code> arriba. <code>shell/</code> no es una cuarta capa: comparte el rango de <code>components/</code>, porque el marco de la app es tan genérico como una tabla. Una carpeta puede importar de las de rango menor, nunca de las de rango mayor, y dos carpetas del mismo rango no se importan entre sí:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Capa</th><th>Rango</th><th>Qué contiene en la tienda</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>features/</code></td><td>3</td><td>Pantallas con dominio: <code>orders/</code>, <code>cart/</code>, <code>stock/</code>. Una feature no importa de otra</td></tr>
+      <tr><td><code>components/</code></td><td>2</td><td>Piezas genéricas sin dominio: <code>data_table/</code>, la tabla ordenable</td></tr>
+      <tr><td><code>shell/</code></td><td>2</td><td>El marco de la app: barra lateral, tema. Mismo rango que <code>components/</code>: ni importa de ella ni al revés</td></tr>
+      <tr><td><code>core/</code></td><td>1</td><td>Peticiones, <code>debounce</code>, dinero, el diálogo de confirmación, los nombres de eventos. No importa de nadie</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El porqué de cada regla, que es lo que tendrás que defender cuando alguien pida una excepción: si <code>components/</code> importa de <code>features/orders/</code>, la tabla deja de ser reutilizable en la pantalla de devoluciones, porque arrastra el dominio de pedidos. Si una feature importa de otra, borrar o reescribir una pantalla rompe otra que nadie relacionaba con ella. La organización de las carpetas la cuenta <a href="st-organizar-a-escala.html">organizar Stimulus a escala</a>; aquí se trata de que nadie pueda saltársela sin que la suite lo diga.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/layers.test.mjs (las reglas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { APP_DIR, readSource, relativeImports, sourceFiles } from '../support/source_files.mjs';
+
+const LAYER_RANK = { features: 3, components: 2, shell: 2, core: 1 };
+const ROOT_ENTRIES = ['application.js', ...Object.keys(LAYER_RANK)].sort();
+
+const EXCEPTIONS = [];
+
+const layerOf = (file) =&gt; file.split('/')[0];
+const featureOf = (file) =&gt; file.split('/')[1];
+
+function dependencies() {
+  return sourceFiles().flatMap((from) =&gt;
+    relativeImports(readSource(from)).map((specifier) =&gt; ({
+      from,
+      to: posix.join(posix.dirname(from), specifier),
+    })),
+  );
+}
+
+function brokenRule({ from, to }) {
+  const fromLayer = layerOf(from);
+  const toLayer = layerOf(to);
+  if (!(fromLayer in LAYER_RANK) || !(toLayer in LAYER_RANK)) {
+    return null;
+  }
+  if (LAYER_RANK[toLayer] &gt; LAYER_RANK[fromLayer]) {
+    return `${fromLayer} no puede importar de ${toLayer}`;
+  }
+  if (fromLayer !== toLayer &amp;&amp; LAYER_RANK[toLayer] === LAYER_RANK[fromLayer]) {
+    return `${fromLayer} y ${toLayer} no se importan entre sí`;
+  }
+  if (fromLayer === 'features' &amp;&amp; toLayer === 'features' &amp;&amp; featureOf(from) !== featureOf(to)) {
+    return 'una feature no importa de otra';
+  }
+  return null;
+}
+
+const isExcepted = ({ from, to }) =&gt; EXCEPTIONS.some((exception) =&gt; exception.from === from &amp;&amp; exception.to === to);
+
+const layerViolations = () =&gt;
+  dependencies()
+    .map((dependency) =&gt; ({ ...dependency, rule: brokenRule(dependency) }))
+    .filter(({ rule }) =&gt; rule !== null);</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/layers.test.mjs (los tests)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('el recorrido encuentra ficheros en todas las capas', () =&gt; {
+  const layersSeen = new Set(sourceFiles().map(layerOf));
+  assert.deepEqual(Object.keys(LAYER_RANK).filter((layer) =&gt; !layersSeen.has(layer)), []);
+});
+
+test('en la raíz de assets/js solo están application.js y las carpetas de capa', () =&gt; {
+  assert.deepEqual(readdirSync(APP_DIR).sort(), ROOT_ENTRIES);
+});
+
+test('cada import relativo apunta a un fichero que existe', () =&gt; {
+  const missing = dependencies()
+    .filter(({ to }) =&gt; !existsSync(join(APP_DIR, to)))
+    .map(({ from, to }) =&gt; `${from} → ${to}`);
+  assert.deepEqual(missing, []);
+});
+
+test('las dependencias solo bajan de capa', () =&gt; {
+  const violations = layerViolations()
+    .filter((violation) =&gt; !isExcepted(violation))
+    .map(({ from, to, rule }) =&gt; `${from} → ${to}: ${rule}`);
+  assert.deepEqual(violations, []);
+});</code></pre>
+</div>
+<p>El primer test parece de relleno y es el más importante. Si un día mueves <code>assets/js</code> a otra carpeta y nadie actualiza la ruta, <code>sourceFiles()</code> devuelve una lista vacía, no hay dependencias que juzgar y todas las reglas pasan en verde. Un test de arquitectura que no comprueba que ha visto algo puede estar aprobando nada.</p>
+<p>Para verlo fallar, una tarde alguien necesita el texto bonito del estado del pedido en la tabla y hace lo más corto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/components/data_table/row_badges.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { orderStatusLabel } from '../../features/orders/order_status.js';
+
+export function badgeText(row) {
+  return orderStatusLabel(row.status);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/architecture/, sin la lista de excepciones</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ las dependencias solo bajan de capa (2.153467ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+  + [
+  +   'components/data_table/row_badges.js → features/orders/order_status.js: components no puede importar de features'
+  + ]
+  - []</code></pre>
+</div>
+<p>El arreglo correcto no es tocar el test: es que la tabla reciba el texto ya resuelto, o un adaptador con nombre que la pantalla de pedidos registra (el patrón de <a href="st-controladores-delgados.html">controladores delgados</a>). El test no te dice cómo arreglarlo, pero no te deja olvidarlo.</p>
+<p>Hay una segunda regla de capas que los imports no ven: un componente puede no importar nada de <code>features/</code> y aun así hablar de pedidos (un <code>if (row.orderStatus === 'cancelled')</code> en la tabla). Se vigila buscando los nombres de las carpetas de features en el código de <code>components/</code>, sin las líneas de import, que ya juzga la otra regla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/vocabulary.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { APP_DIR, readSource, sourceFiles } from '../support/source_files.mjs';
+
+const IMPORT_DECLARATION = /^import\s[^;]+;$/gm;
+
+test('components no nombra ningún dominio de features', () =&gt; {
+  const domains = readdirSync(join(APP_DIR, 'features'));
+  const domainWord = new RegExp(`\\b(${domains.join('|')})\\b`, 'gi');
+  const violations = sourceFiles()
+    .filter((file) =&gt; file.startsWith('components/'))
+    .flatMap((file) =&gt; {
+      const code = readSource(file).replace(IMPORT_DECLARATION, '');
+      return [...code.matchAll(domainWord)].map(([word]) =&gt; `${file}: «${word}»`);
+    });
+  assert.deepEqual(violations, []);
+});</code></pre>
+</div>
+
+<h2 id="registros">
+            Registros completos: lo que nadie conecta, no existe
+            <a href="#registros" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El panel registra cada controlador a mano en un mapa de <code>application.js</code>, identificador contra ruta, para cargarlo en perezoso (<a href="st-registro-perezoso.html">registro perezoso</a> explica por qué). Ese mapa es el punto donde más fácil es olvidarse de algo, y el fallo es silencioso: un <code>data-controller="shipping"</code> sin registrar no da error en la consola. Simplemente no pasa nada. Lo mismo con un <code>data-action="coupon#aply"</code>: Stimulus no encuentra el método y el botón no hace nada. Las claves con guion, como <code>'data-table'</code>, van entre comillas, y la regex del test las acepta con y sin ellas.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/application.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const controllers = {
+  sidebar: 'shell/sidebar_controller',
+  'data-table': 'components/data_table/data_table_controller',
+  orders: 'features/orders/orders_controller',
+  coupon: 'features/cart/coupon_controller',
+  'stock-badge': 'features/stock/stock_badge_controller',
+};</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/registry.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { APP_DIR, readSource, readTemplate, sourceFiles, templateFiles } from '../support/source_files.mjs';
+
+const REGISTRY_BLOCK = /export const controllers = \{([\s\S]*?)\};/;
+const REGISTRY_ENTRY = /^\s*'?([\w-]+)'?:\s*'([^']+)',?$/gm;
+const DATA_CONTROLLER = /data-controller="([^"]+)"/g;
+const DATA_ACTION = /data-action="([^"]+)"/g;
+const ACTION_DESCRIPTOR = /^(?:\S+-&gt;)?([\w-]+)#(\w+)(?::\S+)?$/;
+
+function registry() {
+  const [, block] = readFileSync(join(APP_DIR, 'application.js'), 'utf8').match(REGISTRY_BLOCK);
+  return new Map([...block.matchAll(REGISTRY_ENTRY)].map(([, identifier, path]) =&gt; [identifier, path]));
+}
+
+function isWired(descriptor, identifiers) {
+  const [, identifier, method] = descriptor.match(ACTION_DESCRIPTOR) ?? [];
+  if (!identifiers.has(identifier)) {
+    return false;
+  }
+  const definition = new RegExp(`^\\s+(?:async\\s+)?${method}\\(`, 'm');
+  return definition.test(readSource(`${identifiers.get(identifier)}.js`));
+}
+
+test('cada controlador registrado apunta a un fichero que existe', () =&gt; {
+  const missing = [...registry()]
+    .filter(([, path]) =&gt; !existsSync(join(APP_DIR, `${path}.js`)))
+    .map(([identifier, path]) =&gt; `${identifier}: ${path}.js`);
+  assert.deepEqual(missing, []);
+});
+
+test('cada *_controller.js está registrado', () =&gt; {
+  const registered = new Set([...registry().values()].map((path) =&gt; `${path}.js`));
+  const unregistered = sourceFiles().filter((file) =&gt; file.endsWith('_controller.js') &amp;&amp; !registered.has(file));
+  assert.deepEqual(unregistered, []);
+});
+
+test('cada data-controller de las plantillas tiene un controlador registrado', () =&gt; {
+  const identifiers = registry();
+  const unknown = templateFiles().flatMap((template) =&gt;
+    [...readTemplate(template).matchAll(DATA_CONTROLLER)]
+      .flatMap(([, value]) =&gt; value.split(/\s+/))
+      .filter((identifier) =&gt; !identifiers.has(identifier))
+      .map((identifier) =&gt; `${template}: ${identifier}`),
+  );
+  assert.deepEqual(unknown, []);
+});
+
+test('cada data-action llama a un método que existe en un controlador registrado', () =&gt; {
+  const identifiers = registry();
+  const broken = templateFiles().flatMap((template) =&gt;
+    [...readTemplate(template).matchAll(DATA_ACTION)]
+      .flatMap(([, value]) =&gt; value.trim().split(/\s+/))
+      .filter((descriptor) =&gt; !isWired(descriptor, identifiers))
+      .map((descriptor) =&gt; `${template}: ${descriptor}`),
+  );
+  assert.deepEqual(broken, []);
+});</code></pre>
+</div>
+<p>Los cuatro tests cierran el círculo entre tres sitios que tienen que coincidir: el disco, el mapa y las plantillas del servidor. El último es el contrato de <code>data-action</code>: cada descriptor de las plantillas nombra un identificador registrado y un método que existe en su controlador (lo busca como texto, una línea que empieza por el nombre del método y un paréntesis). Con un controlador de envíos nuevo, sin registrar y ya usado en el carrito, y una errata en la acción del cupón, fallan tres:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real, recortada</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ cada *_controller.js está registrado (1.495298ms)
+  + [
+  +   'features/cart/shipping_controller.js'
+  + ]
+✖ cada data-controller de las plantillas tiene un controlador registrado (1.033046ms)
+  + [
+  +   'cart/show.html: shipping'
+  + ]
+✖ cada data-action llama a un método que existe en un controlador registrado (2.447636ms)
+  + [
+  +   'cart/show.html: coupon#aply'
+  + ]</code></pre>
+</div>
+<p>Fíjate en que el test <strong>lee</strong> <code>application.js</code> con una regex en vez de importarlo. En la tienda de juguete importarlo funcionaría, pero en un panel real ese módulo arranca Stimulus, instala un <code>MutationObserver</code> y escanea el documento al evaluarse. Importarlo en un test obliga a fingir todo eso. Leerlo como texto es más frágil ante cambios de formato y mucho más barato; si el formato del mapa cambia, el test falla alto (el <code>match</code> devuelve <code>null</code> y la desestructuración revienta), que es lo que quieres.</p>
+
+<h2 id="plantillas">
+            Contratos de plantillas
+            <a href="#plantillas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las plantillas del servidor también son código que se rompe, y hay errores que solo se ven en ellas. Dos clásicos del panel:</p>
+<ul>
+  <li><strong>Un <code>&lt;button&gt;</code> sin <code>type</code> dentro de un formulario es de tipo <code>submit</code>.</strong> El botón «Menú» que alguien mete dentro del formulario del carrito envía el formulario. El fallo aparece en producción, no en ningún test de comportamiento, porque los tests llaman a los métodos del controlador, no pulsan botones del HTML real.</li>
+  <li><strong>Un <code>&lt;dialog&gt;</code> sin nombre accesible</strong> se anuncia en el lector de pantalla como «diálogo», sin decir de qué.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/templates.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readTemplate, templateFiles } from '../support/source_files.mjs';
+
+const tagsIn = (markup, tag) =&gt; markup.match(new RegExp(`&lt;${tag}\\b[^&gt;]*&gt;`, 'g')) ?? [];
+
+function offendingTags(tag, isValid) {
+  return templateFiles().flatMap((template) =&gt;
+    tagsIn(readTemplate(template), tag)
+      .filter((element) =&gt; !isValid(element))
+      .map((element) =&gt; `${template}: ${element}`),
+  );
+}
+
+test('cada botón declara su type, porque dentro de un form el de por defecto es submit', () =&gt; {
+  assert.deepEqual(offendingTags('button', (element) =&gt; /\stype="(button|submit|reset)"/.test(element)), []);
+});
+
+test('cada dialog tiene nombre accesible', () =&gt; {
+  assert.deepEqual(offendingTags('dialog', (element) =&gt; /\saria-(labelledby|label)="/.test(element)), []);
+});</code></pre>
+</div>
+<p>Estos contratos no sustituyen a una auditoría de accesibilidad en navegador (lo verás en <a href="tj-lo-que-no-cubre.html">lo que este enfoque no cubre</a>), pero convierten en imposible el error que ya os mordió una vez. Esa es la regla para añadirlos: un contrato por error real repetido, no un catálogo de buenas prácticas por si acaso.</p>
+
+<h2 id="liston">
+            El listón de navegador, vigilado por regex
+            <a href="#liston" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El panel se sirve sin build: los módulos que escribes son los que ejecuta el navegador. Nadie transpila un <code>findLast</code> para el Firefox de la tienda que aún no lo tiene. Así que el listón de navegador soportado no es un ajuste de Babel: es una lista de sintaxis y APIs que no se pueden escribir.</p>
+<p>El listón de la tienda sale de lo que ya usa: el diálogo de confirmación es un <code>&lt;dialog&gt;</code> con <code>showModal()</code>, que llegó a Firefox en la 98 y a Safari en la 15.4. Por debajo de eso, la confirmación de cancelar pedido ni existe. El listón queda en <strong>Chrome 98, Firefox 98, Safari 15.4</strong>, y todo lo que llegó después a alguno de los tres queda prohibido:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Prohibido</th><th>Chrome</th><th>Firefox</th><th>Safari</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Bloques <code>static {}</code> en clases</td><td>94</td><td>93</td><td><strong>16.4</strong></td></tr>
+      <tr><td><code>await</code> de nivel superior</td><td>89</td><td>89</td><td>15, <strong>parcial hasta la 26.6</strong></td></tr>
+      <tr><td>Lookbehind en regex, <code>(?&lt;=…)</code></td><td>62</td><td>78</td><td><strong>16.4</strong></td></tr>
+      <tr><td><code>findLast</code>, <code>findLastIndex</code></td><td>97</td><td><strong>104</strong></td><td>15.4</td></tr>
+      <tr><td><code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code></td><td><strong>110</strong></td><td><strong>115</strong></td><td><strong>16</strong></td></tr>
+      <tr><td><code>form.requestSubmit()</code></td><td>76</td><td>75</td><td><strong>16</strong></td></tr>
+      <tr><td><code>Object.groupBy</code>, <code>Map.groupBy</code></td><td><strong>117</strong></td><td><strong>119</strong></td><td><strong>17.4</strong></td></tr>
+      <tr><td><code>Promise.withResolvers</code></td><td><strong>119</strong></td><td><strong>121</strong></td><td><strong>17.4</strong></td></tr>
+      <tr><td><code>AbortSignal.timeout</code></td><td>103</td><td><strong>100</strong></td><td><strong>16</strong></td></tr>
+      <tr><td><code>AbortSignal.any</code></td><td><strong>116</strong></td><td><strong>124</strong></td><td><strong>17.4</strong></td></tr>
+      <tr><td>Selector <code>:has()</code> desde JS</td><td><strong>105</strong></td><td><strong>121</strong></td><td>15.4</td></tr>
+      <tr><td>Especificador desnudo (<code>from 'x'</code>), que exige import map</td><td>89</td><td><strong>108</strong></td><td><strong>16.4</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Y lo que <strong>sí</strong> se permite aunque suene moderno, porque los tres lo tienen por debajo del listón: <code>??</code>, <code>?.</code>, <code>??=</code>, campos y métodos privados <code>#x</code>, <code>structuredClone</code>, <code>Object.hasOwn</code> y <code>.at()</code>. El listón es una decisión con datos, no una lista de «lo moderno da miedo». Un matiz que la lista no cubre: los campos públicos de instancia (<code>total = 0;</code> en el cuerpo de la clase) son parciales en Safari de la 14.1 a la 15.6, porque un paréntesis en el inicializador puede lanzar un <code>ReferenceError</code> (WebKit 236843); los <code>static targets</code> y <code>static values</code> de Stimulus no tienen ese problema. El <code>await</code> de nivel superior va prohibido aunque Safari lo anuncie desde la 15: los datos de compatibilidad lo marcan como parcial hasta la 26.6, con un fallo cuando varios módulos importan a la vez uno que lo usa, que es exactamente lo que hace un registro perezoso. Cada fila es una entrada de la lista de abajo, con su motivo y sus versiones en el propio texto de la regla, para que el fallo explique por qué.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/browser_baseline.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readSource, sourceFiles } from '../support/source_files.mjs';
+
+const BASELINE = 'Chrome 98, Firefox 98, Safari 15.4';
+
+const FORBIDDEN = [
+  { rule: 'bloque static {} (Chrome 94, Firefox 93, Safari 16.4)', pattern: /\bstatic\s*\{/ },
+  { rule: 'await de nivel superior (Safari lo tiene a medias hasta la 26.6)', pattern: /^(?:export\s+)?(?:(?:const|let|var)\s+[^=\n]+=\s*)?await\s/m },
+  { rule: 'lookbehind en una regex (Safari 16.4)', pattern: /\(\?&lt;[=!]/ },
+  { rule: 'findLast o findLastIndex (Firefox 104)', pattern: /\.findLast(?:Index)?\(/ },
+  { rule: 'toSorted, toReversed o toSpliced (Chrome 110, Firefox 115, Safari 16)', pattern: /\.to(?:Sorted|Reversed|Spliced)\(/ },
+  { rule: 'requestSubmit (Safari 16)', pattern: /\.requestSubmit\(/ },
+  { rule: 'Object.groupBy o Map.groupBy (Chrome 117, Firefox 119, Safari 17.4)', pattern: /\b(?:Object|Map)\.groupBy\(/ },
+  { rule: 'Promise.withResolvers (Chrome 119, Firefox 121, Safari 17.4)', pattern: /\bPromise\.withResolvers\(/ },
+  { rule: 'AbortSignal.any (Safari 17.4) o AbortSignal.timeout (Safari 16)', pattern: /\bAbortSignal\.(?:any|timeout)\(/ },
+  { rule: ':has() en un selector de JS (Chrome 105, Firefox 121)', pattern: /(?:querySelector(?:All)?|closest|matches)\([^)]*:has\(/ },
+  { rule: 'especificador desnudo: exige import map (Firefox 108, Safari 16.4)', pattern: /\bfrom\s*['"](?![./])/ },
+];
+
+test(`el código del navegador no usa sintaxis ni APIs por encima de ${BASELINE}`, () =&gt; {
+  const violations = sourceFiles().flatMap((file) =&gt; {
+    const code = readSource(file);
+    return FORBIDDEN.filter(({ pattern }) =&gt; pattern.test(code)).map(({ rule }) =&gt; `${file}: ${rule}`);
+  });
+  assert.deepEqual(violations, []);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real con un findLast en features/cart/coupon.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ el código del navegador no usa sintaxis ni APIs por encima de Chrome 98, Firefox 98, Safari 15.4 (11.162633ms)
+  + [
+  +   'features/cart/coupon.js: findLast o findLastIndex (Firefox 104)'
+  + ]</code></pre>
+</div>
+<p>Los tests corren en Node 26, que entiende todo lo de la tabla. Por eso esta regla no puede delegarse en «si los tests pasan, funciona»: el código que pasa en Node puede no cargar en el navegador del cliente. La misma idea, contada desde el lado de quien escribe los controladores, está en <a href="st-compatibilidad-y-rendimiento.html">compatibilidad y rendimiento</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0 y las versiones de navegador de los datos de compatibilidad de MDN (<code>@mdn/browser-compat-data</code> 8.1.13). Cuando subas el listón, vuelve a consultar esos datos y quita de la lista lo que ya quede por debajo: una prohibición que ya no hace falta solo estorba.</p>
+  </div>
+</div>
+
+<h2 id="excepciones">
+            Excepciones con fecha de caducidad
+            <a href="#excepciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un día la regla choca con una urgencia: la tabla necesita el texto del estado del pedido para una demo del viernes y no hay tiempo de montar el adaptador. Tienes tres salidas. Desactivar el test (la regla muere). Añadir una excepción sin más (la regla muere despacio: en un año la lista tiene cuarenta entradas que nadie recuerda). O añadir una excepción que <strong>caduca</strong> y que <strong>se borra sola de la conciencia</strong> del equipo cuando sobra:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · la lista de excepciones, con incidencia y fecha</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const EXCEPTIONS = [
+  {
+    from: 'components/data_table/row_badges.js',
+    to: 'features/orders/order_status.js',
+    issue: 'TIENDA-212',
+    expires: '2026-11-30',
+  },
+  {
+    from: 'components/data_table/data_table_controller.js',
+    to: 'features/cart/coupon.js',
+    issue: 'TIENDA-187',
+    expires: '2027-01-31',
+  },
+];</code></pre>
+</div>
+<p>Dos tests más vigilan la propia lista:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/layers.test.mjs (la lista se vigila a sí misma)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('ninguna excepción sobra: la que se arregla sale de la lista', () =&gt; {
+  const current = layerViolations();
+  const unused = EXCEPTIONS.filter(({ from, to }) =&gt; !current.some((violation) =&gt; violation.from === from &amp;&amp; violation.to === to))
+    .map(({ from, to }) =&gt; `${from} → ${to}`);
+  assert.deepEqual(unused, []);
+});
+
+test('ninguna excepción ha caducado', () =&gt; {
+  const today = new Date().toISOString().slice(0, 10);
+  const expired = EXCEPTIONS.filter(({ expires }) =&gt; expires &lt; today)
+    .map(({ from, to, expires, issue }) =&gt; `${from} → ${to} caducó el ${expires} (${issue})`);
+  assert.deepEqual(expired, []);
+});</code></pre>
+</div>
+<p>Con la lista de arriba, y sabiendo que la tabla ya no importa nada del carrito porque alguien lo arregló, la salida real es:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/architecture/layers.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ ninguna excepción sobra: la que se arregla sale de la lista (2.539094ms)
+  +   'components/data_table/data_table_controller.js → features/cart/coupon.js'
+✖ ninguna excepción ha caducado (0.698378ms)
+  +   'components/data_table/row_badges.js → features/orders/order_status.js caducó el 2026-11-30 (TIENDA-212)'</code></pre>
+</div>
+<p>La primera es un regalo: obliga a borrar la entrada en el mismo PR que arregla la dependencia, así la lista solo contiene deuda viva. La segunda es incómoda a propósito: el día que vence, la suite de todo el equipo se pone roja hasta que alguien decide. Arreglar, o renovar la fecha con un motivo que se discute en la revisión. Es el mismo mecanismo que el <em>baseline</em> de <a href="pm-phpstan.html">PHPStan</a> (congelar lo que hay y que solo lo nuevo falle), con una vuelta de tuerca: aquí lo congelado tiene fecha.</p>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas de los tests que leen código</p>
+    <ul>
+  <li><strong>El recorrido vacío.</strong> Una ruta mal calculada da cero ficheros y todo pasa. Pon siempre un test que afirme que ha visto lo que esperaba ver.</li>
+  <li><strong><code>assert.ok(violaciones.length === 0)</code>.</strong> Falla con un «false == true» que obliga a depurar el test. <code>deepEqual(violaciones, [])</code> imprime la lista.</li>
+  <li><strong>Regex que se pasan de listas.</strong> Una regex para <code>#privado</code> que no excluye <code>querySelector('#pedidos')</code> se llena de falsos positivos, y el equipo aprende a ignorar el test. Prueba cada patrón contra un par de líneas que sí y un par que no antes de darlo por bueno.</li>
+  <li><strong>Excepciones sin dueño ni fecha.</strong> Una lista que solo crece es una regla muerta con mejor aspecto.</li>
+  <li><strong>Fecha de caducidad en un viernes de entrega.</strong> El test de caducidad rompe la suite de todos el día que vence. Pon fechas a principio de sprint y revísalas en la planificación, no en la cola del CI.</li>
+  <li><strong>Reglas que nadie entiende.</strong> El mensaje de la violación debe decir la regla (<em>components no puede importar de features</em>), no solo el fichero.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Un test de arquitectura compensa cuando…</h4>
+    <ul>
+      <li>La regla ya se ha roto al menos una vez y costó encontrarlo</li>
+      <li>Hay tres sitios que deben coincidir (disco, registro, plantillas) y ninguno avisa si no coinciden</li>
+      <li>El código se sirve sin transpilar y el listón de navegador es una restricción real</li>
+      <li>El equipo crece y las reglas viven en la cabeza de una sola persona</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No lo escribas para…</h4>
+    <ul>
+      <li>Imponer estilo (comillas, orden de imports): eso es trabajo de un formateador o un linter</li>
+      <li>Reglas que cambiarán el mes que viene: cada cambio arrastra la lista de excepciones</li>
+      <li>Sustituir un test de comportamiento: que el registro esté completo no dice que el controlador funcione</li>
+      <li>Analizar sintaxis compleja con regex: si necesitas entender el árbol del programa, usa un parser</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un test de arquitectura lee ficheros con <code>node:fs</code>, extrae hechos con regex y compara contra la regla, sin DOM ni dependencias.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Siempre la misma forma: construir la lista de violaciones legibles y <code>assert.deepEqual(violaciones, [])</code>, para que el fallo sea el informe.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las capas solo bajan: <code>features</code> sobre <code>components</code> y <code>shell</code> sobre <code>core</code>, sin cruces entre hermanas ni entre features.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Disco, registro de <code>application.js</code> y plantillas deben coincidir: cuatro tests cierran el círculo y evitan el controlador que nunca conecta y la acción que no llama a nada.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El listón de navegador (Chrome 98, Firefox 98, Safari 15.4 en la tienda) se decide con datos y se vigila con una lista de patrones prohibidos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las excepciones llevan incidencia y fecha; un test falla si caducan y otro si sobran. Y un test comprueba que el recorrido vio ficheros.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-organizar-la-suite.html">
+              <small>← Anterior</small>
+              <b>Organizar la suite: setup() con opciones, fixtures y mil ficheros rápidos</b>
+            </a>
+            <a href="tj-cobertura-y-trinquetes.html" class="next">
+              <small>Siguiente →</small>
+              <b>Cobertura y trinquetes: que la suite no pueda ir hacia atrás</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

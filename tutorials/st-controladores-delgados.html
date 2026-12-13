@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Controladores delgados: lógica pura, partes y adaptadores — MentorAI</title>
+    <meta name="description" content="Cómo evitar el controlador de 600 líneas: sacar las reglas a funciones puras con estado inmutable, repartir lo que queda en partes que se copian al prototipo y dejar que los componentes genéricos reciban el dominio por adaptadores con nombre." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Controladores delgados: lógica pura, partes y adaptadores</h1>
+        <p class="tutorial-hero__lead">
+          Un controlador de Stimulus empieza con veinte líneas y, si nadie lo frena, acaba mezclando reglas de negocio, red, DOM y estado en seiscientas. Esta lección enseña tres cortes que lo mantienen delgado y, de paso, hacen que casi todo se pueda probar sin navegador.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            25 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">El controlador que no deja de crecer</a></li>
+            <li><a href="#logica-pura">Primer corte: reglas en funciones puras</a></li>
+            <li><a href="#probar">Probar la lógica sin navegador</a></li>
+            <li><a href="#partes">Segundo corte: partes que se copian al prototipo</a></li>
+            <li><a href="#adaptadores">Tercer corte: adaptadores con nombre</a></li>
+            <li><a href="#trampas">Trampas al adelgazar</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="st-eventos-y-comunicacion.html">eventos y outlets</a> los controladores se hablan sin conocerse, y con <a href="st-renderizar-con-template.html">template y textContent</a> pintan sin riesgos. Falta la pregunta de dentro: qué debería contener un controlador y qué no. La respuesta corta es «lo mínimo para traducir eventos del DOM a llamadas», y esta lección la convierte en tres técnicas concretas.</p>
+
+<h2 id="problema">
+            El controlador que no deja de crecer
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En un backoffice real de unos 320 controladores, la mediana está en 74 líneas, el percentil 90 en 211 y el más grande llega a 626. Los grandes no son grandes por capricho: el del carrito tiene que sumar líneas, aplicar cupones con mínimo de compra, recalcular totales, pintar, hablar con el servidor y reaccionar al teclado. Cuando todo eso vive en la misma clase pasan tres cosas:</p>
+<ul>
+  <li><strong>Las reglas quedan atadas al DOM.</strong> Para saber si el cupón aplica tienes que montar un carrito en un documento, aunque la regla sea una resta.</li>
+  <li><strong>El estado se reparte.</strong> Unas cifras viven en propiedades, otras en atributos <code>data-</code>, otras en el texto pintado, y nadie sabe cuál es la verdad.</li>
+  <li><strong>Los cambios chocan.</strong> Dos personas tocando cupones y teclado editan el mismo fichero de seiscientas líneas.</li>
+</ul>
+<p>Los tres cortes de esta lección atacan una cosa cada uno: la lógica pura saca las reglas, las partes reparten lo que queda y los adaptadores evitan que un componente genérico aprenda tu dominio.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Evento del DOM</b><small>data-action con params</small></span>
+    </div>
+    <div class="flow__arrow" data-label="el controlador traduce"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Transición pura</b><small>cart = withLine(cart, línea)</small></span>
+    </div>
+    <div class="flow__arrow" data-label="estado nuevo e inmutable"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>Repintar</b><small>textContent desde totalsOf(cart)</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Lo que hace un controlador delgado en cada acción.</p>
+</div>
+<h2 id="logica-pura">
+            Primer corte: reglas en funciones puras
+            <a href="#logica-pura" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El estado del carrito es un objeto plano. Cada cambio es una función que recibe el carrito y devuelve <strong>otro</strong>, sin tocar el original. Ni DOM, ni <code>this</code>, ni red:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_state.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const emptyCart = () =&gt; Object.freeze({ lines: Object.freeze([]), coupon: null });
+
+export function withLine(cart, { sku, priceCents }) {
+  const existing = cart.lines.find((line) =&gt; line.sku === sku);
+
+  if (existing) {
+    return withQuantity(cart, sku, existing.quantity + 1);
+  }
+
+  return Object.freeze({ ...cart, lines: Object.freeze([...cart.lines, Object.freeze({ sku, priceCents, quantity: 1 })]) });
+}
+
+export function withQuantity(cart, sku, quantity) {
+  if (quantity &lt;= 0) {
+    return withoutLine(cart, sku);
+  }
+
+  const lines = cart.lines.map((line) =&gt; (line.sku === sku ? Object.freeze({ ...line, quantity }) : line));
+
+  return Object.freeze({ ...cart, lines: Object.freeze(lines) });
+}
+
+export const withoutLine = (cart, sku) =&gt;
+  Object.freeze({ ...cart, lines: Object.freeze(cart.lines.filter((line) =&gt; line.sku !== sku)) });
+
+export const withCoupon = (cart, coupon) =&gt; Object.freeze({ ...cart, coupon: Object.freeze({ ...coupon }) });
+
+export const withoutCoupon = (cart) =&gt; Object.freeze({ ...cart, coupon: null });
+
+export function totalsOf(cart) {
+  const subtotalCents = cart.lines.reduce((sum, line) =&gt; sum + line.priceCents * line.quantity, 0);
+  const isCouponApplicable = cart.coupon !== null &amp;&amp; subtotalCents &gt;= cart.coupon.minimumCents;
+  const discountCents = isCouponApplicable ? Math.round((subtotalCents * cart.coupon.percent) / 100) : 0;
+
+  return { subtotalCents, discountCents, totalCents: subtotalCents - discountCents, isCouponApplicable };
+}</code></pre>
+</div>
+<p>El patrón <code>withX</code>/<code>withoutX</code> es el mismo que usarías en PHP con objetos inmutables (lo tienes en <a href="pm-enums-e-inmutabilidad.html">enums e inmutabilidad</a>): en vez de modificar, devuelves una copia con el cambio. <code>Object.freeze</code> convierte el descuido en un error visible: en un módulo ES, que siempre va en modo estricto, hacer <code>push</code> sobre unas líneas congeladas lanza <code>TypeError</code>.</p>
+<p>¿Por qué tomarse la molestia en el navegador, donde nadie comparte hilos?</p>
+<ul>
+  <li><strong>Deshacer es gratis.</strong> Guardas el carrito anterior y, si el servidor rechaza el cambio, lo repones. Es el <code>restore</code> de los eventos cancelables, sin código especial.</li>
+  <li><strong>Comparar es barato.</strong> Si la transición devuelve el mismo objeto, no hay nada que repintar.</li>
+  <li><strong>No hay alias.</strong> Si mandas el carrito en el <code>detail</code> de un evento, ningún oyente puede cambiártelo por debajo.</li>
+  <li><strong>Se prueba sin nada.</strong> Que es lo más importante, y lo siguiente.</li>
+</ul>
+
+<h2 id="probar">
+            Probar la lógica sin navegador
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Como <code>cart_state.js</code> no toca el DOM, <code>node --test</code> lo prueba tal cual, sin jsdom ni Stimulus. Lo que sirve el navegador vive bajo <code>assets/js/</code> y los tests en <code>test/</code>, con las mismas carpetas; el <code>import</code> usa el alias <code>#app/*</code> que el <code>package.json</code> apunta a <code>./assets/js/*</code> (lo montas en <a href="tj-node-test.html">node:test</a>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/cart/cart_state.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyCart, withLine, withQuantity, withCoupon, withoutCoupon, totalsOf } from '#app/features/cart/cart_state.js';
+
+const MUG = { sku: 'TAZA-01', priceCents: 1250 };
+const SUMMER = { code: 'VERANO10', percent: 10, minimumCents: 1500 };
+
+test('añadir dos veces el mismo producto suma unidades en una sola línea', () =&gt; {
+  const cart = withLine(withLine(emptyCart(), MUG), MUG);
+
+  assert.deepEqual(cart.lines, [{ sku: 'TAZA-01', priceCents: 1250, quantity: 2 }]);
+});
+
+test('las transiciones no tocan el carrito de partida', () =&gt; {
+  const before = withLine(emptyCart(), MUG);
+  const after = withQuantity(before, 'TAZA-01', 5);
+
+  assert.equal(before.lines[0].quantity, 1);
+  assert.equal(after.lines[0].quantity, 5);
+  assert.throws(() =&gt; { before.lines.push(MUG); }, TypeError);
+});
+
+test('bajar a cero unidades quita la línea', () =&gt; {
+  const cart = withQuantity(withLine(emptyCart(), MUG), 'TAZA-01', 0);
+
+  assert.deepEqual(cart.lines, []);
+});
+
+test('el cupón no descuenta por debajo de su mínimo', () =&gt; {
+  const cart = withCoupon(withLine(emptyCart(), MUG), SUMMER);
+
+  assert.deepEqual(totalsOf(cart), { subtotalCents: 1250, discountCents: 0, totalCents: 1250, isCouponApplicable: false });
+});
+
+test('el cupón descuenta su porcentaje al llegar al mínimo', () =&gt; {
+  const cart = withCoupon(withLine(withLine(emptyCart(), MUG), MUG), SUMMER);
+
+  assert.deepEqual(totalsOf(cart), { subtotalCents: 2500, discountCents: 250, totalCents: 2250, isCouponApplicable: true });
+});
+
+test('quitar el cupón devuelve el total sin descuento', () =&gt; {
+  const cart = withoutCoupon(withCoupon(withLine(withLine(emptyCart(), MUG), MUG), SUMMER));
+
+  assert.equal(totalsOf(cart).totalCents, 2500);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · ejecutar en Docker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim node --test "test/features/cart/*.test.mjs"</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ añadir dos veces el mismo producto suma unidades en una sola línea (0.817336ms)
+✔ las transiciones no tocan el carrito de partida (0.251501ms)
+✔ bajar a cero unidades quita la línea (0.075708ms)
+✔ el cupón no descuenta por debajo de su mínimo (0.090792ms)
+✔ el cupón descuenta su porcentaje al llegar al mínimo (0.164542ms)
+✔ quitar el cupón devuelve el total sin descuento (0.053084ms)</code></pre>
+</div>
+<p>Menos de un milisegundo por test. El mismo backoffice tiene 431 ficheros de test de este tipo, el grupo más grande de su suite: así se ve una suite cuando la lógica no vive en los controladores. El curso de tests desarrolla esta idea en <a href="tj-logica-pura.html">extraer la lógica pura</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">"type": "module" o los .js no son módulos para Node</p>
+<p>Si tu <code>package.json</code> sale de <code>npm init -y</code> con npm 11 (el de la imagen de Node 26), lleva <code>"type": "commonjs"</code>, y Node trata cada <code>.js</code> como CommonJS. Al importar <code>cart_state.js</code> desde un test, la prueba falló con <code>SyntaxError: Named export 'emptyCart' not found. The requested module '#app/features/cart/cart_state.js' is a CommonJS module</code>. Con <code>"type": "module"</code> los mismos ficheros que sirve el navegador se importan en Node sin cambiar nada. Lo ves con más calma en <a href="tj-node-test.html">node:test</a>.</p>
+  </div>
+</div>
+<h2 id="partes">
+            Segundo corte: partes que se copian al prototipo
+            <a href="#partes" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Sacada la lógica, al controlador le queda traducir eventos y pintar. En uno grande, eso sigue siendo mucho. La documentación de Stimulus solo propone herencia, y la herencia sirve para «es un», no para «tiene estas responsabilidades». El backoffice usa otra técnica: <strong>partes</strong>, clases que nunca se instancian, una por responsabilidad, cuyos métodos se copian al prototipo del controlador.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/with_parts.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function withParts(ControllerClass, ...parts) {
+  for (const part of parts) {
+    const descriptors = Object.getOwnPropertyDescriptors(part.prototype);
+
+    for (const [name, descriptor] of Object.entries(descriptors)) {
+      if (name === 'constructor') {
+        continue;
+      }
+
+      if (Object.hasOwn(ControllerClass.prototype, name)) {
+        throw new Error(`«${name}» está repetido: lo define ${part.name} y ya existía en ${ControllerClass.name}`);
+      }
+
+      Object.defineProperty(ControllerClass.prototype, name, descriptor);
+    }
+  }
+
+  return ControllerClass;
+}</code></pre>
+</div>
+<p>Cada parte se escribe como si fuera el controlador: usa <code>this.cart</code>, <code>this.totalTarget</code> o <code>this.repaint()</code> con normalidad, porque cuando se ejecute, <code>this</code> será la instancia del controlador.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_parts/cart_coupon.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { withCoupon, withoutCoupon } from '../cart_state.js';
+
+export class CartCoupon {
+  applyCoupon({ params: { code, percent, minimumCents } }) {
+    this.cart = withCoupon(this.cart, { code, percent, minimumCents });
+    this.repaint();
+  }
+
+  removeCoupon() {
+    this.cart = withoutCoupon(this.cart);
+    this.repaint();
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_parts/cart_render.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { totalsOf } from '../cart_state.js';
+import { formatEuros } from '../../../core/money.js';
+
+export class CartRender {
+  repaint() {
+    const { subtotalCents, discountCents, totalCents, isCouponApplicable } = totalsOf(this.cart);
+    this.unitsTarget.textContent = String(this.cart.lines.reduce((sum, line) =&gt; sum + line.quantity, 0));
+    this.subtotalTarget.textContent = formatEuros(subtotalCents);
+    this.discountTarget.textContent = formatEuros(discountCents);
+    this.totalTarget.textContent = formatEuros(totalCents);
+    this.couponWarningTarget.hidden = this.cart.coupon === null || isCouponApplicable;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/cart/cart_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { emptyCart } from './cart_state.js';
+import { withParts } from '../../core/with_parts.js';
+import { CartLines } from './cart_parts/cart_lines.js';
+import { CartCoupon } from './cart_parts/cart_coupon.js';
+import { CartRender } from './cart_parts/cart_render.js';
+
+const { Controller } = window.Stimulus;
+
+class CartController extends Controller {
+  static targets = ['units', 'subtotal', 'discount', 'total', 'couponWarning'];
+
+  connect() {
+    this.cart = emptyCart();
+    this.repaint();
+  }
+}
+
+export default withParts(CartController, CartLines, CartCoupon, CartRender);</code></pre>
+</div>
+<p>El controlador se queda con lo que Stimulus necesita ver en la clase: <code>static targets</code> y <code>connect</code>. El HTML no cambia (<code>data-action="cart#applyCoupon"</code> sigue funcionando) porque para Stimulus solo hay una clase con esos métodos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · carrito.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;section data-controller="cart"&gt;
+  &lt;button data-action="cart#add" data-cart-sku-param="TAZA-01" data-cart-price-cents-param="1250"&gt;Añadir taza&lt;/button&gt;
+  &lt;button data-action="cart#decrease" data-cart-sku-param="TAZA-01"&gt;Quitar una taza&lt;/button&gt;
+  &lt;button data-action="cart#applyCoupon" data-cart-code-param="VERANO10"
+          data-cart-percent-param="10" data-cart-minimum-cents-param="1500"&gt;Aplicar VERANO10&lt;/button&gt;
+  &lt;p&gt;Unidades: &lt;span data-cart-target="units"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;p&gt;Subtotal: &lt;span data-cart-target="subtotal"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;p&gt;Descuento: &lt;span data-cart-target="discount"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;p&gt;Total: &lt;span data-cart-target="total"&gt;&lt;/span&gt;&lt;/p&gt;
+  &lt;p data-cart-target="couponWarning" hidden&gt;El cupón pide un mínimo de 15,00 €.&lt;/p&gt;
+&lt;/section&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">1 taza + cupón: {"units":"1","subtotal":"12,50 €","discount":"0,00 €","total":"12,50 €","warning":true}
+2 tazas: {"units":"2","subtotal":"25,00 €","discount":"2,50 €","total":"22,50 €","warning":false}
+quitar una: {"units":"1","subtotal":"12,50 €","discount":"0,00 €","total":"12,50 €","warning":true}
+estado: {"line":{"sku":"TAZA-01","priceCents":1250,"quantity":1},"frozen":true,"protoMethods":["add","applyCoupon","connect","constructor","decrease","removeCoupon","repaint"]}</code></pre>
+</div>
+<p>La última línea enseña dos cosas: Stimulus convirtió <code>data-cart-price-cents-param="1250"</code> en el número <code>1250</code>, y el prototipo del controlador tiene los métodos de las tres partes juntos. Las reglas que usan las partes ya están probadas sin DOM; el controlador montado entero, con sus targets y sus acciones, lo pruebas como enseña <a href="tj-montar-controladores.html">montar controladores sin el framework</a>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que withParts no copia</p>
+<p>Copia los métodos y getters del prototipo de cada parte, y nada más. Lo comprobamos con <code>node:test</code>:</p>
+<ul>
+  <li><strong>Campos de clase.</strong> <code>onKey = () => …</code> es un campo de instancia, no vive en el prototipo: en el controlador vale <code>undefined</code>. Si necesitas un método ligado, haz el <code>bind</code> en <code>connect</code>.</li>
+  <li><strong>Estáticos.</strong> Un <code>static targets</code> en una parte se ignora. Todos los targets y values, en la clase del controlador.</li>
+  <li><strong><code>super</code>.</strong> Un método copiado conserva el <code>super</code> de la parte, no el del controlador: <code>super.connect()</code> desde una parte no llega al <code>connect</code> de la clase base.</li>
+</ul>
+<p>Y dos partes con el mismo método no se pisan en silencio: <code>withParts</code> lanza <code>«repaint» está repetido: lo define CartRender y ya existía en CartController</code> al cargar el módulo, no cuando alguien pulsa un botón.</p>
+  </div>
+</div>
+<h2 id="adaptadores">
+            Tercer corte: adaptadores con nombre
+            <a href="#adaptadores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El tercer problema aparece con los componentes genéricos. La tabla de datos del panel (ordenar, paginar, pintar filas) sirve para pedidos, devoluciones y productos. Si el controlador de la tabla importa el formato de los pedidos, deja de ser genérico, y si lo importan todos los dominios, cada pantalla descarga el código de las demás.</p>
+<p>La salida es que la vista <strong>elija un adaptador por nombre</strong> y que el componente lo resuelva en un registro que lo importa la primera vez:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/adapter_registry.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export class UnknownAdapterError extends Error {}
+
+export function adapterRegistry(kind) {
+  const loaders = new Map();
+  const loading = new Map();
+
+  const load = (name) =&gt; {
+    const loader = loaders.get(name);
+
+    if (!loader) {
+      return Promise.reject(new UnknownAdapterError(`${kind} desconocido: «${name}»`));
+    }
+
+    return Promise.resolve().then(loader);
+  };
+
+  return Object.freeze({
+    register(name, loader) {
+      loaders.set(name, loader);
+      loading.delete(name);
+    },
+
+    resolve(name) {
+      if (!loading.has(name)) {
+        const pending = load(name).catch((error) =&gt; {
+          loading.delete(name);
+          throw error;
+        });
+        loading.set(name, pending);
+      }
+
+      return loading.get(name);
+    },
+  });
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/components/data_table/row_adapters.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { adapterRegistry } from '../../core/adapter_registry.js';
+
+export const rowAdapters = adapterRegistry('Adaptador de filas');</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/application.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import CartController from './features/cart/cart_controller.js';
+import DataTableController from './components/data_table/data_table_controller.js';
+import { rowAdapters } from './components/data_table/row_adapters.js';
+
+rowAdapters.register('refundedOrders', () =&gt; import('./features/orders/order_rows.js').then((module) =&gt; module.refundedOrders));
+
+const application = window.Stimulus.Application.start();
+application.register('cart', CartController);
+application.register('data-table', DataTableController);
+window.application = application;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/components/data_table/data_table_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { rowAdapters } from './row_adapters.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['body', 'row', 'error'];
+  static values = { rows: Array, rowsAdapter: String };
+
+  async connect() {
+    try {
+      const toRow = await rowAdapters.resolve(this.rowsAdapterValue);
+      this.bodyTarget.replaceChildren(...this.rowsValue.map((record) =&gt; this.rowFor(toRow(record))));
+    } catch (error) {
+      this.errorTarget.hidden = false;
+      this.errorTarget.textContent = error.message;
+    }
+  }
+
+  rowFor(cells) {
+    const row = this.rowTarget.content.firstElementChild.cloneNode(true);
+    row.replaceChildren(...cells.map((text) =&gt; Object.assign(document.createElement('td'), { textContent: text })));
+
+    return row;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · devoluciones.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;table data-controller="data-table"
+       data-data-table-rows-adapter-value="refundedOrders"
+       data-data-table-rows-value='[{"number":1042,"customer":"Lucía Martín","refundedCents":1250},{"number":1043,"customer":"Óscar Núñez","refundedCents":1990}]'&gt;
+  &lt;tbody data-data-table-target="body"&gt;&lt;/tbody&gt;
+  &lt;template data-data-table-target="row"&gt;&lt;tr&gt;&lt;/tr&gt;&lt;/template&gt;
+  &lt;caption data-data-table-target="error" hidden&gt;&lt;/caption&gt;
+&lt;/table&gt;</code></pre>
+</div>
+<p>La tabla no sabe qué es una devolución: recibe una función que convierte un registro en celdas. El dominio entra por el nombre del HTML, y el registro decide cuándo se descarga. En el navegador, la tabla de devoluciones pintó sus dos filas, con las celdas «#1042», «Lucía Martín» y «12,50 €» y «#1043», «Óscar Núñez» y «19,90 €», y otra con el nombre mal escrito (<code>refundOrders</code>) mostró <code>Adaptador de filas desconocido: «refundOrders»</code> en lugar de quedarse en blanco.</p>
+<p>Tres decisiones del registro están cubiertas por tests:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida de node --test</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ carga el módulo una sola vez aunque lo pidan dos tablas a la vez (0.507085ms)
+✔ un nombre que nadie registró falla con un error que lo nombra (0.288127ms)
+✔ tras un fallo de carga, la siguiente petición lo reintenta (0.610461ms)</code></pre>
+</div>
+<p>Se cachea la <strong>promesa</strong>, no el resultado, para que dos tablas que piden el mismo adaptador a la vez compartan una sola descarga. Y el fallo se <strong>olvida</strong>: un <code>import()</code> que falló por la red no queda envenenado en la caché para siempre. Es el patrón Adapter (lo tienes en <a href="patrones-estructurales.html">patrones estructurales</a>) con carga perezosa, y una forma de inyectar dependencias sin contenedor, por nombre, como en <a href="inyeccion-dependencias.html">inyección de dependencias</a>.</p>
+
+<h2 id="trampas">
+            Trampas al adelgazar
+            <a href="#trampas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+  <li><strong>Funciones «puras» que leen el DOM.</strong> Si <code>totalsOf</code> consulta un <code>data-</code> del documento, ya no se prueba sin navegador. Lo que necesite, por parámetro.</li>
+  <li><strong>Mutar el estado «solo esta vez».</strong> Un <code>cart.lines.push</code> rompe deshacer y comparar. <code>Object.freeze</code> lo convierte en error.</li>
+  <li><strong>Partes que dependen unas de otras en cadena.</strong> Si cupones llama a teclado y teclado a render, has partido el fichero pero no el acoplamiento.</li>
+  <li><strong>Campos de clase o estáticos en una parte.</strong> Se pierden sin aviso.</li>
+  <li><strong>Componentes genéricos que importan dominio «solo para un caso».</strong> El siguiente caso hará lo mismo. Adaptador con nombre.</li>
+  <li><strong>Cachear el fallo del adaptador.</strong> Un corte de red de un segundo deja la tabla rota hasta recargar.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Comprobado con Stimulus 3.2.2 (UMD de <code>dist/</code>), Chromium 159 vía Playwright 1.65.1 y Node 26.15.0 (imagen <code>node:lts-bookworm-slim</code>). <code>Object.hasOwn</code> necesita Chrome 93, Firefox 92 y Safari 15.4, dentro del listón de la tienda (Chrome 98, Firefox 98, Safari 15.4); si el tuyo es más bajo, cámbialo por <code>Object.prototype.hasOwnProperty.call</code> (lo verás en <a href="st-compatibilidad-y-rendimiento.html">compatibilidad y rendimiento</a>).</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Adelgaza el controlador cuando…</h4>
+    <ul>
+      <li>Hay reglas de negocio (totales, descuentos, validaciones): siempre a funciones puras</li>
+      <li>El controlador pasa de unas 200 líneas o mezcla responsabilidades que cambian por separado: partes</li>
+      <li>Un componente genérico necesita comportamiento de un dominio: adaptador con nombre</li>
+      <li>Quieres que la mayor parte de la suite corra sin DOM en milisegundos</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No hace falta cuando…</h4>
+    <ul>
+      <li>El controlador muestra y oculta un panel: veinte líneas no necesitan tres ficheros</li>
+      <li>La «lógica» es solo leer un target y escribir en otro</li>
+      <li>Solo hay un dominio que use el componente, y no se espera otro: importa directo y adapta cuando llegue el segundo</li>
+      <li>Las partes saldrían de una o dos funciones: un módulo de utilidades basta</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las reglas viven en funciones puras con estado inmutable (<code>withX</code>/<code>withoutX</code> y <code>Object.freeze</code>), y se prueban con <code>node --test</code> en milisegundos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>withParts</code> reparte un controlador grande en partes cuyos métodos se copian al prototipo; el HTML y <code>this</code> no cambian.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las partes no aportan campos de clase, estáticos ni <code>super</code>, y un nombre repetido debe fallar al cargar.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los componentes genéricos reciben el dominio por un adaptador con nombre, resuelto en un registro que cachea la promesa y olvida los fallos.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-renderizar-con-template.html">
+              <small>← Anterior</small>
+              <b>Renderizar con template: textContent, estados y confirmaciones</b>
+            </a>
+            <a href="st-organizar-a-escala.html" class="next">
+              <small>Siguiente →</small>
+              <b>Organizar Stimulus a escala: capas, nombres y un test que vigila</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

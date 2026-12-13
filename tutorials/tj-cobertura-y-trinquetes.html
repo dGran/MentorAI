@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cobertura y trinquetes: que la suite no pueda ir hacia atrás — MentorAI</title>
+    <meta name="description" content="La cobertura nativa de node:test con lcov, por qué un umbral global engaña, un trinquete por fichero que nunca deja bajar y máximos que solo bajan, ejecutados en CI." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Cobertura y trinquetes: que la suite no pueda ir hacia atrás</h1>
+        <p class="tutorial-hero__lead">
+          Un umbral global de cobertura se cumple con nueve ficheros sin un solo test. Un trinquete por fichero no: cada fichero tiene su suelo, uno nuevo entra con el 90 % y nada baja. Todo con la cobertura que ya trae Node, un script de sesenta líneas y un job de CI que lo ejecute de verdad.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            28 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#medir">Medir cobertura sin instalar nada</a></li>
+            <li><a href="#lcov">Dos reporters a la vez: consola y lcov</a></li>
+            <li><a href="#umbrales">Umbrales globales y por qué engañan</a></li>
+            <li><a href="#trinquete">Un trinquete por fichero</a></li>
+            <li><a href="#maximos">Máximos que solo bajan</a></li>
+            <li><a href="#ci">En CI, o no existe</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Los <a href="tj-tests-de-arquitectura.html">tests de arquitectura</a> vigilan cómo está hecho el código. Falta vigilar la propia suite: que el código nuevo llegue con tests y que lo ya probado no pierda pruebas sin que nadie lo note. La herramienta es la cobertura, con un matiz que lo cambia todo: no se usa como nota, se usa como trinquete.</p>
+
+<h2 id="medir">
+            Medir cobertura sin instalar nada
+            <a href="#medir" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Node mide la cobertura con el propio motor V8, sin instrumentar el código ni instalar <code>c8</code> o <code>nyc</code>. Basta un flag en el mismo comando de siempre:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · cobertura en consola</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">node --test --experimental-test-coverage \
+  --test-coverage-include='assets/js/**' \
+  "test/**/*.test.mjs"</code></pre>
+</div>
+<p><code>--test-coverage-include</code> acota el informe al código de producción. Sin él, Node también informa de la cobertura de los propios tests y de los soportes, que siempre sale alta y no dice nada. Su pareja, <code>--test-coverage-exclude</code>, sirve para sacar una carpeta concreta (código de terceros copiado en <code>vendor/</code>, por ejemplo). Los dos aceptan globs y se pueden repetir.</p>
+<p>Con la suite del panel de la tienda, la tabla que imprime al final es esta (salida real):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test --experimental-test-coverage …</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ℹ start of coverage report
+ℹ -------------------------------------------------------------------------
+ℹ file                     | line % | branch % | funcs % | uncovered lines
+ℹ -------------------------------------------------------------------------
+ℹ assets                   |        |          |         |
+ℹ  js                      |        |          |         |
+ℹ   components             |        |          |         |
+ℹ    data_table            |        |          |         |
+ℹ     sorting.js           |  89.47 |    76.92 |  100.00 | 15-16
+ℹ   core                   |        |          |         |
+ℹ    money.js              | 100.00 |   100.00 |  100.00 |
+ℹ   features               |        |          |         |
+ℹ    cart                  |        |          |         |
+ℹ     coupon_controller.js | 100.00 |   100.00 |  100.00 |
+ℹ     coupon.js            | 100.00 |   100.00 |  100.00 |
+ℹ    orders                |        |          |         |
+ℹ     orders_filter.js     | 100.00 |   100.00 |  100.00 |
+ℹ    stock                 |        |          |         |
+ℹ     stock_level.js       | 100.00 |   100.00 |  100.00 |
+ℹ -------------------------------------------------------------------------
+ℹ all files                |  97.89 |    93.02 |  100.00 |
+ℹ -------------------------------------------------------------------------
+ℹ end of coverage report</code></pre>
+</div>
+<p>Tres columnas y una lista de líneas sin cubrir. Las líneas 15-16 de <code>sorting.js</code> son el <code>return rows</code> de la ordenación neutra: ningún test pide ordenar sin dirección. La cobertura de ramas (<code>branch %</code>) viene gratis, sin el coste extra que en PHP supone activar Xdebug (lo cuenta <a href="phpunit-excepciones-cobertura.html">excepciones y cobertura en PHPUnit</a>).</p>
+<p>Y ahora mira lo que no sale: el panel tiene quince módulos y la tabla enseña seis. <strong>Node solo informa de los ficheros que algún test llegó a cargar.</strong> El controlador de pedidos, la barra lateral, el aviso de stock del carrito, el diálogo de confirmación, <code>request.js</code>: ninguno tiene test, ninguno aparece, y el total dice 97,89 %.</p>
+
+<h2 id="lcov">
+            Dos reporters a la vez: consola y lcov
+            <a href="#lcov" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La tabla de la consola es para personas. Para un script, un IDE o un servicio de informes necesitas lcov, el formato de texto que entiende casi todo. <code>node --test</code> admite varios reporters, cada uno con su destino, emparejados por orden:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · puntos en consola y lcov en fichero</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">mkdir -p coverage
+node --test --experimental-test-coverage \
+  --test-coverage-include='assets/js/**' \
+  --test-reporter=dot --test-reporter-destination=stdout \
+  --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \
+  "test/**/*.test.mjs"</code></pre>
+</div>
+<p>El primer <code>--test-reporter</code> va al primer <code>--test-reporter-destination</code>, el segundo al segundo. El <code>mkdir -p</code> no es decorativo: si la carpeta no existe, Node no la crea y revienta al final de la ejecución, con todos los tests ya pasados:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · sin la carpeta coverage/</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Error: ENOENT: no such file or directory, open 'coverage/lcov.info'</code></pre>
+</div>
+<p>El fichero tiene un bloque por fichero fuente. De todo lo que trae, el trinquete solo necesita tres líneas de cada bloque:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · coverage/lcov.info (recortado)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">SF:assets/js/components/data_table/sorting.js
+FN:5,nextSort
+FNDA:4,nextSort
+DA:6,4
+BRDA:14,7,0,0
+LH:17
+LF:19
+end_of_record</code></pre>
+</div>
+<p><code>SF</code> es el fichero, <code>LF</code> las líneas que cuentan y <code>LH</code> las que se ejecutaron. <code>DA</code> da el detalle línea a línea (la 6 se ejecutó 4 veces), <code>BRDA</code> el de cada rama y <code>FNDA</code> el de cada función. Fíjate en que <code>LF</code> es 19 y <code>sorting.js</code> tiene 19 líneas: Node cuenta todas las del fichero, también las vacías y los cierres de llave, que salen cubiertos cuando se ejecuta el bloque que los rodea. Por eso no compares el porcentaje de Node con el de otra herramienta, que puede contar de otra forma: compara cada fichero consigo mismo, que es lo que hará el trinquete.</p>
+
+<h2 id="umbrales">
+            Umbrales globales y por qué engañan
+            <a href="#umbrales" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Node trae umbrales: <code>--test-coverage-lines</code>, <code>--test-coverage-branches</code> y <code>--test-coverage-functions</code>. Si el total queda por debajo, el proceso termina con código 1. El primer impulso es poner un 90 % de líneas y olvidarse:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · --test-coverage-lines=90 --test-coverage-branches=80</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ℹ all files                |  97.89 |    93.02 |  100.00 |
+exit=0</code></pre>
+</div>
+<p>Verde, con nueve de quince módulos sin un solo test. El umbral mide la media de lo que se cargó, y lo que no se cargó no existe. Node 26 trae la mitad del remedio, <code>--test-coverage-include-all</code>, que mete en el informe los ficheros que ningún test cargó:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · lo mismo con --test-coverage-include-all (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ℹ Error: 43.26% line coverage does not meet threshold of 90%.
+ℹ   application.js              |   0.00 |   100.00 |  100.00 | 1-7
+ℹ     sorting.js                |  89.47 |    76.92 |  100.00 | 15-16
+ℹ    confirm_dialog.js          |   0.00 |   100.00 |  100.00 | 1-12
+ℹ    request.js                 |   0.00 |   100.00 |  100.00 | 1-8
+ℹ     orders_controller.js      |   0.00 |   100.00 |  100.00 | 1-32
+ℹ all files                     |  43.26 |    93.02 |  100.00 |
+exit=1</code></pre>
+</div>
+<p>Ahora la cifra es honesta (43,26 %), y aparece una rareza: los ficheros que nadie cargó salen con un 100 % de ramas y de funciones. No es que estén probados; es que, sin ejecutarlos, Node no ha visto ninguna rama ni función que contar. Mira solo la columna de líneas para esos ficheros.</p>
+<p>Pero aunque la cifra sea honesta, el umbral global tiene dos defectos que ningún flag arregla:</p>
+<ul>
+  <li><strong>Bloquea la adopción.</strong> Un proyecto con un 43 % no puede activar un umbral del 90 % sin parar a escribir tests un mes. Y si lo pones al 43 %, no protege nada.</li>
+  <li><strong>La media esconde.</strong> En un panel de 1.200 módulos, un fichero nuevo de 200 líneas con un 0 % mueve el total unas décimas. Pasa el umbral. Y un test borrado de un fichero crítico se compensa con otro fichero trivial que sube.</li>
+</ul>
+<p>Esto no va contra la cobertura: va contra usarla como nota. <a href="tests-que-no-estorban.html">Tests que no estorban</a> ya explica por qué una cifra objetivo se corrompe, y <a href="tests-de-mutacion.html">los tests de mutación</a> miden lo que la cobertura no mide: si las aserciones comprueban algo.</p>
+
+<h2 id="trinquete">
+            Un trinquete por fichero
+            <a href="#trinquete" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un trinquete es una rueda que solo gira en un sentido. Aplicado a la cobertura, son tres reglas:</p>
+<ol>
+  <li><strong>Cada fichero tiene un suelo</strong>, guardado en un JSON versionado. Si su cobertura baja de su suelo, falla.</li>
+  <li><strong>Un fichero nuevo entra con un 90 % como mínimo.</strong> El código nuevo no hereda la deuda del viejo.</li>
+  <li><strong>Un fichero que ningún test carga cuenta como 0 %.</strong> Así no hace falta fiarse de <code>--test-coverage-include-all</code>: el script recorre el disco y lo que no esté en el lcov vale cero.</li>
+</ol>
+<p>El primer día, la foto de hoy es el suelo de cada fichero, por bajo que sea. A partir de ahí solo se sube. Un backoffice real de unos 320 controladores usa exactamente este esquema, con un JSON de suelos y un <code>--tighten</code> que los aprieta. Es un script sin dependencias que lee el lcov:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · scripts/coverage_ratchet.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+
+const LCOV_FILE = 'coverage/lcov.info';
+const FLOORS_FILE = 'coverage_floors.json';
+const SOURCE_DIR = 'assets/js';
+const NEW_FILE_MINIMUM = 90;
+const isTightening = process.argv.includes('--tighten');
+const isAdopting = process.argv.includes('--adopt');
+
+function linesCoveredByFile(lcov) {
+  const coverage = new Map();
+  for (const record of lcov.split('end_of_record')) {
+    const file = record.match(/^SF:(.+)$/m)?.[1];
+    if (!file) {
+      continue;
+    }
+    const found = Number(record.match(/^LF:(\d+)$/m)[1]);
+    const hit = Number(record.match(/^LH:(\d+)$/m)[1]);
+    coverage.set(file, found === 0 ? 100 : Math.floor((hit / found) * 10000) / 100);
+  }
+  return coverage;
+}
+
+const sourceFiles = () =&gt;
+  readdirSync(SOURCE_DIR, { recursive: true })
+    .filter((file) =&gt; file.endsWith('.js'))
+    .map((file) =&gt; `${SOURCE_DIR}/${file.split('\\').join('/')}`)
+    .sort();
+
+const coverage = linesCoveredByFile(readFileSync(LCOV_FILE, 'utf8'));
+const floors = existsSync(FLOORS_FILE) ? JSON.parse(readFileSync(FLOORS_FILE, 'utf8')) : {};
+const current = Object.fromEntries(sourceFiles().map((file) =&gt; [file, coverage.get(file) ?? 0]));
+
+const writeFloors = () =&gt; writeFileSync(FLOORS_FILE, `${JSON.stringify(current, null, 2)}\n`);
+
+if (isAdopting) {
+  writeFloors();
+  console.log(`Suelos iniciales en ${FLOORS_FILE}: la cobertura de hoy (${Object.keys(current).length} ficheros)`);
+  process.exit(0);
+}
+
+const problems = Object.entries(current).flatMap(([file, percent]) =&gt; {
+  if (file in floors) {
+    return percent &lt; floors[file] ? [`${file}: baja de ${floors[file]} % a ${percent} %`] : [];
+  }
+  return percent &lt; NEW_FILE_MINIMUM ? [`${file}: fichero nuevo con ${percent} %, entra con ${NEW_FILE_MINIMUM} % como mínimo`] : [];
+});
+
+if (problems.length &gt; 0) {
+  console.error(`Trinquete de cobertura: ${problems.length} fichero(s) por debajo de su suelo\n  ${problems.join('\n  ')}`);
+  process.exit(1);
+}
+
+if (isTightening) {
+  writeFloors();
+  console.log(`Suelos apretados en ${FLOORS_FILE} (${Object.keys(current).length} ficheros)`);
+  process.exit(0);
+}
+
+const slack = Object.entries(current).filter(([file, percent]) =&gt; file in floors &amp;&amp; percent &gt; floors[file]);
+console.log(`Trinquete de cobertura: ${Object.keys(current).length} ficheros en su suelo o por encima`);
+if (slack.length &gt; 0) {
+  console.log(`  ${slack.length} con holgura: node scripts/coverage_ratchet.mjs --tighten para subir sus suelos`);
+}</code></pre>
+</div>
+<p>Los porcentajes se redondean <strong>hacia abajo</strong> a dos decimales. Si se redondeasen al más cercano, un fichero podría quedarse con un suelo una centésima por encima de lo que vuelve a medir y fallar sin que nadie haya tocado nada. Y el script se encadena tras los tests en un script de <code>package.json</code>, que sigue sin dependencias:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · package.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./assets/js/*"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "coverage": "mkdir -p coverage &amp;&amp; node --test --experimental-test-coverage --test-coverage-include='assets/js/**' --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.mjs\" &amp;&amp; node scripts/coverage_ratchet.mjs"
+  }
+}</code></pre>
+</div>
+<p>Así funciona el ciclo con el panel de la tienda, con salidas reales. La adopción guarda el estado de hoy:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node scripts/coverage_ratchet.mjs --adopt</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Suelos iniciales en coverage_floors.json: la cobertura de hoy (15 ficheros)</code></pre>
+</div>
+<p>Alguien escribe el test del <code>debounce</code> de la búsqueda de pedidos (con <code>t.mock.timers</code>, como en <a href="tj-asincronia-y-tiempo.html">asincronía y tiempo</a>). <code>core/debounce.js</code> pasa de 0 % a 100 % y el trinquete lo detecta como holgura:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm run coverage</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Trinquete de cobertura: 15 ficheros en su suelo o por encima
+  1 con holgura: node scripts/coverage_ratchet.mjs --tighten para subir sus suelos</code></pre>
+</div>
+<p>Con <code>--tighten</code> el suelo de <code>debounce.js</code> pasa a 100 y el JSON entra en el mismo commit que el test. Desde ese momento, nadie puede quitar ese test sin que la suite lo diga. Una semana después, otra persona añade un cupón de importe fijo a <code>coupon.js</code> y un envoltorio de regalo en un fichero nuevo, los dos sin tests:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm run coverage (exit 1)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Trinquete de cobertura: 2 fichero(s) por debajo de su suelo
+  assets/js/features/cart/coupon.js: baja de 100 % a 96.42 %
+  assets/js/features/cart/gift_wrap.js: fichero nuevo con 0 %, entra con 90 % como mínimo</code></pre>
+</div>
+<p>El umbral global del 90 % habría pasado con este cambio. El trinquete señala los dos ficheros y dice qué espera de cada uno. Con un test para el cupón fijo y otro para el envoltorio, vuelve a verde: <code>coupon.js</code> regresa a su 100 y <code>--tighten</code> añade <code>gift_wrap.js</code> al JSON con un suelo de 100.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">¿Por qué no apretar solo?</p>
+    <p>El script podría subir los suelos cada vez que hay holgura, sin pedir permiso. Es mala idea: los suelos cambiarían en cada ejecución local y cada PR traería cambios en el JSON que nada tienen que ver con él. Apretar a mano, en el commit que añade el test, deja el cambio del suelo junto a su causa y hace que la revisión lo vea.</p>
+  </div>
+</div>
+
+<h2 id="maximos">
+            Máximos que solo bajan
+            <a href="#maximos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La misma idea sirve para cualquier cifra que quieras que solo mejore: controladores sin test, usos de <code>innerHTML</code>, plantillas sin test de renderizado, entradas en una lista de excepciones. Un número en el propio test hace de máximo, y dos aserciones lo convierten en trinquete:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/ratchets.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { repoPath } from '../support/paths.mjs';
+import { sourceFiles } from '../support/source_files.mjs';
+
+const MAX_CONTROLLERS_WITHOUT_TEST = 4;
+
+const controllersWithoutTest = () =&gt;
+  sourceFiles()
+    .filter((file) =&gt; file.endsWith('_controller.js'))
+    .filter((file) =&gt; !existsSync(repoPath(`test/${file.replace(/\.js$/, '.test.mjs')}`)));
+
+test('los controladores sin test no crecen', () =&gt; {
+  const pending = controllersWithoutTest();
+  assert.ok(
+    pending.length &lt;= MAX_CONTROLLERS_WITHOUT_TEST,
+    `Hay ${pending.length} controladores sin test y el máximo es ${MAX_CONTROLLERS_WITHOUT_TEST}: ${pending.join(', ')}`,
+  );
+});
+
+test('el máximo de controladores sin test no deja holgura', () =&gt; {
+  const pending = controllersWithoutTest();
+  assert.equal(
+    pending.length,
+    MAX_CONTROLLERS_WITHOUT_TEST,
+    `Ahora hay ${pending.length}: baja MAX_CONTROLLERS_WITHOUT_TEST a ${pending.length} para que no se pueda volver atrás`,
+  );
+});</code></pre>
+</div>
+<p>La primera impide empeorar. La segunda es la que hace de trinquete: si alguien escribe el test del aviso de stock del carrito y los controladores sin test bajan de 4 a 3, la suite falla hasta que se baja el máximo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · tras añadir el test de stock_badge_controller</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ los controladores sin test no crecen (1.691882ms)
+✖ el máximo de controladores sin test no deja holgura (1.42734ms)
+  AssertionError [ERR_ASSERTION]: Ahora hay 3: baja MAX_CONTROLLERS_WITHOUT_TEST a 3 para que no se pueda volver atrás
+
+  3 !== 4</code></pre>
+</div>
+<p>Sin la segunda aserción, el máximo se quedaría en 4 y el siguiente controlador sin test entraría gratis, gastando la mejora de otra persona. El mensaje dice exactamente qué editar: un fallo de trinquete tiene que poder arreglarse sin leer el código del test.</p>
+
+<h2 id="ci">
+            En CI, o no existe
+            <a href="#ci" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo lo anterior protege lo que protege solo si alguien lo ejecuta en cada cambio. El backoffice real del que salen estas ideas lo tiene todo: el script de trinquete, el JSON de suelos, los objetivos de <code>make</code> para medir y para apretar, los máximos que solo bajan. Y ningún job de su CI ejecuta la suite de JavaScript. Se lanza a mano, cuando alguien se acuerda. Un trinquete que no se ejecuta es un fichero de números que envejece: la cobertura baja igual, solo que nadie se entera.</p>
+<p>Con GitHub Actions basta un job. Al no haber dependencias, no hay <code>npm ci</code> ni caché que configurar:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">yaml · .github/workflows/frontend.yml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="yaml">name: Tests de frontend
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Tests, cobertura y trinquete
+        run: npm run coverage
+      - name: Guardar el lcov
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lcov
+          path: coverage/lcov.info
+          if-no-files-found: ignore</code></pre>
+</div>
+<p>El <code>if: always()</code> sube el lcov también cuando el trinquete falla, que es justo cuando lo quieres mirar. <code>persist-credentials: false</code> evita que el token del checkout quede guardado en el repositorio clonado, y <code>permissions: contents: read</code> deja al job sin permisos de escritura que no necesita. El resto de piezas de un pipeline (disparadores, jobs, artefactos) lo cuentan <a href="pipeline-anatomia.html">anatomía de un pipeline</a> y <a href="ci-para-php.html">CI para PHP</a>; el job de PHP y este pueden vivir en el mismo workflow.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0, donde la cobertura sigue detrás de <code>--experimental-test-coverage</code> y existe <code>--test-coverage-include-all</code>; y contra <code>actions/checkout</code> v7.0.1, <code>actions/setup-node</code> v7.2.0 y <code>actions/upload-artifact</code> v7.0.2 (el workflow pasa <code>actionlint</code> 1.7.12). Comprueba con <code>node --help</code> si el flag ya perdió el prefijo <code>experimental</code> y las versiones mayores de las actions antes de copiarlo.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas de la cobertura y los trinquetes</p>
+    <ul>
+  <li><strong>Umbral global sin <code>include-all</code>.</strong> Los ficheros que ningún test carga no cuentan, y el total miente a tu favor.</li>
+  <li><strong>Leer el 100 % de ramas de un fichero que nadie cargó.</strong> Es ausencia de datos, no cobertura.</li>
+  <li><strong>Olvidar el <code>mkdir -p</code> del destino del lcov.</strong> La suite pasa y el comando falla al final.</li>
+  <li><strong>Renombrar un fichero.</strong> Para el trinquete es un fichero nuevo: tiene que llegar al 90 % aunque su contenido ya tuviera un suelo más bajo. Decide si lo renombras en el mismo PR en que lo pruebas o si mueves su suelo a mano en el JSON.</li>
+  <li><strong>Apretar en un PR que no añade tests.</strong> El JSON cambia sin causa visible; aprieta en el commit del test.</li>
+  <li><strong>Perseguir la cifra.</strong> Un test que llama a todo sin afirmar nada sube cualquier suelo. El trinquete evita que la suite empeore; que los tests comprueben algo lo mide la mutación.</li>
+  <li><strong>Un trinquete fuera de CI.</strong> Se ejecuta cuando alguien se acuerda, que es casi nunca.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>El trinquete por fichero encaja cuando…</h4>
+    <ul>
+      <li>Adoptas tests en un código que ya existe con cobertura desigual</li>
+      <li>El equipo es lo bastante grande para que un test borrado pase desapercibido</li>
+      <li>Quieres exigir más al código nuevo sin bloquear el trabajo sobre el viejo</li>
+      <li>Hay una cifra de deuda (controladores sin test, excepciones) que debe ir a menos</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No te hace falta cuando…</h4>
+    <ul>
+      <li>El proyecto es nuevo y pequeño: un umbral global con <code>include-all</code> basta para empezar</li>
+      <li>Nadie va a ejecutarlo en CI: primero el job, luego el trinquete</li>
+      <li>Lo que preocupa es la calidad de las aserciones: eso es mutación, no cobertura</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>--experimental-test-coverage</code> mide con V8, sin dependencias; <code>--test-coverage-include</code> acota el informe al código de producción.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Varios reporters a la vez, emparejados por orden con sus destinos: <code>dot</code> a la consola y <code>lcov</code> a un fichero cuya carpeta tiene que existir.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un umbral global ignora los ficheros que ningún test carga; <code>--test-coverage-include-all</code> los mete, con un 100 % de ramas que es falta de datos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El trinquete por fichero guarda un suelo por fichero, exige un 90 % a los nuevos, cuenta como 0 % lo no cargado y solo se aprieta a mano.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un máximo que solo baja necesita dos aserciones: no pasarse y no dejar holgura.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Sin un job de CI que lo ejecute en cada cambio, el trinquete es un fichero de números que envejece.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-tests-de-arquitectura.html">
+              <small>← Anterior</small>
+              <b>Tests de arquitectura: la suite que lee el código en vez de ejecutarlo</b>
+            </a>
+            <a href="tj-lo-que-no-cubre.html" class="next">
+              <small>Siguiente →</small>
+              <b>Lo que este enfoque no ve: navegador, layout, foco y accesibilidad</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

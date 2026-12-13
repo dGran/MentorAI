@@ -146,5 +146,13 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "supabase": {
     "total": 37,
     "passingScore": null
+  },
+  "tests-js-frontend": {
+    "total": 36,
+    "passingScore": null
+  },
+  "stimulus": {
+    "total": 33,
+    "passingScore": null
   }
 };

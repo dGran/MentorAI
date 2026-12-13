@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Asincronía y tiempo: promesas, debounce, relojes y zonas horarias — MentorAI</title>
+    <meta name="description" content="Cómo esperar lo que hace un controlador sin adivinar, cuándo hace falta settle() y cuánto cuesta, probar un debounce con t.mock.timers, ordenar respuestas que llegan tarde y fijar la zona horaria y el reloj para que un test de fechas no dependa de la máquina ni del día." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Asincronía y tiempo: promesas, debounce, relojes y zonas horarias</h1>
+        <p class="tutorial-hero__lead">
+          Casi todo lo que hace un controlador termina después de que el método devuelva el control. Un test que no sabe esperar pasa por la razón equivocada; uno que espera de más es lento y opaco. Esta lección es sobre esperar exactamente lo que hace falta, y sobre fijar el tiempo cuando el código depende de él.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            30 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#devolver-promesas">Devuelve la promesa: a Stimulus no le cuesta nada</a></li>
+            <li><a href="#connected">Esperar a connect(): controller.connected</a></li>
+            <li><a href="#flush-settle">Cuando nadie devuelve la promesa: flush y settle</a></li>
+            <li><a href="#debounce">Debounce con t.mock.timers</a></li>
+            <li><a href="#carreras">Respuestas que llegan desordenadas</a></li>
+            <li><a href="#fechas">Fechas: la zona horaria y el reloj</a></li>
+            <li><a href="#ejemplo">Ejemplo completo: la búsqueda de pedidos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Los tests de <a href="tj-montar-controladores.html">montar controladores</a> y de <a href="tj-dobles-a-mano.html">dobles a mano</a> ya hacían <code>await controller.apply(...)</code> sin pararse a explicarlo. Ese <code>await</code> funciona porque el método devuelve su promesa, y no siempre es así: un <em>debounce</em>, un oyente de eventos o un <code>connect()</code> que carga datos dejan cadenas de promesas que nadie devuelve. Aquí verás las tres técnicas para esperarlas, cuándo usar cada una, y cómo controlar el reloj, el calendario y la zona horaria. Si el bucle de eventos te queda lejos, <a href="async-event-loop.html">async y el event loop</a> pone la base.</p>
+
+<h2 id="devolver-promesas">
+            Devuelve la promesa: a Stimulus no le cuesta nada
+            <a href="#devolver-promesas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Stimulus llama a tus métodos de acción así, en el código de la versión 3.2.2: <code>this.method.call(this.controller, event)</code>. El valor de retorno se descarta. Lo mismo con <code>connect()</code>. Eso significa que declarar un método <code>async</code>, o devolver la promesa de un <code>fetch</code>, <strong>no cambia nada en producción</strong> y le da al test algo exacto que esperar.</p>
+<p>La alternativa es un test que no espera, y lo peligroso es que a veces pasa. Mete un error en el controlador del cupón: marca el carrito como «con cupón» en cuanto llega la respuesta, antes de mirar si el servidor lo aceptó. Y escribe el mismo test dos veces, con y sin <code>await</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · dos versiones del mismo test</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('sin await: un cupón rechazado no marca el carrito', () =&gt; {
+  const { controller, element } = setup();
+
+  controller.apply(action(element, { type: 'submit' }));
+
+  assert.equal(controller.appliedValue, false);
+});
+
+test('con await: un cupón rechazado no marca el carrito', async () =&gt; {
+  const { controller, element } = setup();
+
+  await controller.apply(action(element, { type: 'submit' }));
+
+  assert.equal(controller.appliedValue, false);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ sin await: un cupón rechazado no marca el carrito (49.50882ms)
+✖ con await: un cupón rechazado no marca el carrito (2.490891ms)</code></pre>
+</div>
+<p>El test sin <code>await</code> afirma antes de que llegue la respuesta, cuando <code>appliedValue</code> todavía es <code>false</code> por pura cronología. Pasa en verde con el error dentro. Es el peor tipo de test: el que da confianza sin merecerla.</p>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Una regla que lo evita casi siempre</p>
+    <p>Todo método de acción que haga algo asíncrono se declara <code>async</code> o devuelve su promesa, y todo test que lo llama la espera. En el backoffice real hay 1.773 tests <code>async</code> en 328 ficheros: es la forma por defecto, no la excepción.</p>
+  </div>
+</div>
+
+<h2 id="connected">
+            Esperar a connect(): controller.connected
+            <a href="#connected" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Muchos controladores cargan datos al conectarse. Stimulus llama a <code>connect()</code> y se olvida, pero <a href="tj-montar-controladores.html">el montador</a> guarda lo que devuelve en <code>controller.connected</code>. Si <code>connect()</code> es <code>async</code>, el test puede esperar a que termine:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_search_controller.js (connect)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">  async connect() {
+    await this.load('');
+  }</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search_controller.test.mjs (extracto)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('al conectar carga los pedidos sin filtro', async (t) =&gt; {
+  const { controller, calls, rows } = setup(t);
+
+  await controller.connected;
+
+  assert.deepEqual(calls.map((call) =&gt; call.url), ['/pedidos/buscar?q=']);
+  assert.deepEqual(rows(), ['#1042 · hoy, 00:30', '#1043 · 28 jun, 11:15']);
+  assert.equal(controller.statusTarget.textContent, '2 pedidos');
+});</code></pre>
+</div>
+<p>Si <code>connect()</code> es síncrono, <code>controller.connected</code> vale <code>undefined</code> y <code>await undefined</code> no hace daño, así que puedes escribirlo siempre. El backoffice real lo usa 70 veces.</p>
+
+<h2 id="flush-settle">
+            Cuando nadie devuelve la promesa: flush y settle
+            <a href="#flush-settle" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un <em>debounce</em> lanza la búsqueda desde un <code>setTimeout</code>; un oyente de eventos reacciona a algo que otro emitió. En los dos casos la cadena de promesas nace dentro de un callback y nadie te la entrega. Lo que puedes hacer es dejar correr el bucle de eventos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/async.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">export const flush = () =&gt; new Promise((resolve) =&gt; setImmediate(resolve));
+
+export async function settle(rounds = 20) {
+  for (let round = 0; round &lt; rounds; round += 1) await flush();
+}</code></pre>
+</div>
+<p><code>flush()</code> espera una vuelta de <code>setImmediate</code>. Como Node vacía todas las microtareas (las continuaciones de las promesas) antes de pasar a la fase de <code>setImmediate</code>, una sola vuelta basta para cualquier cadena hecha solo de promesas, por larga que sea. Hace falta otra vuelta por cada salto que la cadena dé por una macrotarea: por ejemplo, un <code>requestAnimationFrame</code> fingido con <code>setImmediate</code>. <code>settle()</code> da 20 vueltas por si acaso. Medido en el laboratorio de este curso:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test demo/cuantas-vueltas.test.mjs demo/raf.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">vueltas necesarias: 1
+✔ vueltas de setImmediate hasta que se pintan los resultados (34.513973ms)
+1000 settle(): 23 ms
+1000 flush(): 1 ms
+✔ coste de settle() (24.224615ms)
+dos frames: 2 vueltas</code></pre>
+</div>
+<p>La cadena <code>fetch</code> → <code>json()</code> → pintar, con un <code>Response</code> nativo, necesitó una vuelta. Dos «frames» seguidos, dos vueltas. Y mil <code>settle()</code> cuestan unas decenas de milisegundos: en tiempo, <code>settle</code> es casi gratis.</p>
+<p>Su coste real es otro. <code>settle()</code> no dice qué está esperando, así que el test no documenta de qué depende; no avanza temporizadores, así que un <code>setTimeout</code> de verdad dentro de la cadena lo deja corto; y cuando la cadena crece por encima de 20 saltos falla de forma intermitente. Úsalo donde no hay promesa que esperar, nunca en lugar de una que sí la hay. En el backoffice real hay 1.034 llamadas a <code>settle()</code> en 206 ficheros, frente a 1.773 tests <code>async</code>: es la herramienta de reserva, no la principal.</p>
+<p>Y si no esperas en absoluto, <code>node:test</code> te avisa, aunque no como esperas. Este test comprueba que sale la petición, sin esperar a la respuesta; la URL de la plantilla no está en la tabla de <code>fakeFetch</code>, así que la promesa se rechaza cuando el test ya ha terminado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test (actividad después del test)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ buscar por referencia pide la búsqueda (29.44819ms)
+ℹ Error: Test "buscar por referencia pide la búsqueda" at demo/rechazo-tarde.test.mjs:12:1 generated asynchronous activity after the test ended. This activity created the error "Error: fetch sin respuesta para GET /pedidos/busqueda?q=104" and would have caused the test to fail, but instead triggered an unhandledRejection event.
+✖ demo/rechazo-tarde.test.mjs (88.25882ms)</code></pre>
+</div>
+<p>El test sale en verde y el <strong>fichero</strong> en rojo. Si ves ese mensaje, falta un <code>await</code> o un <code>settle()</code>.</p>
+
+<h2 id="debounce">
+            Debounce con t.mock.timers
+            <a href="#debounce" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La búsqueda de pedidos espera 300 ms sin teclear antes de pedir nada. Probarlo con tiempo real costaría 300 ms por test y sería frágil. <code>t.mock.timers</code> sustituye los temporizadores por un reloj que solo avanza cuando tú se lo dices:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_search_controller.js (search y load)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">  disconnect() {
+    clearTimeout(this.pendingSearch);
+  }
+
+  search() {
+    clearTimeout(this.pendingSearch);
+    this.pendingSearch = setTimeout(() =&gt; this.load(this.queryTarget.value.trim()), SEARCH_DELAY_MS);
+  }
+
+  async load(query) {
+    this.latestRequest += 1;
+    const request = this.latestRequest;
+    this.statusTarget.textContent = 'Buscando…';
+    const response = await fetch(`${this.urlValue}?${new URLSearchParams({ q: query })}`);
+    const orders = await response.json();
+
+    if (request !== this.latestRequest) return;
+
+    this.render(orders);</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search_controller.test.mjs (extracto)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('espera 300 ms sin teclear antes de buscar', async (t) =&gt; {
+  const { controller, calls, type } = setup(t);
+  await controller.connected;
+
+  type('104');
+  t.mock.timers.tick(299);
+  assert.equal(calls.length, 1);
+
+  t.mock.timers.tick(1);
+  assert.deepEqual(calls.map((call) =&gt; call.params.q), ['', '104']);
+});</code></pre>
+</div>
+<p><code>tick(299)</code> no dispara nada; <code>tick(1)</code> dispara el temporizador, que llama a <code>load()</code>, que llama a <code>fetch</code>, y el doble apunta la llamada en el acto. <code>tick()</code> ejecuta los callbacks de forma síncrona, pero lo que esos callbacks encadenan con promesas sigue siendo asíncrono: para afirmar sobre las filas pintadas hace falta, además, un <code>settle()</code>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">enable() sin apis finge también setImmediate</p>
+    <p><code>t.mock.timers.enable()</code> sin opciones finge todos los temporizadores que soporta, incluido <code>setImmediate</code>, y además pone <code>Date</code> en el instante cero. Con eso, <code>settle()</code> se queda esperando vueltas que nunca llegan y el test no termina nunca. Pide siempre las APIs que quieres fingir: <code>enable({ apis: ['setTimeout'] })</code>.</p>
+  </div>
+</div>
+<p>Con un <code>timeout</code> en el test, al menos el runner lo corta en vez de dejar la suite colgada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · demo/hang.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import { settle } from '../test/support/async.mjs';
+
+test('la búsqueda pinta tras el debounce', { timeout: 2000 }, async (t) =&gt; {
+  t.mock.timers.enable();
+  await settle();
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test demo/hang.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">test at demo/hang.test.mjs:4:1
+✖ la búsqueda pinta tras el debounce (2006.14976ms)
+  'test timed out after 2000ms'</code></pre>
+</div>
+
+<h2 id="carreras">
+            Respuestas que llegan desordenadas
+            <a href="#carreras" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Quien teclea rápido lanza varias búsquedas. Si la primera tarda más que la segunda, su respuesta llega la última y, sin cuidado, pinta resultados viejos sobre los nuevos. El controlador numera las peticiones y descarta las que ya no son la última (lo has visto en <code>load()</code>). Probarlo exige controlar <strong>cuándo</strong> llega cada respuesta, y para eso la respuesta de <code>fakeFetch</code> puede ser una promesa que resuelves tú:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search_controller.test.mjs (extracto)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">test('una respuesta lenta de una búsqueda anterior no pisa la última', async (t) =&gt; {
+  const pending = new Map();
+  const { controller, rows } = setup(t, {
+    routes: [[/^GET/, (call) =&gt; new Promise((resolve) =&gt; pending.set(call.params.q, resolve))]],
+  });
+
+  const slow = controller.load('1042');
+  const fast = controller.load('1043');
+  pending.get('1043')({ json: [ORDERS[1]] });
+  await fast;
+  pending.get('1042')({ json: [ORDERS[0]] });
+  await slow;
+
+  assert.deepEqual(rows(), ['#1043 · 28 jun, 11:15']);
+});</code></pre>
+</div>
+<p>Este test no es decorativo: quitando la comprobación de <code>latestRequest</code> del controlador, falla con <code>'#1042 · hoy, 00:30'</code> donde esperaba <code>'#1043 · 28 jun, 11:15'</code>. Es la clase de error que en un navegador real aparece una vez de cada cien y que un test con tiempo controlado reproduce siempre.</p>
+
+<h2 id="fechas">
+            Fechas: la zona horaria y el reloj
+            <a href="#fechas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un pedido entregado a las 22:30 UTC del 1 de julio es el 2 de julio en Madrid. Si la función que formatea usa la zona de la máquina, el test depende de dónde corre:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · formatear con la zona de la máquina</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">export function formatDeliveryDate(isoDate) {
+  const format = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return format.format(new Date(isoDate));
+}</code></pre>
+</div>
+<p>Con <code>TZ=Europe/Madrid</code> el test pasa; en un contenedor en UTC, que es lo habitual en CI, falla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test (contenedor en UTC)</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '1 jul, 22:30'
+  - '2 jul, 00:30'</code></pre>
+</div>
+<p>Hay tres arreglos, de mejor a peor:</p>
+<ol>
+  <li><strong>Que la zona sea un dato.</strong> La zona de la tienda no es la de la máquina del usuario ni la del servidor de CI; es una decisión de negocio. Pásala como parámetro (<code>formatDeliveryDate(iso, timeZone)</code>) y el test no depende de nada externo. Es lo que hace el controlador de búsqueda, con un value <code>timeZone</code> que por defecto es <code>Europe/Madrid</code>.</li>
+  <li><strong>Fijarla para todo el proceso, desde fuera.</strong> <code>TZ=Europe/Madrid node --test</code>, o un fichero que la fija cargado con <code>node --import ./test/support/tz.mjs --test</code>, que Node pasa también a los procesos de cada fichero de test.</li>
+  <li><strong>Fijarla dentro del test con <code>process.env.TZ</code>.</strong> Node aplica el cambio en caliente (el backoffice real lo hace en 27 ficheros), pero tiene una trampa.</li>
+</ol>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">process.env.TZ llega tarde a lo que ya se creó</p>
+    <p>Si el módulo crea el formateador al cargarse (<code>const FORMAT = new Intl.DateTimeFormat(...)</code> en la cabecera), ese objeto se queda con la zona que había al evaluar el módulo. Los <code>import</code> se evalúan antes que el resto del fichero de test, así que un <code>process.env.TZ = 'Europe/Madrid'</code> escrito debajo de ellos llega tarde: el test sigue pintando <code>'1 jul, 22:30'</code>. Con el formateador creado dentro de la función, la misma línea funciona. Con <code>TZ</code> en el comando o en <code>--import</code>, funcionan los dos.</p>
+  </div>
+</div>
+<p>La zona es la mitad del problema; la otra es <strong>hoy</strong>. La búsqueda pinta «hoy, 00:30» para las entregas del día. Ese texto depende de <code>new Date()</code>, así que un test sin reloj fijo cambia de resultado según el día en que se ejecute. Si «al conectar carga los pedidos» esperara <code>'#1042 · 2 jul, 00:30'</code> sin fijar el reloj, pasaría todos los días del año menos uno: el 2 de julio de 2026, en Madrid, diría «hoy». Dos formas de fijarlo:</p>
+<ul>
+  <li><strong>En la lógica pura, inyecta el «ahora».</strong> <code>describeDelivery(iso, { now, timeZone })</code> recibe la fecha actual como parámetro y se prueba con tablas de casos, como en <a href="tj-logica-pura.html">lógica pura</a>.</li>
+  <li><strong>En el controlador, finge <code>Date</code>.</strong> <code>t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now })</code> fija el reloj, y <code>tick()</code> lo avanza a la vez que los temporizadores. El <code>setup()</code> de la búsqueda lo hace en todos los tests, con un «ahora» por defecto que cada test puede cambiar.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/delivery_dates.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">const DAY_KEY_LOCALE = 'en-CA';
+
+const dayKey = (date, timeZone) =&gt; date.toLocaleDateString(DAY_KEY_LOCALE, { timeZone });
+
+export function formatDeliveryDate(isoDate, timeZone) {
+  const format = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
+  return format.format(new Date(isoDate));
+}
+
+export function describeDelivery(isoDate, { now, timeZone }) {
+  const delivered = new Date(isoDate);
+
+  if (dayKey(delivered, timeZone) !== dayKey(now, timeZone)) return formatDeliveryDate(isoDate, timeZone);
+
+  const time = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone }).format(delivered);
+  return `hoy, ${time}`;
+}</code></pre>
+</div>
+
+<h2 id="ejemplo">
+            Ejemplo completo: la búsqueda de pedidos
+            <a href="#ejemplo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_search_controller.js</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { describeDelivery } from './delivery_dates.js';
+
+const { Controller } = window.Stimulus;
+
+const SEARCH_DELAY_MS = 300;
+
+export default class OrderSearchController extends Controller {
+  static targets = ['query', 'results', 'status'];
+  static values = { url: String, timeZone: { type: String, default: 'Europe/Madrid' } };
+
+  latestRequest = 0;
+
+  async connect() {
+    await this.load('');
+  }
+
+  disconnect() {
+    clearTimeout(this.pendingSearch);
+  }
+
+  search() {
+    clearTimeout(this.pendingSearch);
+    this.pendingSearch = setTimeout(() =&gt; this.load(this.queryTarget.value.trim()), SEARCH_DELAY_MS);
+  }
+
+  async load(query) {
+    this.latestRequest += 1;
+    const request = this.latestRequest;
+    this.statusTarget.textContent = 'Buscando…';
+    const response = await fetch(`${this.urlValue}?${new URLSearchParams({ q: query })}`);
+    const orders = await response.json();
+
+    if (request !== this.latestRequest) return;
+
+    this.render(orders);
+  }
+
+  render(orders) {
+    const now = new Date();
+    const rows = orders.map((order) =&gt; {
+      const row = document.createElement('li');
+      row.textContent = `#${order.id} · ${describeDelivery(order.deliveredAt, { now, timeZone: this.timeZoneValue })}`;
+      return row;
+    });
+    this.resultsTarget.replaceChildren(...rows);
+    this.statusTarget.textContent = orders.length === 0 ? 'No hay pedidos que coincidan.' : `${orders.length} pedidos`;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_search_controller.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount } from '../../support/mini-stimulus.mjs';
+import { fakeFetch } from '../../support/fake-fetch.mjs';
+import { settle } from '../../support/async.mjs';
+
+const dom = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: OrderSearchController } = await import('#app/features/orders/order_search_controller.js');
+
+const ORDERS = [
+  { id: 1042, deliveredAt: '2026-07-01T22:30:00Z' },
+  { id: 1043, deliveredAt: '2026-06-28T09:15:00Z' },
+];
+
+const NOW = new Date('2026-07-02T08:00:00Z');
+
+function setup(t, { now = NOW, routes = [[/^GET \/pedidos\/buscar/, { json: ORDERS }]] } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now });
+  dom.document.body.replaceChildren();
+  const element = dom.html(`
+    &lt;section data-controller="order-search" data-order-search-url-value="/pedidos/buscar"&gt;
+      &lt;input data-order-search-target="query"&gt;
+      &lt;p data-order-search-target="status"&gt;&lt;/p&gt;
+      &lt;ul data-order-search-target="results"&gt;&lt;/ul&gt;
+    &lt;/section&gt;`);
+  const calls = fakeFetch(routes);
+  const controller = mount(OrderSearchController, 'order-search', element);
+  const type = (text) =&gt; {
+    controller.queryTarget.value = text;
+    controller.search();
+  };
+  const rows = () =&gt; [...controller.resultsTarget.children].map((row) =&gt; row.textContent);
+  return { controller, calls, type, rows };
+}
+
+test('al conectar carga los pedidos sin filtro', async (t) =&gt; {
+  const { controller, calls, rows } = setup(t);
+
+  await controller.connected;
+
+  assert.deepEqual(calls.map((call) =&gt; call.url), ['/pedidos/buscar?q=']);
+  assert.deepEqual(rows(), ['#1042 · hoy, 00:30', '#1043 · 28 jun, 11:15']);
+  assert.equal(controller.statusTarget.textContent, '2 pedidos');
+});
+
+test('una entrega de otro día se pinta con su fecha', async (t) =&gt; {
+  const { controller, rows } = setup(t, { now: new Date('2026-07-10T08:00:00Z') });
+
+  await controller.connected;
+
+  assert.equal(rows()[0], '#1042 · 2 jul, 00:30');
+});
+
+test('espera 300 ms sin teclear antes de buscar', async (t) =&gt; {
+  const { controller, calls, type } = setup(t);
+  await controller.connected;
+
+  type('104');
+  t.mock.timers.tick(299);
+  assert.equal(calls.length, 1);
+
+  t.mock.timers.tick(1);
+  assert.deepEqual(calls.map((call) =&gt; call.params.q), ['', '104']);
+});
+
+test('teclear dentro de la espera reinicia el plazo y busca solo lo último', async (t) =&gt; {
+  const { controller, calls, type } = setup(t);
+  await controller.connected;
+
+  type('1');
+  t.mock.timers.tick(200);
+  type('104');
+  t.mock.timers.tick(300);
+
+  assert.deepEqual(calls.map((call) =&gt; call.params.q), ['', '104']);
+});
+
+test('pinta los resultados de la búsqueda cuando llegan', async (t) =&gt; {
+  const { controller, type, rows } = setup(t, {
+    routes: [[/q=1043/, { json: [ORDERS[1]] }], [/^GET \/pedidos\/buscar/, { json: ORDERS }]],
+  });
+  await controller.connected;
+
+  type('1043');
+  t.mock.timers.tick(300);
+  await settle();
+
+  assert.deepEqual(rows(), ['#1043 · 28 jun, 11:15']);
+});
+
+test('una respuesta lenta de una búsqueda anterior no pisa la última', async (t) =&gt; {
+  const pending = new Map();
+  const { controller, rows } = setup(t, {
+    routes: [[/^GET/, (call) =&gt; new Promise((resolve) =&gt; pending.set(call.params.q, resolve))]],
+  });
+
+  const slow = controller.load('1042');
+  const fast = controller.load('1043');
+  pending.get('1043')({ json: [ORDERS[1]] });
+  await fast;
+  pending.get('1042')({ json: [ORDERS[0]] });
+  await slow;
+
+  assert.deepEqual(rows(), ['#1043 · 28 jun, 11:15']);
+});
+
+test('desconectar cancela la búsqueda pendiente', async (t) =&gt; {
+  const { controller, calls, type } = setup(t);
+  await controller.connected;
+
+  type('104');
+  controller.disconnect();
+  t.mock.timers.tick(300);
+
+  assert.equal(calls.length, 1);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/features/orders/order_search_controller.test.mjs test/features/orders/delivery_dates.test.mjs</span>
+      <button class="copy-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span class="copy-btn__label">Copiar</span>
+      </button>
+  </div>
+  <pre><code data-lang="text">✔ la fecha de entrega se pinta en la zona de la tienda, no en la de la máquina (30.592864ms)
+✔ una entrega del mismo día en Madrid se describe como hoy (0.98009ms)
+✔ el mismo instante en UTC todavía es el día anterior (0.298502ms)
+✔ al conectar carga los pedidos sin filtro (97.316629ms)
+✔ una entrega de otro día se pinta con su fecha (3.024061ms)
+✔ espera 300 ms sin teclear antes de buscar (6.178124ms)
+✔ teclear dentro de la espera reinicia el plazo y busca solo lo último (2.121305ms)
+✔ pinta los resultados de la búsqueda cuando llegan (10.468609ms)
+✔ una respuesta lenta de una búsqueda anterior no pisa la última (7.003378ms)
+✔ desconectar cancela la búsqueda pendiente (1.82772ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0</code></pre>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con asincronía y tiempo</p>
+    <ul>
+  <li><strong>Llamar a un método async sin <code>await</code>.</strong> El test afirma antes de que pase nada y puede salir verde con el error dentro.</li>
+  <li><strong><code>settle()</code> donde hay una promesa que esperar.</strong> Funciona, pero oculta la dependencia y se queda corto cuando hay temporizadores reales.</li>
+  <li><strong><code>t.mock.timers.enable()</code> sin <code>apis</code>.</strong> Finge también <code>setImmediate</code> y <code>Date</code>; <code>settle()</code> se cuelga.</li>
+  <li><strong>Olvidar el <code>settle()</code> después de <code>tick()</code>.</strong> El temporizador ha disparado, la petición ha salido, pero la respuesta aún no se ha pintado.</li>
+  <li><strong>Fechas que dependen de la máquina o del día.</strong> Pasan en tu portátil, fallan en CI o fallan un día concreto del año. Zona como dato y reloj fijo.</li>
+</ul>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0 y Stimulus 3.2.2. En esa versión, <code>t.mock.timers.enable()</code> sin opciones finge <code>setImmediate</code> y pone <code>Date</code> en el instante cero; <code>apis: ['Date']</code> con <code>now</code> fija el reloj y <code>tick()</code> lo avanza. Los formatos de <code>Intl</code> en <code>es-ES</code> (<code>'2 jul, 00:30'</code>) dependen de los datos de ICU de cada versión de Node.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Situación</th><th>Técnica</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>El método de acción hace algo asíncrono</td><td>Que devuelva su promesa y el test la espere</td></tr>
+      <tr><td><code>async connect()</code> que carga datos</td><td><code>await controller.connected</code></td></tr>
+      <tr><td>La cadena nace en un temporizador o en un oyente de eventos</td><td><code>settle()</code>, o exponer la promesa si se usa mucho</td></tr>
+      <tr><td>Debounce, throttle, reintentos con espera</td><td><code>t.mock.timers</code> con <code>apis: ['setTimeout']</code> y <code>tick()</code></td></tr>
+      <tr><td>Respuestas que pueden llegar desordenadas</td><td>Respuestas de <code>fakeFetch</code> que resuelves a mano</td></tr>
+      <tr><td>Formatos de fecha y hora</td><td>Zona como dato; si no puede ser, <code>TZ</code> en el comando</td></tr>
+      <tr><td>«Hoy», «hace 5 minutos», caducidades</td><td><code>now</code> inyectado en lo puro, <code>apis: ['Date']</code> en el controlador</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Y cuándo no: si lo que quieres comprobar es que la animación se ve fluida o que el foco llega al campo tras cargar, eso ya no es tiempo de JavaScript sino de navegador, y le toca a <a href="tests-e2e-playwright.html">Playwright</a>.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Stimulus descarta lo que devuelven los métodos de acción y <code>connect()</code>: devolver la promesa es gratis en producción y le da al test algo exacto que esperar.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un test async sin <code>await</code> puede pasar con el error dentro; si <code>node:test</code> habla de actividad después del test, falta una espera.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>flush()</code> cubre cualquier cadena de promesas en una vuelta; <code>settle()</code> da 20 por los saltos de macrotarea. Es barato en tiempo y caro en claridad.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>t.mock.timers.enable({ apis: ['setTimeout'] })</code> y <code>tick()</code> prueban un debounce sin esperar; sin <code>apis</code> también finge <code>setImmediate</code> y cuelga <code>settle()</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La zona horaria es un dato de negocio: pásala como parámetro o fíjala en el comando; y fija el reloj con <code>now</code> inyectado o con <code>apis: ['Date']</code>.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-dobles-a-mano.html">
+              <small>← Anterior</small>
+              <b>Dobles hechos a mano: espías, fetch falso y diálogos que contestan</b>
+            </a>
+            <a href="tj-organizar-la-suite.html" class="next">
+              <small>Siguiente →</small>
+              <b>Organizar la suite: setup() con opciones, fixtures y mil ficheros rápidos</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

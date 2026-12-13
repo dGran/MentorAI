@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Un DOM mínimo hecho a mano: lo justo para probar sin navegador — MentorAI</title>
+    <meta name="description" content="Construye desde cero el mini-dom.mjs que usa el resto del curso: árbol, atributos, dataset con Proxy, selectores con lista blanca que fallan alto, burbuja de eventos sobre el EventTarget nativo, formularios, template y dialog. Con sus límites y una comparación medida con jsdom y happy-dom." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Un DOM mínimo hecho a mano: lo justo para probar sin navegador</h1>
+        <p class="tutorial-hero__lead">
+          Node ya tiene EventTarget, Event y CustomEvent; le falta document. Unos cientos de líneas bastan para el DOM que tu código toca de verdad, si sigues una regla: solo lo que algún test usa, y lo demás revienta con un mensaje claro. Lo contrastamos con tres navegadores y con jsdom y happy-dom.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            45 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#por-que">Por qué un DOM propio y con qué regla</a></li>
+            <li><a href="#arbol">El árbol: nodos que extienden EventTarget</a></li>
+            <li><a href="#atributos">Atributos, propiedades reflejadas y dataset con Proxy</a></li>
+            <li><a href="#selectores">Selectores con lista blanca que falla alto</a></li>
+            <li><a href="#eventos">La burbuja sobre el EventTarget nativo</a></li>
+            <li><a href="#formularios">Formularios: value con estado propio, click y submit</a></li>
+            <li><a href="#template-y-dialog">template y dialog</a></li>
+            <li><a href="#instalar">installDom y un test de verdad</a></li>
+            <li><a href="#limites">Los límites, por diseño</a></li>
+            <li><a href="#paridad">Contrastarlo con navegadores de verdad</a></li>
+            <li><a href="#comparacion">jsdom y happy-dom, con honestidad</a></li>
+            <li><a href="#fichero-completo">El fichero completo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Después de <a href="tj-logica-pura.html">sacar la lógica a funciones puras</a> queda el código que de verdad toca el DOM: pintar las filas de pedidos desde un <code>&lt;template&gt;</code>, abrir el diálogo «¿Cancelar el pedido?», leer un formulario. Para probarlo hace falta un <code>document</code>. En esta lección lo construyes tú, pieza a pieza, y al final tienes <code>test/support/mini-dom.mjs</code>, el soporte sobre el que se montan los controladores en <a href="tj-montar-controladores.html">el módulo siguiente</a>.</p>
+<h2 id="por-que">
+            Por qué un DOM propio y con qué regla
+            <a href="#por-que" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las opciones conocidas son jsdom y happy-dom: implementaciones grandes y serias del DOM en JavaScript. Al final de la lección las comparas con números. El argumento para escribir el tuyo no es que sean malas, sino que <strong>tu código usa una fracción pequeña del DOM</strong> y esa fracción cabe en un fichero que entiendes entero, carga en milisegundos y no depende de nadie.</p>
+<p>Lo que lo hace viable es una regla, la misma que guía el DOM mínimo del backoffice real (unas 1.100 líneas tras años de uso): <strong>solo está lo que algún test usa</strong>. Y su corolario: lo que no está, falla alto. Un selector que no entiende lanza un error que lo nombra; una API que no existe revienta con <code>TypeError</code>. Nunca devuelve vacío «por si acaso», porque un vacío silencioso es un test que pasa sin comprobar nada.</p>
+<p>Node pone de su parte más de lo que parece: <code>EventTarget</code>, <code>Event</code> y <code>CustomEvent</code> nativos, con <code>preventDefault</code>, <code>stopImmediatePropagation</code> y <code>once</code>. Lo que falta es el árbol, y que los eventos suban por él.</p>
+<h2 id="arbol">
+            El árbol: nodos que extienden EventTarget
+            <a href="#arbol" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>EventTarget</b><small>El nativo de Node: oyentes y despacho en un solo nodo</small></span>
+    </div>
+    <div class="flow__arrow" data-label="extends"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>MiniNode</b><small>Hijos, padre, inserción, selectores y burbuja de eventos</small></span>
+    </div>
+    <div class="flow__arrow" data-label="extends"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>MiniElement · MiniText · MiniFragment · MiniDocument</b><small>Atributos, formularios y diálogos; texto; fragmentos; el documento</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Una jerarquía corta. Todo nodo es un EventTarget nativo, así que addEventListener funciona sin escribir una línea.</p>
+</div>
+<p>Los hijos viven en un array privado. Todas las operaciones de inserción (<code>append</code>, <code>prepend</code>, <code>before</code>, <code>after</code>, <code>replaceWith</code>) acaban en <code>insertBefore</code>, que resuelve los tres casos con trampa: un fragmento entrega sus hijos, un nodo no puede entrar dentro de sí mismo y un nodo que ya tenía padre se muda:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (insertBefore)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  insertBefore(node, reference) {
+    if (node.nodeType === FRAGMENT_NODE) {
+      [...node.#childNodes].forEach((child) =&gt; this.insertBefore(child, reference));
+
+      return node;
+    }
+
+    if (node.contains(this)) throw new UnsupportedDomFeature('no se puede meter un nodo dentro de sí mismo');
+
+    node.remove();
+    const index = reference ? this.#childNodes.indexOf(reference) : this.#childNodes.length;
+
+    if (index &lt; 0) throw new UnsupportedDomFeature('insertBefore con una referencia que no es hija');
+
+    this.#childNodes.splice(index, 0, node);
+    node.parentNode = this;
+
+    return node;
+  }</code></pre>
+</div>
+<p>Un detalle de fidelidad que evita falsos verdes: <code>querySelectorAll</code> y <code>childNodes</code> devuelven una lista con <code>forEach</code> pero <strong>sin <code>map</code> ni <code>filter</code></strong>, como el <code>NodeList</code> del navegador, y <code>children</code> ni siquiera tiene <code>forEach</code>, como <code>HTMLCollection</code>. Si devolvieras un array, un <code>querySelectorAll('tr').map(...)</code> pasaría el test y rompería en producción.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (listas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">class MiniHTMLCollection {
+  constructor(nodes) {
+    nodes.forEach((node, index) =&gt; { this[index] = node; });
+    this.length = nodes.length;
+    Object.freeze(this);
+  }
+
+  item(index) { return this[index] ?? null; }
+
+  [Symbol.iterator]() { return Array.prototype.values.call(this); }
+}
+
+class MiniNodeList extends MiniHTMLCollection {
+  forEach(callback, thisArg) { Array.prototype.forEach.call(this, callback, thisArg); }
+}</code></pre>
+</div>
+<h2 id="atributos">
+            Atributos, propiedades reflejadas y dataset con Proxy
+            <a href="#atributos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los atributos son un <code>Map</code> de nombre a texto. Encima, el navegador <em>refleja</em> algunos como propiedades: <code>el.id</code> lee y escribe el atributo <code>id</code>, y <code>el.hidden = true</code> pone el atributo vacío <code>hidden=""</code>. En vez de escribir un getter por propiedad, dos tablas y un bucle:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (reflejo)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const REFLECTED_STRINGS = { id: 'id', className: 'class', name: 'name', title: 'title', htmlFor: 'for' };
+const REFLECTED_BOOLEANS = ['hidden', 'disabled', 'required', 'open'];
+
+Object.entries(REFLECTED_STRINGS).forEach(([property, attribute]) =&gt; {
+  Object.defineProperty(MiniElement.prototype, property, {
+    get() { return this.getAttribute(attribute) ?? ''; },
+    set(value) { this.setAttribute(attribute, value); },
+  });
+});
+
+REFLECTED_BOOLEANS.forEach((property) =&gt; {
+  Object.defineProperty(MiniElement.prototype, property, {
+    get() { return this.hasAttribute(property); },
+    set(isOn) { this.toggleAttribute(property, Boolean(isOn)); },
+  });
+});</code></pre>
+</div>
+<p><code>dataset</code> es el caso más bonito. En el navegador, <code>row.dataset.orderCode</code> lee <code>data-order-code</code>, asignar crea el atributo, <code>delete</code> lo quita y <code>{ ...row.dataset }</code> lista todos. Es un objeto cuyas propiedades no existen: se calculan al vuelo. Eso es exactamente un <code>Proxy</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (dataset)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">function createDataset(element) {
+  const attributeFor = (key) =&gt; `data-${key.replace(/[A-Z]/g, (letter) =&gt; `-${letter.toLowerCase()}`)}`;
+  const keyFor = (attribute) =&gt; attribute.slice('data-'.length).replace(/-([a-z])/g, (_, letter) =&gt; letter.toUpperCase());
+
+  return new Proxy({}, {
+    get: (_, key) =&gt; (typeof key === 'string' ? element.getAttribute(attributeFor(key)) ?? undefined : undefined),
+    set: (_, key, value) =&gt; { element.setAttribute(attributeFor(key), value); return true; },
+    has: (_, key) =&gt; element.hasAttribute(attributeFor(key)),
+    deleteProperty: (_, key) =&gt; { element.removeAttribute(attributeFor(key)); return true; },
+    ownKeys: () =&gt; element.getAttributeNames().filter((name) =&gt; name.startsWith('data-')).map(keyFor),
+    getOwnPropertyDescriptor: (_, key) =&gt; (element.hasAttribute(attributeFor(key))
+      ? { value: element.getAttribute(attributeFor(key)), enumerable: true, configurable: true, writable: true }
+      : undefined),
+  });
+}</code></pre>
+</div>
+<p>Cada trampa del <code>Proxy</code> traduce camelCase a <code>data-kebab-case</code> y delega en los atributos. <code>ownKeys</code> y <code>getOwnPropertyDescriptor</code> son los que hacen funcionar el <em>spread</em> y <code>Object.keys</code>. Los controladores de Stimulus leen values y parámetros de estos atributos, así que esta pieza la usarás mucho.</p>
+<h2 id="selectores">
+            Selectores con lista blanca que falla alto
+            <a href="#selectores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Escribir un motor de selectores completo es un proyecto en sí. El tuyo entiende una lista cerrada, la que aparece en el código del panel, y lanza ante lo demás:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Entiende</th><th>Ejemplo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Etiqueta, <code>*</code>, <code>#id</code>, <code>.clase</code></td><td><code>tr.order</code></td></tr>
+      <tr><td>Atributos con <code>=</code>, <code>~=</code>, <code>^=</code>, <code>$=</code>, <code>*=</code></td><td><code>[data-controller~=orders]</code></td></tr>
+      <tr><td><code>:checked</code>, <code>:disabled</code>, <code>:not(simple)</code></td><td><code>tr:not(.is-late)</code></td></tr>
+      <tr><td>Descendiente, hijo <code>&gt;</code> y listas con coma</td><td><code>tbody &gt; tr, input:checked</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Cada pieza simple es una alternativa de una expresión regular con grupos con nombre, y cada grupo se convierte en una función que recibe un elemento y devuelve si casa:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (lista blanca)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const SIMPLE_SELECTOR = new RegExp([
+  String.raw`^(?&lt;tag&gt;\*|[a-zA-Z][\w-]*)`,
+  String.raw`^#(?&lt;id&gt;[\w-]+)`,
+  String.raw`^\.(?&lt;className&gt;[\w-]+)`,
+  String.raw`^\[(?&lt;attribute&gt;[\w-]+)(?:(?&lt;operator&gt;[~^$*]?=)(?:"(?&lt;quoted&gt;[^"]*)"|'(?&lt;single&gt;[^']*)'|(?&lt;bare&gt;[\w-]+)))?\]`,
+  String.raw`^:(?&lt;state&gt;checked|disabled)`,
+  String.raw`^:not\((?&lt;negated&gt;[^()]+)\)`,
+].join('|'));
+const COMBINATOR = /^\s*(?&lt;child&gt;&gt;)\s*|^\s+(?=[^\s,&gt;])/;
+const ATTRIBUTE_TESTS = {
+  '=': (actual, expected) =&gt; actual === expected,
+  '~=': (actual, expected) =&gt; actual.split(/\s+/).includes(expected),
+  '^=': (actual, expected) =&gt; actual.startsWith(expected),
+  '$=': (actual, expected) =&gt; actual.endsWith(expected),
+  '*=': (actual, expected) =&gt; actual.includes(expected),
+};</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (selector compuesto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">function compileCompound(text, whole) {
+  const tests = [];
+  let rest = text;
+
+  for (let found = SIMPLE_SELECTOR.exec(rest); found; found = SIMPLE_SELECTOR.exec(rest)) {
+    if (found.groups.tag &amp;&amp; tests.length) break;
+
+    tests.push(simpleTest(found.groups, whole));
+    rest = rest.slice(found[0].length);
+  }
+
+  if (!tests.length) throw new UnsupportedDomFeature(`no entiende el selector «${whole}» a partir de «${rest}»`);
+
+  return [(element) =&gt; tests.every((test) =&gt; test(element)), rest];
+}</code></pre>
+</div>
+<p>El selector se compila entero antes de recorrer nada, así que un selector no soportado lanza aunque el documento esté vacío. Si el código bajo prueba usa el combinador de hermano <code>+</code>, el test dice exactamente qué falta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · un test que pide algo que no hay</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../test/support/mini-dom.mjs';
+
+const { html } = installDom();
+
+test('marca el segundo pedido de la lista', () =&gt; {
+  const list = html('&lt;ul&gt;&lt;li&gt;#1042&lt;/li&gt;&lt;li&gt;#1043&lt;/li&gt;&lt;/ul&gt;');
+
+  list.querySelector('li + li').classList.add('is-selected');
+
+  assert.equal(list.children[1].className, 'is-selected');
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ marca el segundo pedido de la lista (1.302506ms)
+  UnsupportedDomFeature: mini-dom: no entiende el selector «li + li» a partir de «+ li». Si un test lo necesita, añádelo a mini-dom.mjs con su test.</code></pre>
+</div>
+<p>Ahí decides: o añades <code>+</code> al soporte (con su test), o el código no necesitaba ese selector. Lo que nunca pasa es que <code>querySelector</code> devuelva <code>null</code> y el test falle tres líneas más abajo con un misterioso «cannot read properties of null».</p>
+<h2 id="eventos">
+            La burbuja sobre el EventTarget nativo
+            <a href="#eventos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El <code>EventTarget</code> de Node despacha en un solo objeto: no tiene padres. Para que un clic en un botón llegue a la tabla, al documento y a <code>window</code> hay que recorrer el camino a mano. La pieza entera son tres métodos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (eventos)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  addEventListener(type, listener, options) {
+    if (options === true || options?.capture) throw new UnsupportedDomFeature(`no hay fase de captura (oyente de «${type}»)`);
+
+    super.addEventListener(type, listener, options);
+  }
+
+  dispatchEvent(event) {
+    Object.defineProperty(event, 'target', { value: this, configurable: true });
+
+    for (const node of this.#propagationPath()) {
+      EventTarget.prototype.dispatchEvent.call(node, event);
+
+      if (!event.bubbles || event.cancelBubble) break;
+    }
+
+    return !event.defaultPrevented;
+  }
+
+  #propagationPath() {
+    const path = [];
+
+    for (let node = this; node; node = node.parentNode) path.push(node);
+
+    const root = path.at(-1);
+
+    if (root.nodeType === DOCUMENT_NODE &amp;&amp; root.defaultView) path.push(root.defaultView);
+
+    return path;
+  }</code></pre>
+</div>
+<p>El truco está en dos detalles de cómo funciona el <code>EventTarget</code> nativo, comprobados en Node 26:</p>
+<ul>
+  <li><strong>Despachar el mismo evento varias veces seguidas está permitido</strong> (solo falla si lo haces mientras ya se está despachando, con <code>ERR_EVENT_RECURSION</code>). Pero cada despacho reescribe su <code>target</code> interno con el nodo actual. Definir <code>target</code> como propiedad propia del evento tapa el getter del prototipo, así que todos los oyentes ven el elemento original, mientras <code>currentTarget</code> sigue cambiando nodo a nodo. Los oyentes reciben además <strong>el mismo objeto</strong> en todo el camino, como en el navegador.</li>
+  <li><strong><code>stopPropagation()</code> nativo no corta nada</strong> (no hay camino que cortar), pero sí pone <code>cancelBubble</code> a <code>true</code>. El bucle lo mira tras cada nodo. <code>stopImmediatePropagation</code> funciona sin ayuda, y <code>preventDefault</code> se queda marcado en el evento, así que el <code>dispatchEvent</code> del origen devuelve <code>false</code>.</li>
+</ul>
+<p>Lo que no se emula, se prohíbe: no hay fase de captura, así que pedir <code>{ capture: true }</code> lanza. Si dejaras pasarlo, el oyente de captura del padre se ejecutaría <em>después</em> del del hijo, al revés que en el navegador, y el test pasaría por razones equivocadas.</p>
+<h2 id="formularios">
+            Formularios: value con estado propio, click y submit
+            <a href="#formularios" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El error más común al imitar formularios es hacer que <code>input.value</code> lea y escriba el atributo. En el navegador no es así: el atributo <code>value</code> es el valor <em>por defecto</em>, y lo que el usuario teclea vive aparte. El soporte lo copia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (value)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  get value() {
+    if (this.tagName === 'SELECT') return this.#optionElements()[this.selectedIndex]?.value ?? '';
+
+    if (this.tagName === 'OPTION') return this.getAttribute('value') ?? this.textContent;
+
+    if (this.#value !== undefined) return this.#value;
+
+    if (this.tagName === 'TEXTAREA') return this.textContent;
+
+    return this.getAttribute('value') ?? '';
+  }
+
+  set value(value) {
+    if (this.tagName === 'SELECT') {
+      const match = this.#optionElements().find((option) =&gt; option.value === String(value));
+      this.#optionElements().forEach((option) =&gt; { option.#selected = option === match; });
+      this.#hasNoSelection = !match;
+
+      return;
+    }
+
+    if (this.tagName === 'OPTION' || this.tagName === 'BUTTON') {
+      this.setAttribute('value', value);
+
+      return;
+    }
+
+    this.#value = String(value);
+  }</code></pre>
+</div>
+<p><code>click()</code> hace lo que hace el navegador con los controles: marca el checkbox antes de despachar <code>click</code>, lo desmarca si alguien cancela, emite <code>input</code> y <code>change</code> si el estado cambió, y en un botón de envío pide el <code>submit</code> del formulario. Un formulario con <code>method="dialog"</code> cierra su diálogo con el valor del botón, que es justo lo que necesita la confirmación del panel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (click y submit)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  click() {
+    if (this.disabled) return;
+
+    const isToggle = this.type === 'checkbox' || this.type === 'radio';
+    const previous = this.checked;
+
+    if (isToggle) this.checked = this.type === 'radio' || !previous;
+
+    const isAccepted = this.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+
+    if (!isAccepted &amp;&amp; isToggle) this.checked = previous;
+
+    if (!isAccepted) return;
+
+    if (isToggle &amp;&amp; this.checked !== previous) {
+      this.dispatchEvent(new Event('input', { bubbles: true }));
+      this.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (this.#isSubmitButton() &amp;&amp; this.form) this.form.requestSubmit(this);
+  }
+
+  requestSubmit(submitter = null) {
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    submit.submitter = submitter;
+
+    if (!this.dispatchEvent(submit)) return;
+
+    if (this.getAttribute('method')?.toLowerCase() !== 'dialog') return;
+
+    this.closest('dialog')?.close(submitter?.hasAttribute('value') ? submitter.value : undefined);
+  }</code></pre>
+</div>
+<h2 id="template-y-dialog">
+            template y dialog
+            <a href="#template-y-dialog" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En un <code>&lt;template&gt;</code>, el parser mete los hijos en <code>template.content</code>, un fragmento aparte, y no en <code>children</code>. Así funciona el patrón de pintar con <code>content.cloneNode(true)</code> y <code>textContent</code> que enseña <a href="st-renderizar-con-template.html">renderizar con template</a>.</p>
+<p>El <code>&lt;dialog&gt;</code> tiene una sutileza que conviene imitar: el evento <code>close</code> <strong>no se emite al cerrar, sino en una tarea posterior</strong>. Justo después de <code>close()</code>, <code>open</code> ya es <code>false</code> pero ningún oyente se ha enterado. El soporte lo agenda con <code>setImmediate</code>. Ojo si combinas esto con <a href="tj-asincronia-y-tiempo.html">timers falsos</a>: <code>t.mock.timers.enable({ apis: ['setTimeout'] })</code> no lo toca, pero <code>enable()</code> sin <code>apis</code> también finge <code>setImmediate</code>, y el <code>close</code> no llega hasta que avanzas el reloj con <code>tick</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (dialog)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">  show() { this.open = true; }
+
+  showModal() {
+    if (this.open &amp;&amp; this.#isModal) return;
+
+    if (this.open) throw new UnsupportedDomFeature('showModal sobre un &lt;dialog&gt; abierto con show()');
+
+    this.open = true;
+    this.#isModal = true;
+  }
+
+  close(returnValue) {
+    if (!this.open) return;
+
+    this.open = false;
+    this.#isModal = false;
+
+    if (returnValue !== undefined) this.returnValue = String(returnValue);
+
+    setImmediate(() =&gt; this.dispatchEvent(new Event('close')));
+  }</code></pre>
+</div>
+<h2 id="instalar">
+            installDom y un test de verdad
+            <a href="#instalar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La entrada al soporte es una función que crea el documento, lo cuelga de <code>globalThis</code> junto a un <code>window</code> (un <code>EventTarget</code> nativo, para que los eventos de documento lleguen hasta él) y devuelve un ayudante <code>html()</code> que parsea marcado, lo cuelga del <code>body</code> y devuelve el primer elemento. Como <a href="tj-node-test.html">cada fichero corre en su proceso</a>, instalar globales no ensucia a nadie.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · mini-dom.mjs (installDom)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function installDom() {
+  const document = new MiniDocument();
+  const window = new EventTarget();
+  window.document = document;
+  document.defaultView = window;
+  globalThis.document = document;
+  globalThis.window = window;
+
+  return {
+    document,
+    window,
+    html(markup) {
+      const fragment = parseFragment(document, markup.trim());
+      const first = fragment.firstElementChild;
+      document.body.appendChild(fragment);
+
+      return first;
+    },
+  };
+}</code></pre>
+</div>
+<p>El parser de <code>html()</code> sigue la misma filosofía: entiende etiquetas, atributos entrecomillados o no, elementos vacíos, comentarios y unas pocas entidades, y <strong>rechaza el HTML roto</strong> en vez de corregirlo. Un <code>&lt;li&gt;</code> sin cerrar, un <code>&lt;div/&gt;</code> (que en HTML no se cierra solo) o un <code>&lt;</code> suelto en el texto lanzan con un mensaje que lo señala. El navegador lo arreglaría en silencio; tus fixtures, mejor que no lo necesiten.</p>
+<p>Ahora, código del panel. Pintar las filas de pedidos desde un <code>&lt;template&gt;</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/order_rows.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+
+export function renderOrderRows(tbody, template, orders) {
+  const rows = orders.map((order) =&gt; {
+    const row = template.content.cloneNode(true).firstElementChild;
+    row.dataset.orderId = order.id;
+    row.querySelector('[data-field="id"]').textContent = `#${order.id}`;
+    row.querySelector('[data-field="customer"]').textContent = order.customer;
+    row.querySelector('[data-field="total"]').textContent = formatEuros(order.total);
+
+    return row;
+  });
+
+  tbody.replaceChildren(...rows);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/orders/order_rows.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { renderOrderRows } from '#app/features/orders/order_rows.js';
+
+const dom = installDom();
+
+function setup() {
+  dom.document.body.replaceChildren();
+  const table = dom.html(`
+    &lt;table&gt;
+      &lt;tbody&gt;&lt;/tbody&gt;
+      &lt;template&gt;
+        &lt;tr&gt;&lt;td data-field="id"&gt;&lt;/td&gt;&lt;td data-field="customer"&gt;&lt;/td&gt;&lt;td data-field="total"&gt;&lt;/td&gt;&lt;/tr&gt;
+      &lt;/template&gt;
+    &lt;/table&gt;`);
+
+  return { tbody: table.querySelector('tbody'), template: table.querySelector('template') };
+}
+
+test('pinta una fila por pedido con su número, cliente e importe', () =&gt; {
+  const { tbody, template } = setup();
+
+  renderOrderRows(tbody, template, [
+    { id: 1042, customer: 'Lucía Martín', total: 990 },
+    { id: 1043, customer: 'Óscar Núñez', total: 12900 },
+  ]);
+
+  const cells = [...tbody.querySelectorAll('tr')].map((row) =&gt; [...row.children].map((cell) =&gt; cell.textContent));
+  assert.deepEqual(cells, [['#1042', 'Lucía Martín', '9,90 €'], ['#1043', 'Óscar Núñez', '129,00 €']]);
+});
+
+test('un nombre con marcado se pinta como texto y no crea elementos', () =&gt; {
+  const { tbody, template } = setup();
+
+  renderOrderRows(tbody, template, [{ id: 1044, customer: '&lt;img src=x onerror=alert(1)&gt;', total: 100 }]);
+
+  assert.equal(tbody.querySelector('img'), null);
+  assert.equal(tbody.querySelector('[data-field="customer"]').textContent, '&lt;img src=x onerror=alert(1)&gt;');
+});
+
+test('volver a pintar sustituye las filas en vez de añadirlas', () =&gt; {
+  const { tbody, template } = setup();
+  const order = { id: 1042, customer: 'Lucía Martín', total: 990 };
+
+  renderOrderRows(tbody, template, [order]);
+  renderOrderRows(tbody, template, [order]);
+
+  assert.equal(tbody.querySelectorAll('tr').length, 1);
+});</code></pre>
+</div>
+<p>El segundo test es el que justifica <code>textContent</code>: un nombre de cliente con marcado se queda en texto y no aparece ningún <code>&lt;img&gt;</code>. Y la confirmación del panel como promesa, con el diálogo que el servidor pinta una vez por página. Es la misma pieza de <code>core/</code> que construye <a href="st-renderizar-con-template.html">renderizar con template</a> y que usa la tabla de pedidos del curso de Stimulus; aquí basta con saber que pone el mensaje, abre el diálogo con <code>showModal()</code> y resuelve con <code>true</code> solo si el diálogo se cierra con el valor <code>confirm</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/confirm_dialog.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const CONFIRM_VALUE = 'confirm';
+
+export function confirmDialog(dialog, message, { acceptLabel = 'Aceptar' } = {}) {
+  dialog.querySelector('[data-dialog-message]').textContent = message;
+  dialog.querySelector('[data-dialog-accept]').textContent = acceptLabel;
+  dialog.returnValue = '';
+
+  return new Promise((resolve) =&gt; {
+    dialog.addEventListener('close', () =&gt; resolve(dialog.returnValue === CONFIRM_VALUE), { once: true });
+    dialog.showModal();
+  });
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/core/confirm_dialog.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../support/mini-dom.mjs';
+import { confirmDialog } from '#app/core/confirm_dialog.js';
+
+const dom = installDom();
+
+function setup() {
+  dom.document.body.replaceChildren();
+
+  return dom.html(`
+    &lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message"&gt;
+      &lt;form method="dialog"&gt;
+        &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+        &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+        &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+      &lt;/form&gt;
+    &lt;/dialog&gt;`);
+}
+
+test('pregunta en un diálogo modal y responde true si confirman', async () =&gt; {
+  const dialog = setup();
+
+  const answer = confirmDialog(dialog, '¿Cancelar el pedido #1042?', { acceptLabel: 'Cancelar el pedido' });
+  const message = dialog.querySelector('[data-dialog-message]').textContent;
+  const acceptLabel = dialog.querySelector('[data-dialog-accept]').textContent;
+  const wasOpen = dialog.open;
+  dialog.querySelector('[data-dialog-accept]').click();
+
+  assert.equal(message, '¿Cancelar el pedido #1042?');
+  assert.equal(acceptLabel, 'Cancelar el pedido');
+  assert.equal(wasOpen, true);
+  assert.equal(await answer, true);
+});
+
+test('responde false si eligen volver', async () =&gt; {
+  const dialog = setup();
+
+  const answer = confirmDialog(dialog, '¿Cancelar el pedido #1042?');
+  dialog.querySelector('[data-dialog-cancel]').click();
+
+  assert.equal(await answer, false);
+});
+
+test('responde false si cierran el diálogo sin elegir', async () =&gt; {
+  const dialog = setup();
+
+  const answer = confirmDialog(dialog, '¿Cancelar el pedido #1042?');
+  dialog.close();
+
+  assert.equal(await answer, false);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test (pintado, confirmación y el propio mini-dom)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ pregunta en un diálogo modal y responde true si confirman (3.583891ms)
+✔ responde false si eligen volver (0.606919ms)
+✔ responde false si cierran el diálogo sin elegir (0.416002ms)
+✔ pinta una fila por pedido con su número, cliente e importe (3.355347ms)
+✔ un nombre con marcado se pinta como texto y no crea elementos (0.420835ms)
+✔ volver a pintar sustituye las filas en vez de añadirlas (0.221167ms)
+✔ html() cuelga el marcado del body y devuelve el primer elemento (1.796591ms)
+…
+✔ lo que no existe en mini-dom revienta con TypeError, no pasa en silencio (0.0925ms)
+ℹ tests 28
+ℹ pass 28
+ℹ fail 0
+ℹ duration_ms 52.396935</code></pre>
+</div>
+<p>El soporte tiene su propio fichero de tests, <code>test/support/mini-dom.test.mjs</code>, con 22 tests: uno por comportamiento que promete. Cuando añadas algo al DOM mínimo, añades su test ahí. Fíjate en que el nombre del fichero del soporte no termina en <code>.test.mjs</code>: el glob de la suite no lo ejecuta como test.</p>
+<h2 id="limites">
+            Los límites, por diseño
+            <a href="#limites" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>No hay</th><th>Qué pasa si tu código lo usa</th><th>Qué hacer</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Layout: <code>getBoundingClientRect</code>, tamaños, scroll</td><td><code>TypeError: … is not a function</code></td><td>Si la medida es la lógica, pásala como parámetro; si es lo que pruebas, Playwright</td></tr>
+      <tr><td>CSS: <code>style</code>, <code>getComputedStyle</code>, cascada</td><td><code>TypeError</code> al tocar <code>el.style</code></td><td>Alterna clases o <code>hidden</code> y afirma sobre eso</td></tr>
+      <tr><td><code>MutationObserver</code>, <code>ResizeObserver</code>, <code>IntersectionObserver</code></td><td><code>ReferenceError</code></td><td>Un doble a mano en el fixture que guarda el callback y el test lo invoca</td></tr>
+      <tr><td>Fase de captura</td><td><code>UnsupportedDomFeature</code></td><td>Probarlo en navegador real</td></tr>
+      <tr><td>Foco real: orden de tabulación, <code>focusin</code>/<code>focusout</code></td><td><code>focus()</code> solo cambia <code>activeElement</code></td><td>Playwright, y pruebas de accesibilidad</td></tr>
+      <tr><td>Selectores fuera de la lista</td><td><code>UnsupportedDomFeature</code> con el selector</td><td>Añadirlo con su test, si de verdad hace falta</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Cuando un componente concreto necesita algo que el resto no, no lo metas en el soporte común: su fixture lo añade al prototipo solo si no existe. Así lo hace el backoffice real con las tablas (<code>rows</code>, <code>insertRow</code>…); dónde viven esos fixtures por componente lo cuenta <a href="tj-organizar-la-suite.html">organizar la suite</a>.</p>
+<h2 id="paridad">
+            Contrastarlo con navegadores de verdad
+            <a href="#paridad" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El riesgo de un DOM propio es que mienta. La defensa es barata: escribe cada comportamiento como una función que recibe <code>document</code> y <code>window</code> y devuelve datos, ejecútala en Node con tu DOM y en navegadores con Playwright (pasándola con <code>page.evaluate</code>), y compara los resultados.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · un escenario de paridad</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const scenarios = {
+  select(document) {
+    document.body.innerHTML = '&lt;select name="status"&gt;&lt;option value=""&gt;Todos&lt;/option&gt;&lt;option value="paid" selected&gt;Pagados&lt;/option&gt;&lt;option value="shipped"&gt;Enviados&lt;/option&gt;&lt;/select&gt;';
+    const s = document.querySelector('select'); const out = [s.value];
+    s.value = 'shipped'; out.push(s.selectedIndex, s.options[1].selected);
+    s.value = 'returned'; out.push(s.selectedIndex, s.value);
+    return out;
+  },
+};</code></pre>
+</div>
+<p>Se hizo con 16 escenarios (los de los tests del soporte, más el retraso del evento <code>close</code> y <code>showModal</code> tras <code>show</code>) en Chromium 159, Firefox 159 y WebKit 27.2, con Playwright 1.65.1. Los 16 dieron exactamente lo mismo que el DOM mínimo en los tres motores. No hace falta que sea un test de la suite (necesita navegadores); basta con lanzarlo cuando tocas el soporte.</p>
+<h2 id="comparacion">
+            jsdom y happy-dom, con honestidad
+            <a href="#comparacion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los mismos 16 escenarios, ejecutados con jsdom 31.2.0 y happy-dom 21.0.4, más unas comprobaciones sueltas y la medida de velocidad de <a href="tj-por-que-sin-build.html">la primera lección</a>:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>DOM mínimo</th><th>jsdom 31.2.0</th><th>happy-dom 21.0.4</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Importar la librería y crear el primer documento, en un proceso nuevo</td><td>2-3 ms</td><td>631-737 ms</td><td>236-259 ms</td></tr>
+      <tr><td>Cada documento más, ya importada</td><td>0,01 ms</td><td>4-6 ms</td><td>Menos de 1 ms</td></tr>
+      <tr><td>40 ficheros de un test</td><td>0,9-1,8 s</td><td>8,8-19,0 s</td><td>5,8-13,6 s</td></tr>
+      <tr><td>Escenarios iguales a los navegadores</td><td>16 de 16</td><td>14 de 16: no tiene <code>show()</code> ni <code>showModal()</code></td><td>13 de 16: el <code>&lt;tr&gt;</code> de un <code>&lt;template&gt;</code> no aparece en su contenido, <code>close</code> llega en el acto y <code>showModal</code> tras <code>show</code> no lanza</td></tr>
+      <tr><td>Fase de captura</td><td>Lanza</td><td>Sí, en orden</td><td>Sí, en orden</td></tr>
+      <tr><td><code>getComputedStyle</code></td><td>No</td><td>Aplica la cascada de las hojas <code>&lt;style&gt;</code> y los estilos en línea, sin layout</td><td>Aplica la cascada de las hojas <code>&lt;style&gt;</code> y los estilos en línea, sin layout</td></tr>
+      <tr><td>Layout (<code>getBoundingClientRect</code>)</td><td>No existe</td><td>Devuelve ceros</td><td>Devuelve ceros</td></tr>
+      <tr><td>Observers</td><td>Ninguno</td><td><code>MutationObserver</code></td><td>Mutation, Resize e Intersection</td></tr>
+      <tr><td>Selectores</td><td>Lista blanca</td><td>Completos, <code>:has()</code> incluido</td><td>Completos, <code>:has()</code> incluido</td></tr>
+      <tr><td>Dependencias</td><td>Ninguna</td><td>Un árbol de paquetes</td><td>Un árbol de paquetes</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Las dos primeras filas miden cosas distintas, y conviene no mezclarlas. La primera es lo que paga <strong>cada fichero de test</strong>, porque <code>node --test</code> lo lanza en su propio proceso: importar la librería (casi todo el coste) y crear el primer documento. La segunda es crear otro documento dentro del mismo proceso, medido con un documento vacío; por eso una cifra de «unos milisegundos por documento» y otra de «medio segundo por fichero» pueden ser ciertas a la vez. Las dos cifras dependen mucho de la carga de la máquina: repetidas en diciembre de 2026 con otros contenedores en marcha, la primera fila de jsdom fue de 285 a 1.714 ms. Lo que se mantiene de una tanda a otra es la proporción.</p>
+<p>La lectura honesta: jsdom y happy-dom <strong>cubren mucho más</strong>, y si tu código usa observers, captura o selectores complejos en muchos sitios, te ahorran escribirlos. Pero no son navegadores: ninguno hace layout, y en este muestreo ambos se apartan del navegador en algo que el DOM mínimo sí imita porque alguien lo puso a prueba. Más API no es más verdad; es más superficie que creer sin comprobar. Cuándo merece la pena cambiar de herramienta lo discute <a href="tj-lo-que-no-cubre.html">lo que este enfoque no cubre</a>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos al escribir tu DOM</p>
+    <p><strong>Hacer que <code>value</code> lea el atributo.</strong> Los tests de formularios pasan y el formulario real se comporta distinto. El valor tecleado vive aparte.</p>
+    <p><strong>Devolver arrays donde el navegador da <code>NodeList</code>.</strong> El código que usa <code>.map</code> pasa en Node y rompe en producción.</p>
+    <p><strong>Devolver vacío ante lo desconocido.</strong> Un selector no entendido que devuelve <code>null</code> convierte un hueco del soporte en un fallo críptico o, peor, en un verde falso.</p>
+    <p><strong>Disparar <code>close</code> en el acto.</strong> Un test que afirma justo después de cerrar verá un oyente ejecutado que en el navegador aún no se ha ejecutado.</p>
+    <p><strong>Ampliar el soporte «por si acaso».</strong> Cada línea sin test que la use es una línea que nadie contrastó con un navegador.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Comprobado con Node 26.15.0, jsdom 31.2.0, happy-dom 21.0.4, Playwright 1.65.1 (Chromium 159, Firefox 159, WebKit 27.2), en diciembre de 2026. Las diferencias de jsdom y happy-dom pueden corregirse en versiones posteriores: repite los escenarios antes de citarlas.</p>
+  </div>
+</div>
+<h2 id="fichero-completo">
+            El fichero completo
+            <a href="#fichero-completo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Este es <code>test/support/mini-dom.mjs</code> entero, el que usan las lecciones siguientes. Unas 700 líneas con las líneas en blanco, sin dependencias.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/support/mini-dom.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const ELEMENT_NODE = 1;
+const TEXT_NODE = 3;
+const DOCUMENT_NODE = 9;
+const FRAGMENT_NODE = 11;
+const VOID_ELEMENTS = new Set(['area', 'br', 'col', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr']);
+const DEFAULT_TYPES = { INPUT: 'text', BUTTON: 'submit' };
+const ENTITIES = { amp: '&amp;', lt: '&lt;', gt: '&gt;', quot: '"', apos: "'", nbsp: '\u00a0' };
+const focusedElements = new WeakMap();
+
+export class UnsupportedDomFeature extends Error {
+  constructor(message) {
+    super(`mini-dom: ${message}. Si un test lo necesita, añádelo a mini-dom.mjs con su test.`);
+    this.name = 'UnsupportedDomFeature';
+  }
+}
+
+class MiniHTMLCollection {
+  constructor(nodes) {
+    nodes.forEach((node, index) =&gt; { this[index] = node; });
+    this.length = nodes.length;
+    Object.freeze(this);
+  }
+
+  item(index) { return this[index] ?? null; }
+
+  [Symbol.iterator]() { return Array.prototype.values.call(this); }
+}
+
+class MiniNodeList extends MiniHTMLCollection {
+  forEach(callback, thisArg) { Array.prototype.forEach.call(this, callback, thisArg); }
+}
+
+class MiniNode extends EventTarget {
+  #childNodes = [];
+
+  constructor(ownerDocument) {
+    super();
+    this.ownerDocument = ownerDocument;
+    this.parentNode = null;
+  }
+
+  get childNodes() { return new MiniNodeList(this.#childNodes); }
+  get children() { return new MiniHTMLCollection(this.#childNodes.filter(isElement)); }
+  get firstChild() { return this.#childNodes[0] ?? null; }
+  get lastChild() { return this.#childNodes.at(-1) ?? null; }
+  get nextSibling() { return this.#siblings()[this.#siblings().indexOf(this) + 1] ?? null; }
+  get firstElementChild() { return this.#childNodes.find(isElement) ?? null; }
+  get lastElementChild() { return this.#childNodes.findLast(isElement) ?? null; }
+  get parentElement() { return isElement(this.parentNode) ? this.parentNode : null; }
+  get nextElementSibling() { return this.#siblings().slice(this.#siblings().indexOf(this) + 1).find(isElement) ?? null; }
+  get previousElementSibling() { return this.#siblings().slice(0, this.#siblings().indexOf(this)).findLast(isElement) ?? null; }
+
+  get isConnected() {
+    let node = this;
+
+    while (node.parentNode) node = node.parentNode;
+
+    return node.nodeType === DOCUMENT_NODE;
+  }
+
+  get textContent() { return this.#childNodes.map((child) =&gt; child.textContent).join(''); }
+
+  set textContent(text) {
+    this.replaceChildren();
+
+    if (text !== null &amp;&amp; text !== undefined &amp;&amp; text !== '') this.appendChild(this.ownerDocument.createTextNode(text));
+  }
+
+  appendChild(node) { return this.insertBefore(node, null); }
+
+  insertBefore(node, reference) {
+    if (node.nodeType === FRAGMENT_NODE) {
+      [...node.#childNodes].forEach((child) =&gt; this.insertBefore(child, reference));
+
+      return node;
+    }
+
+    if (node.contains(this)) throw new UnsupportedDomFeature('no se puede meter un nodo dentro de sí mismo');
+
+    node.remove();
+    const index = reference ? this.#childNodes.indexOf(reference) : this.#childNodes.length;
+
+    if (index &lt; 0) throw new UnsupportedDomFeature('insertBefore con una referencia que no es hija');
+
+    this.#childNodes.splice(index, 0, node);
+    node.parentNode = this;
+
+    return node;
+  }
+
+  removeChild(node) {
+    if (node.parentNode !== this) throw new UnsupportedDomFeature('removeChild de un nodo que no es hijo');
+
+    node.remove();
+
+    return node;
+  }
+
+  append(...nodes) { nodes.forEach((node) =&gt; this.appendChild(this.#toNode(node))); }
+  prepend(...nodes) { nodes.reverse().forEach((node) =&gt; this.insertBefore(this.#toNode(node), this.firstChild)); }
+
+  replaceChildren(...nodes) {
+    [...this.#childNodes].forEach((child) =&gt; child.remove());
+    this.append(...nodes);
+  }
+
+  remove() {
+    if (!this.parentNode) return;
+
+    const siblings = this.parentNode.#childNodes;
+    siblings.splice(siblings.indexOf(this), 1);
+    this.parentNode = null;
+  }
+
+  before(...nodes) { nodes.forEach((node) =&gt; this.parentNode.insertBefore(this.#toNode(node), this)); }
+  after(...nodes) { nodes.reverse().forEach((node) =&gt; this.parentNode.insertBefore(this.#toNode(node), this.nextSibling)); }
+
+  replaceWith(...nodes) {
+    this.before(...nodes);
+    this.remove();
+  }
+
+  contains(node) {
+    for (let current = node; current; current = current.parentNode) {
+      if (current === this) return true;
+    }
+
+    return false;
+  }
+
+  querySelectorAll(selector) {
+    const compiled = compileSelector(selector);
+
+    return new MiniNodeList(this.#descendants().filter((element) =&gt; compiled(element)));
+  }
+
+  querySelector(selector) {
+    const compiled = compileSelector(selector);
+
+    return this.#descendants().find((element) =&gt; compiled(element)) ?? null;
+  }
+
+  addEventListener(type, listener, options) {
+    if (options === true || options?.capture) throw new UnsupportedDomFeature(`no hay fase de captura (oyente de «${type}»)`);
+
+    super.addEventListener(type, listener, options);
+  }
+
+  dispatchEvent(event) {
+    Object.defineProperty(event, 'target', { value: this, configurable: true });
+
+    for (const node of this.#propagationPath()) {
+      EventTarget.prototype.dispatchEvent.call(node, event);
+
+      if (!event.bubbles || event.cancelBubble) break;
+    }
+
+    return !event.defaultPrevented;
+  }
+
+  #propagationPath() {
+    const path = [];
+
+    for (let node = this; node; node = node.parentNode) path.push(node);
+
+    const root = path.at(-1);
+
+    if (root.nodeType === DOCUMENT_NODE &amp;&amp; root.defaultView) path.push(root.defaultView);
+
+    return path;
+  }
+
+  #descendants() {
+    return this.#childNodes.filter(isElement).flatMap((child) =&gt; [child, ...child.#descendants()]);
+  }
+
+  #siblings() { return this.parentNode ? this.parentNode.#childNodes : [this]; }
+
+  #toNode(node) { return node instanceof MiniNode ? node : this.ownerDocument.createTextNode(node); }
+}
+
+class MiniText extends MiniNode {
+  constructor(ownerDocument, data) {
+    super(ownerDocument);
+    this.data = String(data);
+  }
+
+  get nodeType() { return TEXT_NODE; }
+  get nodeName() { return '#text'; }
+  get textContent() { return this.data; }
+  set textContent(text) { this.data = String(text); }
+
+  cloneNode() { return new MiniText(this.ownerDocument, this.data); }
+}
+
+class MiniFragment extends MiniNode {
+  get nodeType() { return FRAGMENT_NODE; }
+  get nodeName() { return '#document-fragment'; }
+
+  cloneNode(deep = false) {
+    const clone = new MiniFragment(this.ownerDocument);
+
+    if (deep) this.childNodes.forEach((child) =&gt; clone.appendChild(child.cloneNode(true)));
+
+    return clone;
+  }
+}
+
+class MiniElement extends MiniNode {
+  #attributes = new Map();
+  #value;
+  #checked;
+  #selected;
+  #hasNoSelection = false;
+  #isModal = false;
+
+  constructor(ownerDocument, tagName) {
+    super(ownerDocument);
+    this.tagName = tagName.toUpperCase();
+    this.localName = tagName.toLowerCase();
+    this.dataset = createDataset(this);
+    this.classList = new MiniClassList(this);
+    this.returnValue = '';
+
+    if (this.tagName === 'TEMPLATE') this.content = new MiniFragment(ownerDocument);
+  }
+
+  get nodeType() { return ELEMENT_NODE; }
+  get nodeName() { return this.tagName; }
+
+  getAttribute(name) { return this.#attributes.get(name.toLowerCase()) ?? null; }
+  setAttribute(name, value) { this.#attributes.set(name.toLowerCase(), String(value)); }
+  removeAttribute(name) { this.#attributes.delete(name.toLowerCase()); }
+  hasAttribute(name) { return this.#attributes.has(name.toLowerCase()); }
+  getAttributeNames() { return [...this.#attributes.keys()]; }
+
+  toggleAttribute(name, force = !this.hasAttribute(name)) {
+    if (force) this.setAttribute(name, this.getAttribute(name) ?? '');
+
+    if (!force) this.removeAttribute(name);
+
+    return force;
+  }
+
+  get type() { return (this.getAttribute('type') ?? DEFAULT_TYPES[this.tagName] ?? '').toLowerCase(); }
+  set type(type) { this.setAttribute('type', type); }
+
+  get form() { return this.closest('form'); }
+
+  get value() {
+    if (this.tagName === 'SELECT') return this.#optionElements()[this.selectedIndex]?.value ?? '';
+
+    if (this.tagName === 'OPTION') return this.getAttribute('value') ?? this.textContent;
+
+    if (this.#value !== undefined) return this.#value;
+
+    if (this.tagName === 'TEXTAREA') return this.textContent;
+
+    return this.getAttribute('value') ?? '';
+  }
+
+  set value(value) {
+    if (this.tagName === 'SELECT') {
+      const match = this.#optionElements().find((option) =&gt; option.value === String(value));
+      this.#optionElements().forEach((option) =&gt; { option.#selected = option === match; });
+      this.#hasNoSelection = !match;
+
+      return;
+    }
+
+    if (this.tagName === 'OPTION' || this.tagName === 'BUTTON') {
+      this.setAttribute('value', value);
+
+      return;
+    }
+
+    this.#value = String(value);
+  }
+
+  get defaultValue() { return this.getAttribute('value') ?? ''; }
+
+  get checked() { return this.#checked ?? this.hasAttribute('checked'); }
+
+  set checked(isChecked) {
+    this.#checked = Boolean(isChecked);
+
+    if (!this.#checked || this.type !== 'radio') return;
+
+    (this.form ?? this.ownerDocument).querySelectorAll(`input[type="radio"][name="${this.name}"]`)
+      .forEach((radio) =&gt; { if (radio !== this) radio.#checked = false; });
+  }
+
+  get selected() { return this.#selected ?? this.hasAttribute('selected'); }
+
+  set selected(isSelected) {
+    const select = this.closest('select');
+    const siblings = select?.#optionElements() ?? [];
+    siblings.forEach((option) =&gt; { option.#selected = option.selected; });
+    siblings.forEach((option) =&gt; { if (isSelected &amp;&amp; option !== this) option.#selected = false; });
+    this.#selected = Boolean(isSelected);
+
+    if (select) select.#hasNoSelection = false;
+  }
+
+  get options() { return new MiniHTMLCollection(this.#optionElements()); }
+
+  get selectedIndex() {
+    const options = this.#optionElements();
+    const index = options.findIndex((option) =&gt; option.selected);
+
+    if (index &gt;= 0 || this.#hasNoSelection) return index;
+
+    return options.length ? 0 : -1;
+  }
+
+  set selectedIndex(index) { this.value = this.#optionElements()[index]?.value ?? null; }
+
+  click() {
+    if (this.disabled) return;
+
+    const isToggle = this.type === 'checkbox' || this.type === 'radio';
+    const previous = this.checked;
+
+    if (isToggle) this.checked = this.type === 'radio' || !previous;
+
+    const isAccepted = this.dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+
+    if (!isAccepted &amp;&amp; isToggle) this.checked = previous;
+
+    if (!isAccepted) return;
+
+    if (isToggle &amp;&amp; this.checked !== previous) {
+      this.dispatchEvent(new Event('input', { bubbles: true }));
+      this.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    if (this.#isSubmitButton() &amp;&amp; this.form) this.form.requestSubmit(this);
+  }
+
+  requestSubmit(submitter = null) {
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    submit.submitter = submitter;
+
+    if (!this.dispatchEvent(submit)) return;
+
+    if (this.getAttribute('method')?.toLowerCase() !== 'dialog') return;
+
+    this.closest('dialog')?.close(submitter?.hasAttribute('value') ? submitter.value : undefined);
+  }
+
+  show() { this.open = true; }
+
+  showModal() {
+    if (this.open &amp;&amp; this.#isModal) return;
+
+    if (this.open) throw new UnsupportedDomFeature('showModal sobre un &lt;dialog&gt; abierto con show()');
+
+    this.open = true;
+    this.#isModal = true;
+  }
+
+  close(returnValue) {
+    if (!this.open) return;
+
+    this.open = false;
+    this.#isModal = false;
+
+    if (returnValue !== undefined) this.returnValue = String(returnValue);
+
+    setImmediate(() =&gt; this.dispatchEvent(new Event('close')));
+  }
+
+  focus() { focusedElements.set(this.ownerDocument, this); }
+
+  blur() {
+    if (focusedElements.get(this.ownerDocument) === this) focusedElements.delete(this.ownerDocument);
+  }
+
+  matches(selector) { return compileSelector(selector)(this); }
+
+  closest(selector) {
+    const compiled = compileSelector(selector);
+
+    for (let element = this; isElement(element); element = element.parentNode) {
+      if (compiled(element)) return element;
+    }
+
+    return null;
+  }
+
+  get innerHTML() { return serializeChildren(this.tagName === 'TEMPLATE' ? this.content : this); }
+
+  set innerHTML(markup) {
+    const target = this.tagName === 'TEMPLATE' ? this.content : this;
+    target.replaceChildren(parseFragment(this.ownerDocument, markup));
+  }
+
+  get outerHTML() { return serializeNode(this); }
+
+  cloneNode(deep = false) {
+    const clone = this.ownerDocument.createElement(this.localName);
+    this.#attributes.forEach((value, name) =&gt; clone.setAttribute(name, value));
+
+    if (!deep) return clone;
+
+    this.childNodes.forEach((child) =&gt; clone.appendChild(child.cloneNode(true)));
+
+    if (this.content) clone.content = this.content.cloneNode(true);
+
+    return clone;
+  }
+
+  #optionElements() { return [...this.querySelectorAll('option')]; }
+
+  #isSubmitButton() {
+    return (this.tagName === 'BUTTON' || this.tagName === 'INPUT') &amp;&amp; this.type === 'submit';
+  }
+}
+
+const REFLECTED_STRINGS = { id: 'id', className: 'class', name: 'name', title: 'title', htmlFor: 'for' };
+const REFLECTED_BOOLEANS = ['hidden', 'disabled', 'required', 'open'];
+
+Object.entries(REFLECTED_STRINGS).forEach(([property, attribute]) =&gt; {
+  Object.defineProperty(MiniElement.prototype, property, {
+    get() { return this.getAttribute(attribute) ?? ''; },
+    set(value) { this.setAttribute(attribute, value); },
+  });
+});
+
+REFLECTED_BOOLEANS.forEach((property) =&gt; {
+  Object.defineProperty(MiniElement.prototype, property, {
+    get() { return this.hasAttribute(property); },
+    set(isOn) { this.toggleAttribute(property, Boolean(isOn)); },
+  });
+});
+
+class MiniDocument extends MiniNode {
+  constructor() {
+    super(null);
+    this.ownerDocument = this;
+    this.defaultView = null;
+    this.documentElement = this.createElement('html');
+    this.head = this.createElement('head');
+    this.body = this.createElement('body');
+    this.documentElement.append(this.head, this.body);
+    this.appendChild(this.documentElement);
+  }
+
+  get nodeType() { return DOCUMENT_NODE; }
+  get nodeName() { return '#document'; }
+  get activeElement() { return focusedElements.get(this) ?? this.body; }
+
+  createElement(tagName) { return new MiniElement(this, tagName); }
+  createTextNode(data) { return new MiniText(this, data); }
+  createDocumentFragment() { return new MiniFragment(this); }
+
+  getElementById(id) { return this.querySelector(`#${id}`); }
+}
+
+class MiniClassList {
+  #element;
+
+  constructor(element) { this.#element = element; }
+
+  get length() { return this.#tokens().length; }
+  get value() { return this.#tokens().join(' '); }
+
+  contains(token) { return this.#tokens().includes(token); }
+  add(...tokens) { this.#write([...new Set([...this.#tokens(), ...tokens])]); }
+  remove(...tokens) { this.#write(this.#tokens().filter((token) =&gt; !tokens.includes(token))); }
+
+  toggle(token, force = !this.contains(token)) {
+    if (force) this.add(token);
+
+    if (!force) this.remove(token);
+
+    return force;
+  }
+
+  [Symbol.iterator]() { return this.#tokens()[Symbol.iterator](); }
+
+  toString() { return this.value; }
+
+  #tokens() { return (this.#element.getAttribute('class') ?? '').split(/\s+/).filter(Boolean); }
+  #write(tokens) { this.#element.setAttribute('class', tokens.join(' ')); }
+}
+
+function createDataset(element) {
+  const attributeFor = (key) =&gt; `data-${key.replace(/[A-Z]/g, (letter) =&gt; `-${letter.toLowerCase()}`)}`;
+  const keyFor = (attribute) =&gt; attribute.slice('data-'.length).replace(/-([a-z])/g, (_, letter) =&gt; letter.toUpperCase());
+
+  return new Proxy({}, {
+    get: (_, key) =&gt; (typeof key === 'string' ? element.getAttribute(attributeFor(key)) ?? undefined : undefined),
+    set: (_, key, value) =&gt; { element.setAttribute(attributeFor(key), value); return true; },
+    has: (_, key) =&gt; element.hasAttribute(attributeFor(key)),
+    deleteProperty: (_, key) =&gt; { element.removeAttribute(attributeFor(key)); return true; },
+    ownKeys: () =&gt; element.getAttributeNames().filter((name) =&gt; name.startsWith('data-')).map(keyFor),
+    getOwnPropertyDescriptor: (_, key) =&gt; (element.hasAttribute(attributeFor(key))
+      ? { value: element.getAttribute(attributeFor(key)), enumerable: true, configurable: true, writable: true }
+      : undefined),
+  });
+}
+
+const SIMPLE_SELECTOR = new RegExp([
+  String.raw`^(?&lt;tag&gt;\*|[a-zA-Z][\w-]*)`,
+  String.raw`^#(?&lt;id&gt;[\w-]+)`,
+  String.raw`^\.(?&lt;className&gt;[\w-]+)`,
+  String.raw`^\[(?&lt;attribute&gt;[\w-]+)(?:(?&lt;operator&gt;[~^$*]?=)(?:"(?&lt;quoted&gt;[^"]*)"|'(?&lt;single&gt;[^']*)'|(?&lt;bare&gt;[\w-]+)))?\]`,
+  String.raw`^:(?&lt;state&gt;checked|disabled)`,
+  String.raw`^:not\((?&lt;negated&gt;[^()]+)\)`,
+].join('|'));
+const COMBINATOR = /^\s*(?&lt;child&gt;&gt;)\s*|^\s+(?=[^\s,&gt;])/;
+const ATTRIBUTE_TESTS = {
+  '=': (actual, expected) =&gt; actual === expected,
+  '~=': (actual, expected) =&gt; actual.split(/\s+/).includes(expected),
+  '^=': (actual, expected) =&gt; actual.startsWith(expected),
+  '$=': (actual, expected) =&gt; actual.endsWith(expected),
+  '*=': (actual, expected) =&gt; actual.includes(expected),
+};
+
+function compileSelector(selector) {
+  const alternatives = selector.split(',').map((part) =&gt; compileComplex(part.trim(), selector));
+
+  return (element) =&gt; alternatives.some((matches) =&gt; matches(element));
+}
+
+function compileComplex(complex, whole) {
+  if (!complex) throw new UnsupportedDomFeature(`selector vacío en «${whole}»`);
+
+  const steps = [];
+  let rest = complex;
+  let combinator = null;
+
+  while (rest) {
+    const [compound, remaining] = compileCompound(rest, whole);
+    steps.push({ compound, combinator });
+    rest = remaining;
+
+    if (!rest) break;
+
+    const found = COMBINATOR.exec(rest);
+
+    if (!found) throw new UnsupportedDomFeature(`no entiende el selector «${whole}» a partir de «${rest}»`);
+
+    combinator = found.groups.child ? 'child' : 'descendant';
+    rest = rest.slice(found[0].length);
+  }
+
+  return (element) =&gt; matchSteps(element, steps, steps.length - 1);
+}
+
+function compileCompound(text, whole) {
+  const tests = [];
+  let rest = text;
+
+  for (let found = SIMPLE_SELECTOR.exec(rest); found; found = SIMPLE_SELECTOR.exec(rest)) {
+    if (found.groups.tag &amp;&amp; tests.length) break;
+
+    tests.push(simpleTest(found.groups, whole));
+    rest = rest.slice(found[0].length);
+  }
+
+  if (!tests.length) throw new UnsupportedDomFeature(`no entiende el selector «${whole}» a partir de «${rest}»`);
+
+  return [(element) =&gt; tests.every((test) =&gt; test(element)), rest];
+}
+
+function simpleTest({ tag, id, className, attribute, operator, quoted, single, bare, state, negated }, whole) {
+  if (tag) return (element) =&gt; tag === '*' || element.localName === tag.toLowerCase();
+
+  if (id) return (element) =&gt; element.getAttribute('id') === id;
+
+  if (className) return (element) =&gt; element.classList.contains(className);
+
+  if (state) return (element) =&gt; Boolean(element[state]);
+
+  if (negated) {
+    const [matchesNegated, rest] = compileCompound(negated, whole);
+
+    if (rest) throw new UnsupportedDomFeature(`:not() solo admite un selector simple en «${whole}»`);
+
+    return (element) =&gt; !matchesNegated(element);
+  }
+
+  const expected = quoted ?? single ?? bare;
+
+  return (element) =&gt; element.hasAttribute(attribute)
+    &amp;&amp; (!operator || ATTRIBUTE_TESTS[operator](element.getAttribute(attribute), expected));
+}
+
+function matchSteps(element, steps, index) {
+  const { compound, combinator } = steps[index];
+
+  if (!compound(element)) return false;
+
+  if (index === 0) return true;
+
+  if (combinator === 'child') return isElement(element.parentNode) &amp;&amp; matchSteps(element.parentNode, steps, index - 1);
+
+  for (let ancestor = element.parentNode; isElement(ancestor); ancestor = ancestor.parentNode) {
+    if (matchSteps(ancestor, steps, index - 1)) return true;
+  }
+
+  return false;
+}
+
+const TOKEN = /&lt;!--[\s\S]*?--&gt;|&lt;\/([a-zA-Z][\w-]*)\s*&gt;|&lt;([a-zA-Z][\w-]*)((?:\s+[^\s"'&gt;/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=&lt;&gt;`]+))?)*)\s*\/?&gt;|[^&lt;]+/g;
+const ATTRIBUTE = /([^\s"'&gt;/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=&lt;&gt;`]+)))?/g;
+
+function parseFragment(document, markup) {
+  const fragment = document.createDocumentFragment();
+  const open = [fragment];
+  let consumed = 0;
+
+  for (const token of markup.matchAll(TOKEN)) {
+    if (token.index !== consumed) throw new UnsupportedDomFeature(`HTML que el parser no entiende: «${markup.slice(consumed, token.index + 20)}»`);
+
+    consumed = token.index + token[0].length;
+    const parent = open.at(-1);
+    const container = parent.content ?? parent;
+    const [text, closingTag, openingTag, attributes] = token;
+
+    if (text.startsWith('&lt;!--')) continue;
+
+    if (closingTag) {
+      if (parent.localName !== closingTag.toLowerCase()) throw new UnsupportedDomFeature(`&lt;/${closingTag}&gt; no cierra &lt;${parent.localName ?? 'nada'}&gt;; el parser no corrige HTML roto`);
+
+      open.pop();
+      continue;
+    }
+
+    if (!openingTag) {
+      container.appendChild(document.createTextNode(decodeEntities(text)));
+      continue;
+    }
+
+    const element = document.createElement(openingTag);
+
+    for (const [, name, quoted, single, bare] of attributes.matchAll(ATTRIBUTE)) {
+      element.setAttribute(name, decodeEntities(quoted ?? single ?? bare ?? ''));
+    }
+
+    container.appendChild(element);
+
+    if (VOID_ELEMENTS.has(element.localName)) continue;
+
+    if (text.endsWith('/&gt;')) throw new UnsupportedDomFeature(`&lt;${openingTag}/&gt; no se cierra solo en HTML: escribe &lt;/${openingTag}&gt;`);
+
+    open.push(element);
+  }
+
+  if (consumed !== markup.length) throw new UnsupportedDomFeature(`HTML que el parser no entiende: «${markup.slice(consumed, consumed + 20)}»`);
+
+  if (open.length &gt; 1) throw new UnsupportedDomFeature(`&lt;${open.at(-1).localName}&gt; sin cerrar`);
+
+  return fragment;
+}
+
+function decodeEntities(text) {
+  return text.replace(/&amp;(#x[\da-f]+|#\d+|\w+);/gi, (entity, code) =&gt; {
+    if (code.startsWith('#x') || code.startsWith('#X')) return String.fromCodePoint(Number.parseInt(code.slice(2), 16));
+
+    if (code.startsWith('#')) return String.fromCodePoint(Number(code.slice(1)));
+
+    return ENTITIES[code] ?? entity;
+  });
+}
+
+function serializeNode(node) {
+  if (node.nodeType === TEXT_NODE) return node.data.replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;');
+
+  const attributes = node.getAttributeNames()
+    .map((name) =&gt; ` ${name}="${node.getAttribute(name).replace(/&amp;/g, '&amp;amp;').replace(/"/g, '&amp;quot;')}"`)
+    .join('');
+
+  if (VOID_ELEMENTS.has(node.localName)) return `&lt;${node.localName}${attributes}&gt;`;
+
+  return `&lt;${node.localName}${attributes}&gt;${node.innerHTML}&lt;/${node.localName}&gt;`;
+}
+
+function serializeChildren(node) { return [...node.childNodes].map(serializeNode).join(''); }
+
+function isElement(node) { return node?.nodeType === ELEMENT_NODE; }
+
+export function installDom() {
+  const document = new MiniDocument();
+  const window = new EventTarget();
+  window.document = document;
+  document.defaultView = window;
+  globalThis.document = document;
+  globalThis.window = window;
+
+  return {
+    document,
+    window,
+    html(markup) {
+      const fragment = parseFragment(document, markup.trim());
+      const first = fragment.firstElementChild;
+      document.body.appendChild(fragment);
+
+      return first;
+    },
+  };
+}</code></pre>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Un DOM propio compensa cuando…</h4>
+    <ul>
+      <li>Tu JavaScript toca un subconjunto pequeño y estable del DOM: atributos, eventos, plantillas, formularios</li>
+      <li>La suite tiene muchos ficheros y el arranque de jsdom se multiplica por cada uno</li>
+      <li>Quieres que lo no soportado falle alto en vez de comportarse «casi» como un navegador</li>
+      <li>Puedes contrastarlo de vez en cuando con navegadores reales</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Mejor jsdom, happy-dom o Playwright cuando…</h4>
+    <ul>
+      <li>El código depende de observers, captura o selectores avanzados en muchos sitios</li>
+      <li>Usas librerías de terceros que tocan medio DOM y no controlas qué</li>
+      <li>Lo que importa es layout, CSS o foco: ahí solo sirve un navegador</li>
+      <li>Nadie en el equipo va a mantener el soporte</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El DOM mínimo extiende el <code>EventTarget</code> nativo de Node y solo implementa lo que algún test usa; lo demás falla alto.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>dataset</code> es un <code>Proxy</code> sobre los atributos; las propiedades reflejadas salen de dos tablas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los selectores son una lista blanca compilada con regex que lanza nombrando el selector que no entiende.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La burbuja reutiliza el mismo evento por el camino de padres, con <code>target</code> como propiedad propia y <code>cancelBubble</code> para cortar; la captura se prohíbe.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Fidelidad en lo que engaña: <code>value</code> separado del atributo, listas sin <code>map</code>, <code>close</code> asíncrono, HTML roto rechazado.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Contrástalo con navegadores reales: 16 escenarios idénticos en Chromium, Firefox y WebKit, donde jsdom y happy-dom se apartan en dos y tres.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-logica-pura.html">
+              <small>← Anterior</small>
+              <b>Sacar la lógica del controlador: funciones puras y estado inmutable</b>
+            </a>
+            <a href="tj-montar-controladores.html" class="next">
+              <small>Siguiente →</small>
+              <b>Montar un controlador Stimulus sin Stimulus</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

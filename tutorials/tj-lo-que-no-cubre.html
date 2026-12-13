@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lo que este enfoque no ve: navegador, layout, foco y accesibilidad — MentorAI</title>
+    <meta name="description" content="Los puntos ciegos de testear frontend con node:test y un DOM propio, demostrados con fallos reales, y una matriz para decidir cuándo añadir Playwright, jsdom o Vitest." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Lo que este enfoque no ve: navegador, layout, foco y accesibilidad</h1>
+        <p class="tutorial-hero__lead">
+          Una suite de mil tests en verde y con el trinquete de cobertura en su sitio puede publicar un aviso de stock que no se esconde. No es un fallo de la suite: es lo que esta forma de testear no puede ver. Saber dónde están sus puntos ciegos es lo que te dice qué añadir y qué no.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            31 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#punto-ciego">El precio de no tener navegador</a></li>
+            <li><a href="#aviso-de-stock">Un fallo que la suite no puede ver</a></li>
+            <li><a href="#playwright">Playwright sin renunciar a la suite sin dependencias</a></li>
+            <li><a href="#foco">Foco y teclado</a></li>
+            <li><a href="#accesibilidad">Accesibilidad: lo que una regex no ve</a></li>
+            <li><a href="#otras-herramientas">jsdom, happy-dom y Vitest: cuándo sí</a></li>
+            <li><a href="#matriz">Una matriz para decidir</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con el <a href="tj-cobertura-y-trinquetes.html">trinquete de cobertura</a> la suite ya no puede ir hacia atrás. Toca ser honesto con lo que mide: todo lo que has visto en el curso corre en Node, sin navegador, sobre un DOM hecho a mano. Es rápido y sin dependencias precisamente porque deja fuera muchas cosas. Esta lección las enumera, demuestra tres con fallos reales y te da un criterio para decidir qué herramienta tapa cada hueco.</p>
+
+<h2 id="punto-ciego">
+            El precio de no tener navegador
+            <a href="#punto-ciego" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El <a href="tj-dom-minimo.html">DOM mínimo</a> imita lo que los tests usan y falla alto ante lo demás. El <a href="tj-montar-controladores.html">montador de controladores</a> crea el controlador, le define targets y values y llama a <code>connect</code>, pero no es Stimulus. Cada una de esas decisiones deja algo fuera, a propósito:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Lo que no se ve</th><th>Por qué</th><th>Ejemplo en el panel de la tienda</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>CSS aplicado y layout</td><td>No hay motor de render: <code>hidden</code> es un booleano, no un elemento que desaparece</td><td>El aviso de stock del carrito con <code>hidden</code> que sigue visible por un <code>display: inline-flex</code></td></tr>
+      <tr><td>Enrutado de <code>data-action</code></td><td>El test llama al método; nadie lee el atributo del HTML</td><td>Un <code>data-action="coupon#aply"</code> con una errata: el test del método pasa, el botón no hace nada</td></tr>
+      <tr><td>Callbacks automáticos de Stimulus</td><td>El montador no emula <code>initialize</code>, <code>*ValueChanged</code> ni <code>*TargetConnected</code></td><td>Una fila añadida por <code>fetch</code> que nunca conecta su controlador</td></tr>
+      <tr><td>Foco y teclado</td><td>El foco es asignar <code>activeElement</code>; no hay orden de tabulación ni teclas</td><td>Adónde va el foco al abrir el diálogo y qué hace Escape</td></tr>
+      <tr><td>Accesibilidad</td><td>No hay árbol de accesibilidad: roles, nombres y contraste no existen</td><td>Un botón de icono sin nombre que el lector de pantalla anuncia como «botón»</td></tr>
+      <tr><td>Observers y APIs del navegador</td><td>No hay <code>MutationObserver</code>, <code>IntersectionObserver</code>, red real ni CORS</td><td>El registro perezoso que importa controladores del HTML que llega después</td></tr>
+      <tr><td>El motor JavaScript del cliente</td><td>Los tests corren en el V8 de Node 26, no en el Safari 15.4 del listón</td><td>Una sintaxis nueva que Node entiende y Safari no</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La última fila ya la tapaste a medias con el <a href="tj-tests-de-arquitectura.html">test del listón de navegador</a>, y la de <code>data-action</code> la vigila el contrato de registros de ese mismo capítulo, que lee los descriptores de las plantillas como texto y comprueba que el identificador esté registrado y el método exista. El resto necesita un navegador de verdad. La cuestión no es si añadirlo, sino cuánto, y para qué.</p>
+
+<h2 id="aviso-de-stock">
+            Un fallo que la suite no puede ver
+            <a href="#aviso-de-stock" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El aviso de stock del carrito se esconde cuando hay unidades de sobra. Su controlador es pequeño, y su test, montado sobre el DOM mínimo, rápido y correcto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/stock/stock_badge_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { StockLevel, stockLevel } from './stock_level.js';
+
+const { Controller } = window.Stimulus;
+
+export default class StockBadgeController extends Controller {
+  static targets = ['message'];
+  static values = { units: Number, lowThreshold: { type: Number, default: 3 } };
+
+  connect() {
+    const level = stockLevel(this.unitsValue, this.lowThresholdValue);
+    this.messageTarget.hidden = level === StockLevel.OK;
+    this.messageTarget.textContent = level === StockLevel.OUT ? 'Sin stock' : `Quedan ${this.unitsValue} unidades`;
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/features/stock/stock_badge_controller.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { mount } from '../../support/mini-stimulus.mjs';
+
+const { html } = installDom();
+window.Stimulus = { Controller: class {} };
+const { default: StockBadgeController } = await import('#app/features/stock/stock_badge_controller.js');
+
+function setup({ units }) {
+  const element = html(`
+    &lt;p data-controller="stock-badge" data-stock-badge-units-value="${units}"&gt;
+      &lt;span data-stock-badge-target="message" hidden&gt;&lt;/span&gt;
+    &lt;/p&gt;`);
+  mount(StockBadgeController, 'stock-badge', element);
+  return element.querySelector('[data-stock-badge-target="message"]');
+}
+
+test('con stock bajo enseña cuántas unidades quedan', () =&gt; {
+  const message = setup({ units: 3 });
+  assert.equal(message.hidden, false);
+  assert.equal(message.textContent, 'Quedan 3 unidades');
+});
+
+test('sin stock lo dice', () =&gt; {
+  assert.equal(setup({ units: 0 }).textContent, 'Sin stock');
+});
+
+test('con stock de sobra el aviso sigue escondido', () =&gt; {
+  assert.equal(setup({ units: 40 }).hidden, true);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/features/stock/stock_badge_controller.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ con stock bajo enseña cuántas unidades quedan (3.660391ms)
+✔ sin stock lo dice (2.520928ms)
+✔ con stock de sobra el aviso sigue escondido (0.309501ms)</code></pre>
+</div>
+<p>Y entonces alguien maqueta el aviso para alinear el icono con el texto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">css · assets/css/cart.css</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">.stock-badge__message {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: #8a4b00;
+}</code></pre>
+</div>
+<p>El atributo <code>hidden</code> del navegador es, en realidad, una regla de la hoja de estilos por defecto: <code>display: none</code>. Cualquier regla del autor que fije <code>display</code> en ese elemento le gana. El controlador sigue poniendo <code>hidden = true</code>, el test sigue en verde y el aviso «Quedan 40 unidades» se ve en todos los carritos. Ningún test que corra en Node puede ver esto, porque en Node no hay cascada.</p>
+<p>Un test en navegador real sí. Este carga la página del carrito con Stimulus de verdad (su build UMD), el CSS de verdad y el controlador de verdad, y pregunta lo único que importa al usuario: si el aviso se ve.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · e2e/cart.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+  &lt;meta charset="utf-8"&gt;
+  &lt;title&gt;Carrito&lt;/title&gt;
+  &lt;link rel="stylesheet" href="/assets/css/cart.css"&gt;
+  &lt;script src="/vendor/stimulus.umd.js"&gt;&lt;/script&gt;
+  &lt;script type="module"&gt;
+    import StockBadgeController from '/assets/js/features/stock/stock_badge_controller.js';
+
+    window.application = window.Stimulus.Application.start();
+    window.application.register('stock-badge', StockBadgeController);
+  &lt;/script&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;p data-controller="stock-badge" data-stock-badge-units-value="40"&gt;
+    &lt;span class="stock-badge__message" data-stock-badge-target="message" hidden&gt;&lt;/span&gt;
+  &lt;/p&gt;
+  &lt;button type="button" class="cart__remove" data-sku="TAZA-01" aria-label="Quitar la taza del carrito"&gt;
+    &lt;svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"&gt;&lt;path d="M6 6l12 12M18 6L6 18"/&gt;&lt;/svg&gt;
+  &lt;/button&gt;
+  &lt;dialog id="confirm-dialog" aria-labelledby="confirm-dialog-message"&gt;
+    &lt;form method="dialog"&gt;
+      &lt;p id="confirm-dialog-message" data-dialog-message&gt;&lt;/p&gt;
+      &lt;button type="submit" value="cancel" data-dialog-cancel autofocus&gt;Volver&lt;/button&gt;
+      &lt;button type="submit" value="confirm" data-dialog-accept&gt;Aceptar&lt;/button&gt;
+    &lt;/form&gt;
+  &lt;/dialog&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · e2e/cart.e2e.test.mjs (el aviso de stock)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { AxeBuilder } from '@axe-core/playwright';
+import { chromium } from 'playwright';
+import { startServer } from './static_server.mjs';
+
+let browser;
+let server;
+
+before(async () =&gt; {
+  server = await startServer();
+  browser = await chromium.launch();
+});
+
+after(async () =&gt; {
+  await browser?.close();
+  server?.close();
+});
+
+async function openCart() {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`${server.url}/cart`);
+  await page.waitForFunction(() =&gt; window.application?.controllers.length === 1);
+  return page;
+}
+
+test('con stock de sobra el aviso no se ve', async () =&gt; {
+  const page = await openCart();
+  const message = page.locator('[data-stock-badge-target="message"]');
+  assert.equal(await message.getAttribute('hidden'), '');
+  assert.equal(await message.isVisible(), false);
+  await page.context().close();
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm test en e2e/, con el CSS de arriba</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ con stock de sobra el aviso no se ve (178.935191ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  true !== false</code></pre>
+</div>
+<p>La primera aserción pasa (el atributo está) y la segunda falla (el elemento se ve). Ese par de líneas es el resumen de la lección: el DOM dice una cosa y la pantalla otra. El arreglo es una regla en la hoja:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">css · assets/css/cart.css (añadido)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">.stock-badge__message[hidden] {
+  display: none;
+}</code></pre>
+</div>
+<p>Fíjate también en las cifras: 0,3 ms el test unitario, entre 180 y 250 ms el de navegador, sin contar el arranque de Chromium en el <code>before</code>. No es un defecto de Playwright: es abrir un contexto, cargar una página y esperar a Stimulus. Por eso los tests de navegador son pocos y eligen lo que solo ellos ven.</p>
+
+<h2 id="playwright">
+            Playwright sin renunciar a la suite sin dependencias
+            <a href="#playwright" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La suite principal no tiene <code>node_modules</code>, y no tiene por qué empezar a tenerlos. Los tests de navegador viven en su propia carpeta con su propio <code>package.json</code>, y es ahí donde se instalan Playwright, Stimulus (para cargar su UMD) y axe:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · e2e/package.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"*.e2e.test.mjs\""
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@hotwired/stimulus": "^3.2.2",
+    "playwright": "^1.65.1"
+  }
+}</code></pre>
+</div>
+<p>Se pueden correr con el runner de Playwright, <code>@playwright/test</code>, que es lo habitual y lo que cuenta <a href="tests-e2e-playwright.html">tests end-to-end con Playwright</a>: localizadores, esperas, datos, CI. Aquí se usa la librería <code>playwright</code> desde <code>node:test</code> para que veas que no hace falta otro runner para empezar. Dos detalles de la implementación:</p>
+<ul>
+  <li><strong>Un servidor estático de veinte líneas</strong> con <code>node:http</code> sirve el código de la tienda tal cual, sin build, en un puerto libre. Los módulos ES no cargan desde <code>file://</code>: Chromium bloquea el import por CORS (origen <code>null</code>), así que hace falta HTTP.</li>
+  <li><strong>Aquí sí hay hooks.</strong> El curso prefiere <code>setup()</code> a <code>beforeEach</code> (lo viste en <a href="tj-organizar-la-suite.html">organizar la suite</a>), pero arrancar un navegador por test cuesta segundos. Un recurso caro y compartido es el caso de uso de <code>before</code> y <code>after</code>. El aislamiento entre tests lo da un contexto nuevo por test (<code>browser.newContext()</code>), que es barato.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · e2e/static_server.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SHOP_ROOT = new URL('../', import.meta.url);
+const ALIASES = {
+  '/vendor/stimulus.umd.js': 'e2e/node_modules/@hotwired/stimulus/dist/stimulus.umd.js',
+  '/cart': 'e2e/cart.html',
+};
+const CONTENT_TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+
+export async function startServer() {
+  const server = createServer(async (request, response) =&gt; {
+    const relativePath = ALIASES[request.url] ?? request.url.slice(1);
+    try {
+      const body = await readFile(fileURLToPath(new URL(relativePath, SHOP_ROOT)));
+      response.writeHead(200, { 'Content-Type': CONTENT_TYPES[extname(relativePath)] ?? 'text/plain' });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) =&gt; server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () =&gt; server.close() };
+}</code></pre>
+</div>
+<p>Para ejecutarlo sin instalar navegadores en tu máquina, usa la imagen oficial de Playwright en la misma versión que el paquete:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · tests de navegador en Docker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app/e2e \
+  mcr.microsoft.com/playwright:v1.65.1-noble npm test</code></pre>
+</div>
+
+<h2 id="foco">
+            Foco y teclado
+            <a href="#foco" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El diálogo «¿Cancelar el pedido #1042?» es una acción destructiva. Dos cosas importan al usuario de teclado: que al abrirse el foco caiga en «Volver», no en «Cancelar el pedido», y que Escape lo cierre sin cancelar nada. En el DOM mínimo, <code>showModal()</code> pone <code>open</code> y poco más: ni mueve el foco al botón con <code>autofocus</code> ni hay teclado que pulse Escape; las dos cosas las implementa el navegador. Así que se prueban en el navegador:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · e2e/cart.e2e.test.mjs (el diálogo)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('el diálogo de cancelar enfoca «Volver» y Escape lo cierra sin confirmar', async () =&gt; {
+  const page = await openCart();
+  const answer = page.evaluate(async () =&gt; {
+    const { confirmDialog } = await import('/assets/js/core/confirm_dialog.js');
+    const dialog = document.getElementById('confirm-dialog');
+    return confirmDialog(dialog, '¿Cancelar el pedido #1042?', { acceptLabel: 'Cancelar el pedido' });
+  });
+  await page.getByRole('dialog', { name: '¿Cancelar el pedido #1042?' }).waitFor();
+  assert.equal(await page.evaluate(() =&gt; document.activeElement.textContent), 'Volver');
+  await page.keyboard.press('Escape');
+  assert.equal(await answer, false);
+  await page.context().close();
+});</code></pre>
+</div>
+<p>El test importa en la página el <code>confirmDialog</code> real de <code>core/confirm_dialog.js</code> y lo llama con el mensaje y la etiqueta de la tienda, espera al diálogo por su rol y su nombre accesible (que de paso comprueba que el <code>aria-labelledby</code> funciona), mira dónde está el foco, pulsa Escape y espera a que la promesa responda <code>false</code>. El marcado del diálogo es el mismo de las plantillas del panel, con <code>type="submit"</code> explícito en los dos botones para cumplir el contrato de plantillas. La pieza de lógica que decide qué hacer con la respuesta sigue probándose en Node, con un doble que contesta, como en <a href="tj-dobles-a-mano.html">dobles a mano</a>. El navegador solo prueba lo que es del navegador.</p>
+
+<h2 id="accesibilidad">
+            Accesibilidad: lo que una regex no ve
+            <a href="#accesibilidad" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El contrato de plantillas de los tests de arquitectura comprueba que cada <code>&lt;dialog&gt;</code> tiene nombre. Es útil y barato, pero solo ve lo que alguien pensó en buscar. El botón para quitar un producto del carrito es un icono:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · el botón de quitar, primera versión</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;button type="button" class="cart__remove" data-sku="TAZA-01"&gt;
+  &lt;svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"&gt;&lt;path d="M6 6l12 12M18 6L6 18"/&gt;&lt;/svg&gt;
+&lt;/button&gt;</code></pre>
+</div>
+<p>Para un lector de pantalla es «botón», sin más. axe-core, un motor de reglas de accesibilidad muy extendido, lo detecta analizando la página ya pintada, con el árbol de accesibilidad que calcula el navegador:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · e2e/cart.e2e.test.mjs (axe)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">test('el carrito no tiene infracciones de accesibilidad WCAG A y AA', async () =&gt; {
+  const page = await openCart();
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  assert.deepEqual(violations.map(({ id, nodes }) =&gt; `${id}: ${nodes.map(({ target }) =&gt; target.join(' ')).join(', ')}`), []);
+  await page.context().close();
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✖ el carrito no tiene infracciones de accesibilidad WCAG A y AA (398.562807ms)
+  + [
+  +   'button-name: .cart__remove'
+  + ]</code></pre>
+</div>
+<p>Con <code>aria-label="Quitar la taza del carrito"</code> en el botón, pasa. Es la misma forma que los tests de arquitectura (lista de violaciones contra una lista vacía), ahora con datos del navegador. Un análisis automático encuentra una parte de los problemas de accesibilidad (nombres, roles, contraste, atributos ARIA mal puestos), no todos: que el orden de lectura tenga sentido o que un mensaje se entienda sigue necesitando a una persona con un lector de pantalla.</p>
+
+<h2 id="otras-herramientas">
+            jsdom, happy-dom y Vitest: cuándo sí
+            <a href="#otras-herramientas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Entre el DOM mínimo y el navegador real hay un escalón intermedio: un DOM completo implementado en JavaScript. jsdom implementa buena parte de los estándares web; happy-dom es otra implementación, que se presenta como un navegador sin interfaz gráfica. Lo que te dan es el DOM entero sin escribirlo: un parser de HTML de verdad, selectores completos, eventos con fase de captura, <code>MutationObserver</code>.</p>
+<p>Y algo más de lo que parece: los dos aplican la hoja de estilos del documento en <code>getComputedStyle</code>, no solo el atributo <code>style</code>. Con el CSS del carrito metido en un <code>&lt;style&gt;</code>, jsdom 31.2.0 y happy-dom 21.0.4 devuelven <code>inline-flex</code> para el aviso con <code>hidden</code>, así que un test que pregunte por el estilo calculado vería el fallo de antes. Sin la hoja difieren: jsdom aplica la regla del navegador y da <code>none</code>, happy-dom da una cadena vacía. Lo que no tienen ninguno es layout: <code>getBoundingClientRect()</code> devuelve un ancho de 0 en los tres casos, de modo que «se ve», «cabe» o «tapa a otro» siguen siendo preguntas para un navegador.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node style_probe.mjs (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">hoja en &lt;style&gt;: jsdom inline-flex | happy-dom inline-flex
+sin hoja: jsdom none | happy-dom
+estilo en línea: jsdom inline-flex | happy-dom inline-flex</code></pre>
+</div>
+<p>Vitest es un runner completo (modo vigilancia con interfaz, cobertura, mocks de módulos) que puede usar jsdom o happy-dom como entorno, y tiene un modo navegador que ejecuta los tests dentro de Chromium vía Playwright. Lo que cuesta es lo que este curso evitaba: dependencias que actualizar, configuración y, normalmente, el ecosistema de Vite alrededor.</p>
+<p>Reglas para decidir sin dogma:</p>
+<ul>
+  <li><strong>Si tu DOM mínimo crece</strong> hasta reimplementar medio estándar (un parser que cierre etiquetas, captura, observers), deja de ser mínimo: jsdom ya existe y está probado por miles de proyectos.</li>
+  <li><strong>Si una librería de terceros toca el DOM a fondo</strong> (un editor, un selector de fechas), el DOM mínimo nunca tendrá todo lo que usa. Un DOM completo o el navegador.</li>
+  <li><strong>Si el proyecto ya tiene build con Vite</strong>, Vitest encaja sin coste extra y la premisa de «sin dependencias» ya no se cumple de todos modos.</li>
+</ul>
+
+<h2 id="matriz">
+            Una matriz para decidir
+            <a href="#matriz" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Quieres comprobar…</th><th>Herramienta</th><th>Coste por test medido en el laboratorio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Reglas de negocio: total del carrito, filtros, ordenación</td><td>Funciones puras con <code>node:test</code></td><td>Décimas de milisegundo</td></tr>
+      <tr><td>Que un controlador pinte, pida y emita lo que toca</td><td>DOM mínimo y montador, en <code>node:test</code></td><td>Décimas de milisegundo</td></tr>
+      <tr><td>Capas, registros, contratos de plantilla, listón</td><td>Tests que leen ficheros</td><td>Milisegundos</td></tr>
+      <tr><td>Una librería de DOM de terceros, HTML mal formado, observers</td><td>jsdom o happy-dom (en <code>node:test</code> o Vitest)</td><td>Milisegundos por documento (3 ms happy-dom, 6 ms jsdom), más el pago único de cargar la librería en cada fichero, que mide <a href="tj-por-que-sin-build.html">por qué sin build</a></td></tr>
+      <tr><td>Que se vea o no, layout, CSS, foco, teclado</td><td>Playwright contra la página</td><td>Cientos de milisegundos</td></tr>
+      <tr><td>Accesibilidad automática</td><td>axe-core con Playwright</td><td>Cientos de milisegundos</td></tr>
+      <tr><td>El flujo completo con servidor, sesión y base de datos</td><td>E2E con Playwright contra la app desplegada en local</td><td>Segundos (no medido aquí)</td></tr>
+      <tr><td>Orden de lectura, comprensión, experiencia con lector de pantalla</td><td>Una persona</td><td>Minutos, y no se automatiza</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Es la <a href="tipos-de-test.html">pirámide de tests</a> aplicada al frontend sin build: ancha en funciones puras y en controladores montados, con un piso fino de tests que leen ficheros y una punta de navegador que solo cubre lo que de verdad es del navegador. El reparto del backoffice real del que salen estas ideas (431 ficheros puros, 330 de controladores montados, 160 que leen ficheros) no tiene punta. Esa es su deuda, y este capítulo es el plan para pagarla sin tirar lo demás.</p>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas al tapar los huecos</p>
+    <ul>
+  <li><strong>Afirmar el atributo en vez del efecto.</strong> <code>getAttribute('hidden')</code> en Playwright repite el test unitario. En el navegador pregunta lo que ve el usuario: <code>isVisible()</code>, el foco, el rol.</li>
+  <li><strong>Mover tests unitarios al navegador «para estar seguros».</strong> La suite pasa de segundos a minutos y nadie la ejecuta antes de subir. Al navegador solo va lo que no se puede ver sin él.</li>
+  <li><strong>Un navegador por test.</strong> Arráncalo una vez con <code>before</code> y aísla cada test con un contexto nuevo.</li>
+  <li><strong>Dar por accesible lo que axe aprueba.</strong> El análisis automático encuentra una parte; el resto lo encuentra una persona.</li>
+  <li><strong>Meter Playwright en el <code>package.json</code> de la suite principal.</strong> La suite sin dependencias deja de serlo por una carpeta que la mayoría de ejecuciones no necesita.</li>
+  <li><strong>Versiones desacompasadas.</strong> La imagen de Docker de Playwright y el paquete <code>playwright</code> deben ser la misma versión. Con <code>playwright</code> 1.66.0 dentro de la imagen 1.65.1, <code>chromium.launch()</code> falla con «Executable doesn't exist» y un aviso de que actualices la imagen.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Ejecutado con Node 26.15.0 para la suite y con la imagen <code>mcr.microsoft.com/playwright:v1.65.1-noble</code> (Chromium 159), <code>playwright</code> 1.65.1, <code>@hotwired/stimulus</code> 3.2.2 y <code>@axe-core/playwright</code> 4.14.1. Al escribir esto, npm ofrece <code>playwright</code> 1.66.0, Vitest 5.1.2, jsdom 31.2.0 y happy-dom 21.0.4.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Añade tests de navegador cuando…</h4>
+    <ul>
+      <li>Un fallo llegó a producción con la suite en verde porque dependía del CSS, del foco o del teclado</li>
+      <li>Una pantalla tiene un flujo crítico (cancelar un pedido, pagar) que se rompe si falla la unión de piezas</li>
+      <li>Necesitas una red mínima de accesibilidad automática en las pantallas principales</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No los añadas para…</h4>
+    <ul>
+      <li>Probar reglas de negocio: una función pura las prueba mil veces más rápido</li>
+      <li>Cubrir todos los estados de un controlador: eso es trabajo del DOM mínimo</li>
+      <li>Sustituir la suite sin dependencias: se suman, no se reemplazan</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Sin navegador no hay cascada, layout, foco, teclado, árbol de accesibilidad, observers ni el motor JavaScript del cliente.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>hidden = true</code> no garantiza que no se vea: una regla con <code>display</code> le gana, y solo un navegador real lo detecta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los tests de navegador viven aparte, con su <code>package.json</code>, para que la suite principal siga sin dependencias.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En el navegador se afirma el efecto (<code>isVisible()</code>, el foco, el rol con su nombre), no el atributo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>axe-core con Playwright encuentra problemas de accesibilidad automáticos; el resto necesita una persona.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>jsdom, happy-dom y Vitest tienen su sitio: cuando el DOM mínimo crece demasiado, cuando una librería de terceros toca el DOM o cuando ya hay build con Vite.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-cobertura-y-trinquetes.html">
+              <small>← Anterior</small>
+              <b>Cobertura y trinquetes: que la suite no pueda ir hacia atrás</b>
+            </a>
+            <a href="tj-typescript.html" class="next">
+              <small>Siguiente →</small>
+              <b>Lo mismo en TypeScript: type stripping, tsc como gate y dobles tipados</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

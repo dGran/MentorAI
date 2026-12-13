@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lo mismo en TypeScript: type stripping, tsc como gate y dobles tipados — MentorAI</title>
+    <meta name="description" content="Node 26 ejecuta TypeScript sin build quitando los tipos. Qué sintaxis no admite, cómo configurar tsc --noEmit con erasableSyntaxOnly como gate, tipar los dobles y el mini DOM, y cuándo compensa Vitest." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tests de JavaScript</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Lo mismo en TypeScript: type stripping, tsc como gate y dobles tipados</h1>
+        <p class="tutorial-hero__lead">
+          Node ya ejecuta ficheros .ts sin flags ni dependencias: borra los tipos y corre lo que queda. Eso permite escribir la suite del curso en TypeScript sin build, siempre que respetes dos reglas. Node no comprueba tipos (eso lo hace tsc) y no admite la sintaxis de TypeScript que genera código.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            35 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tests de JavaScript
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#type-stripping">Node ejecuta TypeScript borrando los tipos</a></li>
+            <li><a href="#sintaxis">La sintaxis que no se puede borrar</a></li>
+            <li><a href="#tsc">tsc --noEmit como gate</a></li>
+            <li><a href="#dobles">Tipar los dobles y el mini DOM</a></li>
+            <li><a href="#controladores">Controladores Stimulus en TypeScript</a></li>
+            <li><a href="#navegador">Y el navegador, ¿qué ejecuta?</a></li>
+            <li><a href="#vitest">Cuándo Vitest es mejor opción</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Has visto qué tapa y qué no tapa la suite en <a href="tj-lo-que-no-cubre.html">lo que este enfoque no ve</a>. Queda la pregunta que hace todo equipo con TypeScript: ¿se puede hacer lo mismo sin Vitest ni ts-node? Con Node 26, sí. Esta lección rehace una parte del panel de la tienda en TypeScript (el carrito con cupones y la capa de peticiones) y cierra el curso.</p>
+
+<h2 id="type-stripping">
+            Node ejecuta TypeScript borrando los tipos
+            <a href="#type-stripping" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Node 26 trae el <em>type stripping</em> activado por defecto. Al cargar un <code>.ts</code>, sustituye las anotaciones de tipo por espacios y ejecuta el JavaScript que queda. No hay transpilación, ni caché, ni fichero de configuración que leer:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · comprobarlo en tu Node</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm node:lts-bookworm-slim node -p "process.versions.node + ' ' + process.features.typescript"</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">26.15.0 strip</code></pre>
+</div>
+<p>Tres consecuencias que importan para la suite:</p>
+<ul>
+  <li><strong><code>node --test</code> encuentra los <code>.test.ts</code> solo.</strong> Sin argumentos, el patrón por defecto ya incluye los ficheros de test con extensión TypeScript. Lo explícito sigue siendo mejor en el script: <code>node --test "test/**/*.test.ts"</code>.</li>
+  <li><strong>Las posiciones no cambian.</strong> Como los tipos se sustituyen por espacios, las líneas de los errores y las del informe de cobertura coinciden con tu fichero. <code>--experimental-test-coverage</code> funciona igual que en <a href="tj-cobertura-y-trinquetes.html">cobertura y trinquetes</a>: en el laboratorio marcó como sin cubrir las líneas 41-42 y 49 de <code>coupon.ts</code>: el carrito por debajo del mínimo del cupón y el cupón de importe fijo, que ningún test pide.</li>
+  <li><strong>Node no comprueba tipos.</strong> Un test que pasa un <code>string</code> donde va un <code>number</code> se ejecuta tan tranquilo. Para eso está <code>tsc</code>, más abajo.</li>
+</ul>
+<p>Con <code>--no-strip-types</code> se desactiva y vuelves al error de siempre, <code>ERR_UNKNOWN_FILE_EXTENSION</code>. Y los <code>.ts</code> de dentro de <code>node_modules</code> no se procesan: un paquete que publique TypeScript sin compilar falla con <code>ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING</code>.</p>
+
+<h2 id="sintaxis">
+            La sintaxis que no se puede borrar
+            <a href="#sintaxis" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Borrar tipos solo funciona si al borrarlos queda JavaScript válido. Casi todo TypeScript cumple eso: anotaciones, interfaces, <code>type</code>, genéricos, <code>as</code>, <code>satisfies</code>, <code>declare</code>. Tres construcciones no, porque <strong>generan código</strong>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salidas reales de Node 26.15.0 (recortadas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">enum OrderStatus { Pending = 'pending', Shipped = 'shipped' }
+SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript enum is not supported in strip-only mode
+
+namespace Shipping { export const FREE_FROM = 50; }
+SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript namespace declaration is not supported in strip-only mode
+
+constructor(private readonly threshold: number) {}
+SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript parameter property is not supported in strip-only mode</code></pre>
+</div>
+<p>Un <code>enum</code> se compila a un objeto; un <code>namespace</code>, a una función que lo rellena; una <em>parameter property</em>, a una asignación en el constructor. Borrar no basta para ninguno. Las alternativas son JavaScript de toda la vida: un objeto congelado con <code>as const</code> y un tipo derivado en lugar del enum, módulos en lugar de namespaces, y el campo declarado y asignado a mano en lugar de la parameter property. Un <code>declare namespace</code>, en cambio, sí funciona: es solo un tipo.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · el estado del pedido sin enum</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">export const ORDER_STATUS = Object.freeze({ PENDING: 'pending', SHIPPED: 'shipped', CANCELLED: 'cancelled' } as const);
+
+export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];</code></pre>
+</div>
+<p>Y hay dos reglas de módulos que no son de sintaxis, pero muerden igual:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salidas reales (recortadas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">import { Cart } from '../assets/js/features/cart/coupon.ts';
+SyntaxError: The requested module '../assets/js/features/cart/coupon.ts' does not provide an export named 'Cart'
+
+import { applyCoupon } from '../assets/js/features/cart/coupon';
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/app/assets/js/features/cart/coupon' imported from /app/probes/import_no_ext.ts</code></pre>
+</div>
+<p>La primera: <code>Cart</code> es una interfaz. Al borrar tipos desaparece del módulo exportador, pero el <code>import { Cart }</code> se queda, porque Node no sabe que era un tipo. Los tipos se importan con <code>import type</code>. La segunda: Node resuelve los imports relativos como en cualquier módulo ES, con la extensión completa. Se escribe <code>./coupon.ts</code>, tal cual está en disco.</p>
+<p>Node tampoco lee <code>tsconfig.json</code>: ni sus <code>paths</code> (un <code>import '@cart/coupon.ts'</code> con alias de tsconfig da <code>ERR_MODULE_NOT_FOUND</code>), ni su <code>target</code>. Los alias que funcionan son los <em>subpath imports</em> de <code>package.json</code> que ya usaba la suite en JavaScript, porque esos los resuelve Node. El alias es el mismo, <code>#app/*</code> hacia <code>./assets/js/*</code>; lo único que cambia es que los ficheros a los que apunta terminan en <code>.ts</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · package.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./assets/js/*"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}</code></pre>
+</div>
+
+<h2 id="tsc">
+            tsc --noEmit como gate
+            <a href="#tsc" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Si Node no comprueba tipos, alguien tiene que hacerlo. <code>tsc --noEmit</code> analiza el proyecto sin generar nada, y con las opciones adecuadas convierte en errores de compilación todo lo de la sección anterior:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · tsconfig.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["assets/js", "test"]
+}</code></pre>
+</div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Qué vigila</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>erasableSyntaxOnly</code></td><td>Prohíbe enums, namespaces con código y parameter properties: lo que Node no puede borrar</td></tr>
+      <tr><td><code>verbatimModuleSyntax</code></td><td>Obliga a <code>import type</code> para lo que solo es tipo, porque el import se queda tal cual</td></tr>
+      <tr><td><code>allowImportingTsExtensions</code></td><td>Permite escribir <code>./coupon.ts</code>, que es lo que Node necesita. Exige <code>noEmit</code></td></tr>
+      <tr><td><code>module: nodenext</code></td><td>Resuelve como Node: extensiones obligatorias y <code>imports</code> de <code>package.json</code></td></tr>
+      <tr><td><code>lib: ["es2022", "dom"]</code> y <code>types: ["node"]</code></td><td>Tipos del navegador para el código de producción y de Node para los tests</td></tr>
+      <tr><td><code>noUncheckedIndexedAccess</code></td><td><code>orders[0]</code> es <code>OrderRow | undefined</code>: obliga a contar con el array vacío</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Con este tsconfig, los cinco ejemplos que Node rechazaba en tiempo de ejecución salen como errores antes de ejecutar nada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · tsc --noEmit sobre los ejemplos (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">probes/enum.ts(1,6): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+probes/import_no_ext.ts(1,29): error TS2835: Relative import paths need explicit file extensions in ECMAScript imports when '--moduleResolution' is 'node16' or 'nodenext'. Did you mean '../assets/js/features/cart/coupon.js'?
+probes/import_type_wrong.ts(1,10): error TS1484: 'Cart' is a type and must be imported using a type-only import when 'verbatimModuleSyntax' is enabled.
+probes/namespace.ts(1,11): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.
+probes/parameter_properties.ts(2,15): error TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled.</code></pre>
+</div>
+<p>Ojo con la sugerencia de TS2835: propone <code>.js</code> porque es lo que esperaría un proyecto que compila. Aquí Node ejecuta los <code>.ts</code> directamente, así que la extensión correcta es <code>.ts</code>.</p>
+<p>El gate es un script más (<code>npm run typecheck</code>) y un paso más en CI, antes o después de los tests. Son independientes: los tests no necesitan <code>tsc</code> para correr y <code>tsc</code> no ejecuta nada. Eso sí, la suite deja de tener cero dependencias: <code>typescript</code> y <code>@types/node</code> entran como <code>devDependencies</code>, solo para el gate. El mismo papel que hace <a href="pm-phpstan.html">PHPStan</a> en PHP: un análisis estático que corre aparte y bloquea el merge.</p>
+
+<h2 id="dobles">
+            Tipar los dobles y el mini DOM
+            <a href="#dobles" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los dobles a mano de <a href="tj-dobles-a-mano.html">dobles a mano</a> ganan mucho con tipos. El <code>fakeFetch</code> es el mismo de la suite en JavaScript, con la misma API (rutas <code>[patrón, respuesta]</code>, el array de llamadas con su <code>restore()</code> y el error «fetch sin respuesta para…» cuando nada encaja), ahora con tipos: se asigna a <code>globalThis.fetch</code>, así que tsc comprueba que encaja con la firma real, y cada llamada registrada tiene forma conocida. En vez de imitar <code>Response</code>, devuelve una de verdad con <code>Response.json</code>, que Node trae de serie:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · test/support/fake-fetch.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">const BASE_URL = 'http://tienda.test';
+
+export interface FetchCall {
+  readonly url: string;
+  readonly path: string;
+  readonly method: string;
+  readonly params: Readonly&lt;Record&lt;string, string&gt;&gt;;
+  readonly headers: HeadersInit;
+}
+
+export interface FakeReply {
+  readonly status?: number;
+  readonly json?: unknown;
+  readonly text?: string | null;
+}
+
+type Pattern = string | RegExp | ((call: FetchCall) =&gt; boolean);
+type Reply = FakeReply | ((call: FetchCall) =&gt; FakeReply | Promise&lt;FakeReply&gt;);
+export type Route = readonly [pattern: Pattern, reply: Reply];
+
+export interface FetchCalls extends Array&lt;FetchCall&gt; {
+  restore(): void;
+}
+
+function paramsOf(url: URL, body: RequestInit['body']): Record&lt;string, string&gt; {
+  const fromBody = body instanceof URLSearchParams || body instanceof FormData ? [...body.entries()] : [];
+  return Object.fromEntries([...url.searchParams.entries(), ...fromBody].map(([name, value]) =&gt; [name, String(value)]));
+}
+
+function isMatch(pattern: Pattern, call: FetchCall): boolean {
+  if (typeof pattern === 'string') return pattern === `${call.method} ${call.path}`;
+  if (pattern instanceof RegExp) return pattern.test(`${call.method} ${call.url}`);
+  return pattern(call);
+}
+
+function toResponse({ status = 200, json, text = null }: FakeReply): Response {
+  if (json === undefined) return new Response(text, { status });
+
+  return Response.json(json, { status });
+}
+
+export function fakeFetch(routes: readonly Route[]): FetchCalls {
+  const calls: FetchCall[] = [];
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async (input: string | URL | Request, { method = 'GET', body = null, headers = {} }: RequestInit = {}) =&gt; {
+    const url = new URL(String(input), BASE_URL);
+    const call: FetchCall = { url: url.pathname + url.search, path: url.pathname, method, params: paramsOf(url, body), headers };
+    calls.push(call);
+    const route = routes.find(([pattern]) =&gt; isMatch(pattern, call));
+
+    if (!route) throw new Error(`fetch sin respuesta para ${method} ${call.url}`);
+
+    const [, reply] = route;
+    return toResponse(typeof reply === 'function' ? await reply(call) : reply);
+  };
+
+  return Object.assign(calls, { restore: () =&gt; { globalThis.fetch = originalFetch; } });
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · assets/js/core/request.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">export async function request&lt;Body&gt;(url: string, params: Record&lt;string, string&gt; = {}): Promise&lt;Body&gt; {
+  const query = Object.keys(params).length &gt; 0 ? `?${new URLSearchParams(params)}` : '';
+  const response = await fetch(`${url}${query}`, { headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} en ${url}`);
+  }
+  return (await response.json()) as Body;
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · test/core/request.test.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from '#app/core/request.ts';
+import { fakeFetch } from '../support/fake-fetch.ts';
+
+interface OrderRow {
+  readonly id: number;
+  readonly status: string;
+}
+
+test('los filtros viajan en la query y la respuesta llega tipada', async (t) =&gt; {
+  const calls = fakeFetch([['GET /admin/orders.json', { json: [{ id: 1042, status: 'pending' }] }]]);
+  t.after(calls.restore);
+  const orders = await request&lt;OrderRow[]&gt;('/admin/orders.json', { status: 'pending' });
+  assert.deepEqual(calls[0]?.params, { status: 'pending' });
+  assert.equal(orders[0]?.id, 1042);
+});
+
+test('un estado HTTP de error se convierte en excepción con la URL', async (t) =&gt; {
+  const calls = fakeFetch([['GET /admin/orders.json', { status: 503, json: { message: 'caído' } }]]);
+  t.after(calls.restore);
+  await assert.rejects(request('/admin/orders.json'), /HTTP 503 en \/admin\/orders\.json/);
+});</code></pre>
+</div>
+<p>El <code>orders[0]?.id</code> no es estilo: con <code>noUncheckedIndexedAccess</code>, sin la interrogación tsc protesta, porque el array podría venir vacío.</p>
+<p>El <a href="tj-dom-minimo.html">DOM mínimo</a> se tipa de otra forma. No se reescribe en TypeScript: la suite usa una copia tal cual de <code>mini-dom.mjs</code> y, a su lado, una declaración <code>mini-dom.d.mts</code> que tsc lee en lugar del JavaScript. Decir que <code>installDom()</code> devuelve un <code>Document</code> sería mentir, porque implementa una parte. Lo honesto es declarar qué parte con <code>Pick</code> de los tipos reales del DOM, para que el compilador compare tu imitación con el original:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · test/support/mini-dom.d.mts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">type ElementSurface = Pick&lt;HTMLElement,
+  | 'hidden' | 'textContent' | 'dataset' | 'classList'
+  | 'getAttribute' | 'setAttribute' | 'hasAttribute' | 'removeAttribute' | 'toggleAttribute'
+  | 'matches' | 'append' | 'remove' | 'replaceChildren' | 'click'
+  | 'addEventListener' | 'removeEventListener' | 'dispatchEvent'&gt;;
+
+export interface MiniElement extends ElementSurface {
+  querySelector(selectors: string): MiniElement | null;
+  querySelectorAll(selectors: string): ArrayLike&lt;MiniElement&gt; &amp; Iterable&lt;MiniElement&gt;;
+  closest(selectors: string): MiniElement | null;
+}
+
+export interface MiniDocument {
+  readonly body: MiniElement;
+  createElement(tagName: string): MiniElement;
+  querySelector(selectors: string): MiniElement | null;
+  getElementById(id: string): MiniElement | null;
+}
+
+export interface MiniDom {
+  readonly document: MiniDocument;
+  readonly window: EventTarget;
+  html(markup: string): MiniElement;
+}
+
+export declare class UnsupportedDomFeature extends Error {}
+
+export declare function installDom(): MiniDom;</code></pre>
+</div>
+<p>Para ver la comparación funcionando, añade a <code>MiniElement</code> un <code>textContent: string | null</code>, que parece razonable. Node ejecuta los tests en verde. tsc no está de acuerdo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm run typecheck (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">test/support/mini-dom.d.mts(7,18): error TS2430: Interface 'MiniElement' incorrectly extends interface 'ElementSurface'.
+  Types of property 'textContent' are incompatible.
+    Type 'string | null' is not assignable to type 'string'.
+      Type 'null' is not assignable to type 'string'.</code></pre>
+</div>
+<p>En los tipos del DOM, <code>textContent</code> de un elemento siempre se lee como <code>string</code> (acepta <code>null</code> al escribirlo, y solo nodos como el documento lo devuelven al leer). La declaración divergía del original y el compilador lo vio antes que ningún test. Pero solo porque el tsconfig de arriba no lleva <code>skipLibCheck</code>. Muchas plantillas la ponen a <code>true</code> para no revisar los tipos de <code>node_modules</code>, y se salta todos los ficheros de declaración, también los tuyos: con ella, el mismo cambio pasa con <code>tsc_exit=0</code>. El otro caso es más frecuente: un test que usa algo que el DOM mínimo no tiene. Con <code>innerText</code> en vez de <code>textContent</code>, Node falla con un <code>undefined</code> que obliga a pensar; tsc lo nombra:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · el mismo error, visto por Node y por tsc (salidas reales, recortadas)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">  + undefined
+  - '25,00 €'
+test/features/cart/coupon_controller.test.ts(27,49): error TS2339: Property 'innerText' does not exist on type 'MiniElement'.</code></pre>
+</div>
+<p>Ten presente el límite: la declaración es una promesa sobre <code>mini-dom.mjs</code> que tsc no contrasta con el JavaScript. Si cambias el mini DOM, cambia la declaración en el mismo commit.</p>
+
+<h2 id="controladores">
+            Controladores Stimulus en TypeScript
+            <a href="#controladores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El panel carga Stimulus como UMD global, así que <code>Controller</code> sale de <code>window.Stimulus</code> y no de un import. Unos tipos propios describen lo que el código usa (el paquete <code>@hotwired/stimulus</code> trae los suyos en <code>dist/types</code>, por si prefieres instalarlo como <code>devDependency</code>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · assets/js/stimulus.d.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">export interface ActionEvent&lt;Params = Record&lt;string, unknown&gt;&gt; {
+  readonly params: Params;
+  preventDefault(): void;
+}
+
+export declare class Controller&lt;ElementType extends Element = Element&gt; {
+  readonly element: ElementType;
+  readonly identifier: string;
+  dispatch(name: string, options?: { prefix?: string; detail?: unknown }): CustomEvent;
+}
+
+declare global {
+  interface Window {
+    Stimulus: { Controller: typeof Controller };
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · assets/js/features/cart/coupon_controller.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">import type { ActionEvent } from '../../stimulus.d.ts';
+import { formatEuros } from '../../core/money.ts';
+import { applyCoupon, cartTotalCents } from './coupon.ts';
+import type { Cart } from './coupon.ts';
+
+const { Controller } = window.Stimulus;
+
+export default class CouponController extends Controller&lt;HTMLFormElement&gt; {
+  static targets = ['code', 'message', 'total'];
+  static values = { cart: Object };
+
+  declare readonly codeTarget: HTMLInputElement;
+  declare readonly messageTarget: HTMLElement;
+  declare readonly totalTarget: HTMLOutputElement;
+  declare readonly cartValue: Cart;
+
+  apply(event: ActionEvent): void {
+    event.preventDefault();
+    const cart = applyCoupon(this.cartValue, this.codeTarget.value);
+    this.messageTarget.textContent = cart.error ?? '';
+    this.messageTarget.hidden = cart.error === null;
+    this.totalTarget.textContent = formatEuros(cartTotalCents(cart));
+  }
+}</code></pre>
+</div>
+<p>Es la variante del controlador del cupón que usa este curso: recibe el carrito entero en un value y calcula el total en el navegador con <code>cartTotalCents</code> y <code>formatEuros</code>. La del curso de Stimulus pide el total al servidor con los values <code>url</code> y <code>cartId</code>; las dos se llaman <code>coupon</code> porque hacen lo mismo para el usuario, pero no son el mismo fichero.</p>
+<p>Los targets y values se declaran con <code>declare</code>, y no es un detalle. Stimulus define <code>codeTarget</code> como un getter en el prototipo del controlador. Un campo normal, aunque solo lleve tipo (<code>codeTarget!: HTMLInputElement</code>), sigue siendo un campo de clase cuando Node borra el tipo: se crea en cada instancia con <code>undefined</code> y tapa el getter. <code>declare</code> se borra entero. La diferencia, ejecutada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · probes/field_shadow.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">class WithDefiniteField {
+  codeTarget!: { value: string };
+}
+class WithDeclare {
+  declare codeTarget: { value: string };
+}
+for (const Controller of [WithDefiniteField, WithDeclare]) {
+  Object.defineProperty(Controller.prototype, 'codeTarget', { get: () =&gt; ({ value: 'BIENVENIDA' }) });
+  console.log(Controller.name, new Controller().codeTarget);
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node probes/field_shadow.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">WithDefiniteField undefined
+WithDeclare { value: 'BIENVENIDA' }</code></pre>
+</div>
+<p>El test del controlador monta igual que en JavaScript: <code>installDom()</code>, una clase base vacía en <code>window.Stimulus</code>, <code>await import</code> después y <code>mount</code> sobre el HTML del formulario. Dos diferencias. La clase vacía se cuelga con <code>Object.assign</code>, porque <code>window.Stimulus = …</code> no compila: el doble no cumple el tipo completo que declara <code>stimulus.d.ts</code>, y es mejor admitirlo en una línea con nombre que relajar el tipo. Y cada elemento que el test lee sale tipado como <code>MiniElement</code>, así que leer algo que el mini DOM no tiene no compila:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ts · test/features/cart/coupon_controller.test.ts</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { installDom } from '../../support/mini-dom.mjs';
+import { action, mount } from '../../support/mini-stimulus.mjs';
+
+const { html } = installDom();
+Object.assign(window, { Stimulus: { Controller: class {} } });
+const { default: CouponController } = await import('#app/features/cart/coupon_controller.ts');
+
+const CART = { lines: [{ sku: 'TAZA-01', priceCents: 1250, quantity: 2 }], coupon: null, shippingCents: 495 };
+
+function setup({ code }: { code: string }) {
+  const element = html(`
+    &lt;form data-controller="coupon" data-coupon-cart-value='${JSON.stringify(CART)}'&gt;
+      &lt;input data-coupon-target="code" value="${code}"&gt;
+      &lt;p data-coupon-target="message" hidden&gt;&lt;/p&gt;
+      &lt;output data-coupon-target="total"&gt;&lt;/output&gt;
+    &lt;/form&gt;`);
+  return { controller: mount(CouponController, 'coupon', element), element };
+}
+
+test('aplicar un cupón válido pinta el total y esconde el mensaje', () =&gt; {
+  const { controller, element } = setup({ code: 'ENVIOGRATIS' });
+  const submit = action(element, { type: 'submit' });
+  controller.apply(submit);
+  assert.equal(submit.defaultPrevented, true);
+  assert.equal(element.querySelector('output')?.textContent, '25,00 €');
+  assert.equal(element.querySelector('p')?.hidden, true);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm test &amp;&amp; npm run typecheck (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ los filtros viajan en la query y la respuesta llega tipada (16.667531ms)
+✔ un estado HTTP de error se convierte en excepción con la URL (0.454169ms)
+✔ el cupón de porcentaje descuenta del subtotal, no del envío (0.442377ms)
+✔ un cupón desconocido deja el carrito sin cupón y con error (0.0625ms)
+✔ aplicar un cupón válido pinta el total y esconde el mensaje (2.369219ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+tsc_exit=0</code></pre>
+</div>
+
+<h2 id="navegador">
+            Y el navegador, ¿qué ejecuta?
+            <a href="#navegador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Aquí el curso choca con su propia premisa. Node ejecuta TypeScript; el navegador, no. Si el código de producción del panel pasa a <code>.ts</code>, alguien tiene que convertirlo a <code>.js</code> antes de servirlo. Hay dos caminos honestos.</p>
+<p><strong>Un paso de emisión mínimo.</strong> Como el código solo usa sintaxis borrable, <code>tsc</code> no necesita transformar nada raro: quita tipos y reescribe las extensiones de los imports con <code>rewriteRelativeImportExtensions</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · tsconfig.build.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "assets/js",
+    "outDir": "public/js"
+  },
+  "include": ["assets/js"]
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · public/js/features/cart/coupon_controller.js (generado)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { formatEuros } from '../../core/money.js';
+import { applyCoupon, cartTotalCents } from './coupon.js';
+const { Controller } = window.Stimulus;
+export default class CouponController extends Controller {
+    static targets = ['code', 'message', 'total'];
+    static values = { cart: Object };
+    apply(event) {
+        event.preventDefault();
+        const cart = applyCoupon(this.cartValue, this.codeTarget.value);
+        this.messageTarget.textContent = cart.error ?? '';
+        this.messageTarget.hidden = cart.error === null;
+        this.totalTarget.textContent = formatEuros(cartTotalCents(cart));
+    }
+}</code></pre>
+</div>
+<p>Los imports apuntan ya a <code>.js</code> y los <code>declare</code> han desaparecido. Con <code>target: es2022</code>, los campos estáticos salen tal cual (<code>static targets = […]</code>), y está bien así: Safari los tiene completos desde la 14.1, por debajo del listón de la tienda (Safari 15.4). Lo que Safari tiene a medias de la 14.1 a la 15.6 son los campos públicos de instancia: un paréntesis en el inicializador puede lanzar un <code>ReferenceError</code> (WebKit 236843). Este controlador no tiene ninguno; si los tuvieras, bajar el <code>target</code> a <code>es2021</code> hace que tsc los convierta en asignaciones dentro del constructor. Es un build, pero sin bundler ni configuración de más.</p>
+<p><strong>JavaScript con tipos en JSDoc.</strong> Si «sin build» es innegociable, el código sigue siendo <code>.js</code> y los tipos van en comentarios que tsc lee con <code>checkJs</code>. El navegador no ve ninguna diferencia y el gate sigue funcionando:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · stock_level.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const StockLevel = Object.freeze(/** @type {const} */ ({
+  OUT: 'out',
+  LOW: 'low',
+  OK: 'ok',
+}));
+
+/**
+ * @param {number} units
+ * @param {number} lowThreshold
+ * @returns {typeof StockLevel[keyof typeof StockLevel]}
+ */
+export function stockLevel(units, lowThreshold) {
+  if (units &lt;= 0) {
+    return StockLevel.OUT;
+  }
+
+  return units &lt;= lowThreshold ? StockLevel.LOW : StockLevel.OK;
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · stock_badge.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { stockLevel } from './stock_level.js';
+
+/** @param {{ sku: string, units?: number }} row */
+export const badgeFor = (row) =&gt; stockLevel(row.units ?? '0', 3);</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · tsc -p jsdoc (checkJs, strict)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">jsdoc/stock_badge.js(4,45): error TS2345: Argument of type 'number | "0"' is not assignable to parameter of type 'number'.
+  Type 'string' is not assignable to type 'number'.</code></pre>
+</div>
+<p>Y los tests pueden ir en <code>.test.ts</code> importando esos <code>.js</code>: tienes tests tipados sin tocar lo que se sirve.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Node 26.15.0, con el type stripping activado por defecto, sin aviso experimental y sin el antiguo <code>--experimental-transform-types</code> en <code>node --help</code>; y contra TypeScript 7.0.2 (donde <code>strict</code> ya vale <code>true</code> por defecto) con <code>@types/node</code> 26.6.12. En versiones de Node anteriores el stripping iba detrás de <code>--experimental-strip-types</code>: compruébalo con <code>node -p process.features.typescript</code>.</p>
+  </div>
+</div>
+
+<h2 id="vitest">
+            Cuándo Vitest es mejor opción
+            <a href="#vitest" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo esto funciona, y para una suite como la del curso es lo más barato. Pero tiene límites, y Vitest (con TypeScript completo vía Vite) los resuelve a cambio de dependencias:</p>
+<ul>
+  <li><strong>El código usa TypeScript que no se borra</strong>: enums por todas partes, decoradores, namespaces heredados. Reescribirlo para Node puede no compensar.</li>
+  <li><strong>El proyecto ya tiene Vite</strong> para el navegador. Los alias de <code>tsconfig</code>, los imports de CSS o de imágenes y las variables de entorno de Vite funcionan igual en los tests; con Node tendrías que imitarlos.</li>
+  <li><strong>Quieres mocks de módulos</strong> en vez de inyectar dependencias, o un modo vigilancia con interfaz, o ejecutar los mismos tests en un navegador real.</li>
+</ul>
+<p>Si ninguna aplica, la combinación de este curso aguanta mucho: <code>node --test</code> para correr, tsc para comprobar, dobles a mano tipados y el navegador real solo donde hace falta.</p>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas de TypeScript sin build</p>
+    <ul>
+  <li><strong>Creer que Node comprueba tipos.</strong> Borra y ejecuta. Sin <code>tsc --noEmit</code> en CI, los tipos son decoración.</li>
+  <li><strong><code>import { Cart }</code> de una interfaz.</strong> Falla en ejecución con «does not provide an export named». Usa <code>import type</code> y activa <code>verbatimModuleSyntax</code> para que tsc lo exija.</li>
+  <li><strong>Imports sin extensión o con <code>.js</code>.</strong> Node necesita la ruta real: <code>./coupon.ts</code>.</li>
+  <li><strong>Un enum «solo uno».</strong> Rompe toda la carga del módulo, no solo esa línea. <code>erasableSyntaxOnly</code> lo para antes.</li>
+  <li><strong>Targets como campos normales.</strong> Tapan los getters de Stimulus y el controlador ve <code>undefined</code>. Siempre <code>declare</code>.</li>
+  <li><strong>Alias en <code>paths</code> de tsconfig.</strong> tsc los entiende y Node no. Usa <code>imports</code> de <code>package.json</code>.</li>
+  <li><strong>Tipar el mini DOM como <code>Document</code>.</strong> Escondes lo que falta tras un tipo que promete todo. Usa <code>Pick</code> y deja que el compilador compare.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>TypeScript con type stripping encaja cuando…</h4>
+    <ul>
+      <li>Quieres tests tipados sin runner ni transpilador extra</li>
+      <li>El código ya evita enums y namespaces, o puede hacerlo sin dolor</li>
+      <li>Aceptas <code>typescript</code> como única dependencia de desarrollo, solo para el gate</li>
+      <li>El frontend sigue sin build y los tipos van en JSDoc, o tienes un paso de emisión mínimo</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Mejor Vitest o un build completo cuando…</h4>
+    <ul>
+      <li>El código depende de enums, decoradores o namespaces</li>
+      <li>Ya hay Vite y los tests necesitan sus alias e imports de recursos</li>
+      <li>El equipo quiere mocks de módulos y no inyectar dependencias</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Node 26 ejecuta <code>.ts</code> por defecto borrando tipos: sin flags, sin dependencias, con las líneas intactas para errores y cobertura.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>No se puede borrar lo que genera código: enums, namespaces y parameter properties fallan con <code>ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los tipos se importan con <code>import type</code> y los módulos, con su extensión <code>.ts</code>; los alias van en <code>imports</code> de <code>package.json</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>tsc --noEmit</code> con <code>erasableSyntaxOnly</code> y <code>verbatimModuleSyntax</code> es el gate: convierte en errores de compilación lo que Node rompería al ejecutar.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los dobles se tipan contra los tipos reales: <code>fakeFetch</code> con la firma de <code>fetch</code> y el mini DOM con <code>Pick</code>, que destapa las divergencias.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los targets de Stimulus se declaran con <code>declare</code>; el navegador necesita un paso de emisión mínimo o tipos en JSDoc con <code>checkJs</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El curso entero se resume así: funciones puras primero, controladores montados sin framework, la suite vigilando la arquitectura y su cobertura, y el navegador solo para lo que es suyo.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="tj-lo-que-no-cubre.html">
+              <small>← Anterior</small>
+              <b>Lo que este enfoque no ve: navegador, layout, foco y accesibilidad</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

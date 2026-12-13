@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Compatibilidad y rendimiento sin build: el listón del navegador, debounce y observers — MentorAI</title>
+    <meta name="description" content="Sin transpilador, lo que escribes es lo que el navegador parsea. Cómo fijar un navegador objetivo, qué sintaxis evitar según el listón, cómo vigilarlo con un test, y cómo no pagar de más en carga, eventos frecuentes y MutationObserver." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Stimulus</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Compatibilidad y rendimiento sin build: el listón del navegador, debounce y observers</h1>
+        <p class="tutorial-hero__lead">
+          En un proyecto con bundler, Babel o esbuild bajan tu ??= a sintaxis antigua sin que lo notes. Sin build nadie lo hace: una sola línea moderna en un módulo deja la pantalla entera sin comportamiento en el navegador de un cliente. Aquí fijas el listón, lo vigilas con un test y mides lo que cuestan los eventos y los observers.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            35 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Stimulus
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#sin-red">Sin transpilador, sin red de seguridad</a></li>
+            <li><a href="#liston">Fijar el navegador objetivo</a></li>
+            <li><a href="#vigilar">Vigilar el listón con un test</a></li>
+            <li><a href="#carga">Cargar menos y sin cascadas</a></li>
+            <li><a href="#eventos-frecuentes">Eventos frecuentes: debounce y throttle</a></li>
+            <li><a href="#observers">Lo que cuestan los observers</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="st-organizar-a-escala.html">Organizar a escala</a> dejaste un test que defiende la estructura del panel. Esta lección añade las otras dos cosas que un proyecto sin build tiene que vigilar a mano: <strong>qué navegadores entienden tu código</strong>, porque no hay transpilador que lo adapte, y <strong>cuánto cuesta en ejecución</strong>, porque los módulos, los eventos frecuentes y los observers se pagan en cada página.</p>
+<h2 id="sin-red">
+            Sin transpilador, sin red de seguridad
+            <a href="#sin-red" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un navegador que no conoce una sintaxis no la ignora: lanza un <code>SyntaxError</code> al parsear el módulo. Y con módulos ES nativos, un módulo que no se puede parsear arrastra a <strong>todo el grafo estático</strong> que lo importa: ningún módulo de ese grafo llega a ejecutarse. Es fácil de comprobar con dos módulos, uno sano y otro roto, cargados de las dos formas posibles:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · cupones.js (roto a propósito)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export const name = 'cupones';
+export const parse = (code) =&gt; code.trim().toUpperCase(;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · estatico.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { name as cart } from './carrito.js';
+import { name as coupons } from './cupones.js';
+
+window.registered = [cart, coupons];</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · perezoso.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const modules = ['./carrito.js', './cupones.js'];
+
+export const ready = Promise.allSettled(modules.map((path) =&gt; import(path))).then((loaded) =&gt; {
+  window.registered = loaded.filter((result) =&gt; result.status === 'fulfilled').map((result) =&gt; result.value.name);
+  window.failures = loaded.filter((result) =&gt; result.status === 'rejected').map((result) =&gt; `${result.reason.name}: ${result.reason.message}`);
+});</code></pre>
+</div>
+<p>Cargadas en Chromium con Playwright, esto es lo que deja cada página en <code>window</code> y en la consola:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida del script de Playwright</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">estatico {"registered":null,"failures":null} [ "pageerror SyntaxError: Unexpected token ';'" ]
+perezoso {"registered":["carrito"],"failures":["SyntaxError: Unexpected token ';'"]} []</code></pre>
+</div>
+<p>Con imports estáticos, el carrito, que está perfecto, tampoco se registra: el error de un módulo tumba a sus vecinos. Con <code>import()</code> dinámico y <code>Promise.allSettled</code>, como en <a href="st-registro-perezoso.html">el registro perezoso</a>, el fallo se queda en el módulo roto. En un navegador antiguo, <code>static {}</code> o <code>??=</code> producen exactamente ese <code>SyntaxError</code>.</p>
+<p>Hay dos formas de fallar y conviene distinguirlas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Qué usas</th><th>Ejemplo</th><th>Cuándo falla</th><th>Alcance</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Sintaxis que el navegador no conoce</td><td><code>static {}</code>, <code>??=</code>, <code>#campo</code></td><td>Al cargar, antes de ejecutar nada</td><td>Todo el grafo estático del módulo</td></tr>
+      <tr><td>Una API que no existe</td><td><code>orders.toSorted()</code>, <code>Object.groupBy</code></td><td>Cuando se ejecuta esa línea</td><td>Esa acción: un <code>TypeError</code> al pulsar un botón</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Lo traicionero es que en los dos casos <strong>la página se ve bien</strong>: el HTML lo pinta el servidor. Solo deja de responder, y el usuario no ve ningún mensaje.</p>
+<h2 id="liston">
+            Fijar el navegador objetivo
+            <a href="#liston" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El listón no se elige por gusto: sale de quién usa el panel. Un backoffice lo usa el personal de la tienda, con equipos que a menudo controla la empresa; una tienda pública tiene una cola larga de móviles sin actualizar. Mira las analíticas, decide y <strong>escríbelo como versiones concretas</strong>, no como «navegadores modernos».</p>
+<p>Dos listones reales para comparar. El backoffice de unos 320 controladores que sirve de referencia al curso exige <strong>Chrome 80, Firefox 78 y Safari 14.1</strong> (de 2020 y 2021). Para el panel de la tienda, en este curso, fijamos <strong>Chrome 98, Firefox 98 y Safari 15.4</strong> (de febrero y marzo de 2022). No es un número redondo: sale de las APIs que el panel ya usa. La confirmación como promesa de <a href="st-renderizar-con-template.html">Renderizar con template</a> necesita <code>&lt;dialog&gt;</code> con <code>showModal()</code>, que llegó a Firefox en la 98 y a Safari en la 15.4; <code>Object.hasOwn</code> pide Chrome 93 y Safari 15.4, y la opción <code>signal</code> de <code>addEventListener</code>, Chrome 90, Firefox 86 y Safari 15. Chrome 98 es el de la misma época que Firefox 98 y Safari 15.4, y cubre de sobra el 93.</p>
+<p>Stimulus pone su propio suelo. Su documentación dice que funciona en «todos los navegadores evergreen» y que desde la versión 3 no soporta Internet Explorer 11. El <code>dist/</code> del paquete 3.2.2 está compilado sin <code>?.</code> ni <code>??</code>, pero usa clases y <code>async</code>/<code>await</code>. El suelo que sí te afecta es el tuyo: escribir <code>static targets = [...]</code>, como enseña la documentación, exige <strong>campos estáticos de clase</strong>, y Safari 14.0 no los tenía. Por debajo de Safari 14.1 tendrías que escribir <code>Controller.targets = [...]</code> después de la clase.</p>
+<p>Con esos dos listones, esta es la tabla que decide qué se puede escribir. Las versiones son de MDN (<code>@mdn/browser-compat-data</code> 8.1.13):</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Qué</th><th>Chrome</th><th>Firefox</th><th>Safari</th><th>Tienda (98/98/15.4)</th><th>Backoffice (80/78/14.1)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>?.</code> y <code>??</code></td><td>80</td><td>72-74</td><td>13.1</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td><code>static targets = [...]</code></td><td>72</td><td>75</td><td>14.1</td><td>Sí</td><td>Sí</td></tr>
+      <tr><td><code>??=</code>, <code>||=</code></td><td>85</td><td>79</td><td>14</td><td>Sí</td><td>No</td></tr>
+      <tr><td>Campos privados <code>#campo</code></td><td>74</td><td>90</td><td>14.1</td><td>Sí</td><td>No</td></tr>
+      <tr><td>Métodos privados <code>#metodo()</code></td><td>84</td><td>90</td><td>15</td><td>Sí</td><td>No</td></tr>
+      <tr><td><code>addEventListener(…, { signal })</code></td><td>90</td><td>86</td><td>15</td><td>Sí</td><td>No</td></tr>
+      <tr><td><code>structuredClone</code>, <code>.at()</code>, <code>Object.hasOwn</code></td><td>92-98</td><td>90-94</td><td>15.4</td><td>Sí</td><td>No</td></tr>
+      <tr><td><code>&lt;dialog&gt;</code></td><td>37</td><td>98</td><td>15.4</td><td>Sí</td><td>No</td></tr>
+      <tr><td>Bloques <code>static {}</code></td><td>94</td><td>93</td><td>16.4</td><td>No</td><td>No</td></tr>
+      <tr><td>Lookbehind en regex <code>(?&lt;=…)</code></td><td>62</td><td>78</td><td>16.4</td><td>No</td><td>No</td></tr>
+      <tr><td><code>findLast</code>, <code>toSorted</code></td><td>97-110</td><td>104-115</td><td>15.4-16</td><td>No</td><td>No</td></tr>
+      <tr><td><code>form.requestSubmit()</code></td><td>76</td><td>75</td><td>16</td><td>No</td><td>No</td></tr>
+      <tr><td><code>:has()</code> en un selector de JS</td><td>105</td><td>121</td><td>15.4</td><td>No</td><td>No</td></tr>
+      <tr><td>Import maps</td><td>89</td><td>108</td><td>16.4</td><td>No</td><td>No</td></tr>
+      <tr><td><code>AbortSignal.timeout</code></td><td>103 (parcial), 124</td><td>100</td><td>16</td><td>No</td><td>No</td></tr>
+      <tr><td><code>Object.groupBy</code>, <code>AbortSignal.any</code>, <code>Promise.withResolvers</code></td><td>116-119</td><td>119-124</td><td>17.4</td><td>No</td><td>No</td></tr>
+      <tr><td><code>await</code> de nivel superior</td><td>89</td><td>89</td><td>15 con fallos hasta la 26.6, 27 completo</td><td>No</td><td>No</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Tres filas merecen comentario. <strong>Los campos privados</strong> son la típica prohibición que sorprende: en el listón del backoffice, Firefox 78 no los entiende, así que <code>#total</code> rompe el grafo. <strong>El <code>await</code> de nivel superior</strong> lo tiene Safari desde la 15, pero MDN lo marca como parcial de la 15 a la 26.6 por un fallo cuando varios módulos importan a la vez uno que lo usa; en código de producción no compensa. Y <strong>los import maps</strong> llegan tarde a Safari y Firefox: si los usas para resolver <code>import { Controller } from "@hotwired/stimulus"</code>, un navegador sin soporte no encuentra el módulo. Si solo los usas para añadir una versión a las URLs, como cuenta <a href="st-sin-bundler.html">Stimulus sin bundler</a>, ese navegador ignora el mapa y carga las URLs sin versionar: pierdes la invalidación de caché, no la página.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">La limpieza con signal que no limpia</p>
+    <p><a href="st-ciclo-de-vida.html">El ciclo de vida</a> enseña a limpiar oyentes con <code>AbortController</code>: <code>addEventListener('scroll', fn, { signal })</code> y un <code>abort()</code> en <code>disconnect</code>. <code>AbortController</code> existe desde Safari 12.1, pero la opción <code>signal</code> de <code>addEventListener</code> llegó en Safari 15, Chrome 90 y Firefox 86. Un navegador anterior ignora la opción que no conoce: el oyente se añade, nunca se quita, y no hay error. Por debajo de esas versiones, la limpieza segura es <code>bind</code> en <code>connect</code> y <code>removeEventListener</code> en <code>disconnect</code>.</p>
+  </div>
+</div>
+<h2 id="vigilar">
+            Vigilar el listón con un test
+            <a href="#vigilar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una tabla en la wiki no impide nada. Lo que impide es un test que recorre el código del navegador y falla si aparece algo prohibido. Sin dependencias, la forma más directa es una lista de expresiones regulares, con el estilo de <a href="tj-tests-de-arquitectura.html">los tests de arquitectura</a>: construir la lista de violaciones y afirmar que está vacía.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/architecture/browser_baseline.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const APP = join(ROOT, 'assets', 'js');
+const COMMENTS = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
+
+const BASELINE = 'Chrome 98, Firefox 98, Safari 15.4';
+
+const FORBIDDEN = [
+  { rule: 'bloque static {} (Chrome 94, Firefox 93, Safari 16.4)', pattern: /\bstatic\s*\{/ },
+  { rule: 'await de nivel superior (Safari lo tiene a medias hasta la 26.6)', pattern: /^(?:export\s+)?(?:(?:const|let|var)\s+[^=\n]+=\s*)?await\s/m },
+  { rule: 'lookbehind en una regex (Safari 16.4)', pattern: /\(\?&lt;[=!]/ },
+  { rule: 'findLast o findLastIndex (Firefox 104)', pattern: /\.findLast(?:Index)?\(/ },
+  { rule: 'toSorted, toReversed o toSpliced (Chrome 110, Firefox 115, Safari 16)', pattern: /\.to(?:Sorted|Reversed|Spliced)\(/ },
+  { rule: 'requestSubmit (Safari 16)', pattern: /\.requestSubmit\(/ },
+  { rule: 'Object.groupBy o Map.groupBy (Chrome 117, Firefox 119, Safari 17.4)', pattern: /\b(?:Object|Map)\.groupBy\(/ },
+  { rule: 'Promise.withResolvers (Chrome 119, Firefox 121, Safari 17.4)', pattern: /\bPromise\.withResolvers\(/ },
+  { rule: 'AbortSignal.any (Safari 17.4) o AbortSignal.timeout (Safari 16)', pattern: /\bAbortSignal\.(?:any|timeout)\(/ },
+  { rule: ':has() en un selector de JS (Chrome 105, Firefox 121)', pattern: /(?:querySelector(?:All)?|closest|matches)\([^)]*:has\(/ },
+  { rule: 'especificador desnudo: exige import map (Firefox 108, Safari 16.4)', pattern: /\bfrom\s*['"](?![./])/ },
+];
+
+const ALLOWED = [];
+
+const sourceFiles = () =&gt; readdirSync(APP, { recursive: true }).filter((file) =&gt; file.endsWith('.js')).map((file) =&gt; join(APP, file));
+const isAllowed = (file, rule) =&gt; ALLOWED.some((allowed) =&gt; allowed.file === file &amp;&amp; allowed.rule === rule);
+
+function baselineViolations() {
+  const found = [];
+
+  for (const path of sourceFiles()) {
+    const file = relative(ROOT, path);
+    const code = readFileSync(path, 'utf8').replace(COMMENTS, '');
+
+    for (const { rule, pattern } of FORBIDDEN) {
+      if (pattern.test(code) &amp;&amp; !isAllowed(file, rule)) {
+        found.push(`${file}: ${rule}`);
+      }
+    }
+  }
+
+  return found;
+}
+
+test(`el código del navegador no usa nada por encima de ${BASELINE}`, () =&gt; {
+  assert.deepEqual(baselineViolations(), []);
+});
+
+test('cada excepción permitida sigue haciendo falta', () =&gt; {
+  const stale = ALLOWED.filter(({ file, rule }) =&gt; {
+    const { pattern } = FORBIDDEN.find((forbidden) =&gt; forbidden.rule === rule);
+
+    return !pattern.test(readFileSync(join(ROOT, file), 'utf8').replace(COMMENTS, ''));
+  });
+
+  assert.deepEqual(stale, []);
+});</code></pre>
+</div>
+<p>Las reglas solo prohíben lo que está por encima del listón de la tienda: los campos privados o <code>??=</code> no aparecen porque para Safari 15.4 están permitidos. En el listón del backoffice, la lista sería más larga. Para verlo fallar, basta una copia del panel con este módulo, que usa un bloque <code>static {}</code> y un <code>toSorted</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/features/orders/latest_orders.js (copia de prueba)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export class OrderHistory {
+  static {
+    this.limit = 20;
+  }
+
+  newestFirst(orders) {
+    return orders.toSorted((left, right) =&gt; right.createdAt - left.createdAt);
+  }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test test/architecture/browser_baseline.test.mjs (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">test at test/architecture/browser_baseline.test.mjs:49:1
+✖ el código del navegador no usa nada por encima de Chrome 98, Firefox 98, Safari 15.4 (7.787909ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+  + [
+  +   'assets/js/features/orders/latest_orders.js: bloque static {} (Chrome 94, Firefox 93, Safari 16.4)',
+  +   'assets/js/features/orders/latest_orders.js: toSorted, toReversed o toSpliced (Chrome 110, Firefox 115, Safari 16)'
+  + ]
+  - []</code></pre>
+</div>
+<p>Dos detalles hacen que el test aguante en el tiempo. Primero, <strong>quita los comentarios antes de buscar</strong>, para que un comentario que menciona <code>toSorted</code> no lo haga fallar. Segundo, <strong>las excepciones llevan motivo y caducan</strong>: el segundo test falla si una excepción permitida ya no hace falta, así la lista solo encoge.</p>
+<p>Es un test de expresiones regulares y tiene sus límites: un <code>.toSorted(</code> dentro de una cadena de texto daría un falso positivo, y una sintaxis rebuscada podría escaparse. Si aceptas una dependencia de desarrollo, un linter con un parser real (por ejemplo, <code>eslint-plugin-es-x</code>) hace lo mismo sin esas aristas. Sin npm, el regex cubre la sintaxis que de verdad se cuela (la que escribes por costumbre porque tu navegador la acepta) con cero mantenimiento.</p>
+<h2 id="carga">
+            Cargar menos y sin cascadas
+            <a href="#carga" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Sin bundler, cada <code>import</code> es una petición, y cada nivel de imports es otra vuelta al servidor: el navegador no sabe que <code>orders_controller.js</code> necesita <code>orders_filter.js</code> hasta que descarga y parsea el primero. Tres medidas, de más a menos impacto:</p>
+<ul>
+  <li><strong>No cargar lo que la página no usa.</strong> En el backoffice de referencia, 320 controladores para pantallas que usan un puñado. El registro perezoso por escaneo del DOM de <a href="st-registro-perezoso.html">Registro perezoso</a> importa solo los identificadores que aparecen en la página y, de paso, aísla los fallos como viste arriba.</li>
+  <li><strong>Precargar el cierre de imports.</strong> La misma lección explica cómo pedir en paralelo todo lo que un controlador va a necesitar, en vez de descubrirlo nivel a nivel.</li>
+  <li><strong><code>&lt;link rel="modulepreload"&gt;</code></strong> para los módulos que toda página usa. Llega a Firefox en la 115 y a Safari en la 17, por encima del listón de la tienda, pero es una pista: un navegador que no la entiende la ignora y carga igual, solo que sin adelantarse.</li>
+</ul>
+<h2 id="eventos-frecuentes">
+            Eventos frecuentes: debounce y throttle
+            <a href="#eventos-frecuentes" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Algunos eventos se disparan decenas de veces por segundo: <code>input</code> mientras alguien teclea, <code>scroll</code>, <code>resize</code>, <code>pointermove</code>. Ejecutar la acción completa en cada uno es trabajo tirado. Las dos técnicas clásicas responden a preguntas distintas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Técnica</th><th>Qué hace</th><th>Úsala para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Debounce</strong></td><td>Espera a que los eventos paren durante N ms y ejecuta una vez, con el último valor</td><td>Buscar mientras se teclea, autoguardado, validar un campo</td></tr>
+      <tr><td><strong>Throttle</strong></td><td>Ejecuta como mucho una vez cada N ms mientras siguen llegando, y una última con el valor final</td><td>Posición de scroll, arrastrar, progreso</td></tr>
+      <tr><td><strong>Ninguna: un observer</strong></td><td>El navegador avisa cuando cambia lo que te importa</td><td>Cargar más al llegar al final (<code>IntersectionObserver</code>), reaccionar a un tamaño (<code>ResizeObserver</code>)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Stimulus no trae ninguna de las dos. Son diez líneas cada una y viven en <code>core/</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/debounce.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function debounce(callback, waitMs) {
+  let timer = null;
+
+  const debounced = (...args) =&gt; {
+    clearTimeout(timer);
+    timer = setTimeout(() =&gt; {
+      timer = null;
+      callback(...args);
+    }, waitMs);
+  };
+
+  debounced.cancel = () =&gt; {
+    clearTimeout(timer);
+    timer = null;
+  };
+
+  return debounced;
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/core/throttle.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function throttle(callback, intervalMs) {
+  let lastRun = Number.NEGATIVE_INFINITY;
+  let timer = null;
+  let pendingArgs = [];
+
+  const run = (args) =&gt; {
+    lastRun = Date.now();
+    callback(...args);
+  };
+
+  const throttled = (...args) =&gt; {
+    const remaining = lastRun + intervalMs - Date.now();
+
+    if (remaining &lt;= 0) {
+      run(args);
+      return;
+    }
+
+    pendingArgs = args;
+
+    if (timer !== null) {
+      return;
+    }
+
+    timer = setTimeout(() =&gt; {
+      timer = null;
+      run(pendingArgs);
+    }, remaining);
+  };
+
+  throttled.cancel = () =&gt; {
+    clearTimeout(timer);
+    timer = null;
+  };
+
+  return throttled;
+}</code></pre>
+</div>
+<p>Se prueban sin esperar de verdad, con los temporizadores simulados de <code>node:test</code> (<a href="tj-asincronia-y-tiempo.html">Asincronía y tiempo</a> lo cuenta a fondo). El throttle necesita simular también <code>Date</code>, porque calcula cuánto falta con <code>Date.now()</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/core/throttle.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import test from 'node:test';
+import assert from 'node:assert/strict';
+import { throttle } from '#app/core/throttle.js';
+
+test('dispara al momento y como mucho una vez por intervalo, con el último valor', (t) =&gt; {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const positions = [];
+  const onScroll = throttle((y) =&gt; positions.push(y), 100);
+
+  onScroll(0);
+  t.mock.timers.tick(50);
+  onScroll(120);
+  t.mock.timers.tick(30);
+  onScroll(340);
+  assert.deepEqual(positions, [0]);
+
+  t.mock.timers.tick(20);
+  assert.deepEqual(positions, [0, 340]);
+});
+
+test('cancel descarta la llamada que quedaba al final', (t) =&gt; {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const positions = [];
+  const onScroll = throttle((y) =&gt; positions.push(y), 100);
+
+  onScroll(0);
+  onScroll(80);
+  onScroll.cancel();
+  t.mock.timers.tick(500);
+
+  assert.deepEqual(positions, [0]);
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">✔ dispara al momento y como mucho una vez por intervalo, con el último valor (1.617757ms)
+✔ cancel descarta la llamada que quedaba al final (0.181918ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43.978399</code></pre>
+</div>
+<p>En un controlador, el sitio de la función con debounce es la instancia: se crea en <code>connect</code> y se cancela en <code>disconnect</code>. Así lo hace el buscador del panel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · assets/js/components/search/search_controller.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { debounce } from '../../core/debounce.js';
+
+const { Controller } = window.Stimulus;
+
+export default class extends Controller {
+  static targets = ['input'];
+  static values = { delay: { type: Number, default: 300 } };
+
+  connect() {
+    this.emitLater = debounce((query) =&gt; this.emit(query), this.delayValue);
+  }
+
+  disconnect() {
+    this.emitLater.cancel();
+  }
+
+  type() {
+    this.emitLater(this.inputTarget.value);
+  }
+
+  submitNow() {
+    this.emitLater.cancel();
+    this.emit(this.inputTarget.value);
+  }
+
+  emit(query) {
+    this.dispatch('changed', { detail: { query } });
+  }
+}</code></pre>
+</div>
+<p>Para <code>scroll</code> o <code>touchmove</code> escuchados con una acción, añade la opción <code>:passive</code>: <code>data-action="scroll@window-&gt;progress#update:passive"</code>. Stimulus pasa las opciones de la acción a <code>addEventListener</code>, así que <code>:passive</code>, <code>:once</code> y <code>:capture</code> funcionan como en el DOM; <code>:stop</code>, <code>:prevent</code> y <code>:self</code> los aplica él antes de llamar a tu método. Un oyente pasivo le promete al navegador que no llamarás a <code>preventDefault</code>, así que puede desplazar sin esperar a tu código.</p>
+<h2 id="observers">
+            Lo que cuestan los observers
+            <a href="#observers" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Antes de añadir un <code>MutationObserver</code>, conviene saber que Stimulus ya tiene varios. La aplicación observa todo su elemento raíz (por defecto, <code>&lt;html&gt;</code>) con <code>attributes</code>, <code>childList</code> y <code>subtree</code>: así descubre los <code>data-controller</code> que aparecen. Además, cada controlador conectado observa su propio elemento para sus acciones, values, targets y outlets. Contando las llamadas a <code>observe()</code> al cargar la página de pedidos del curso, con cuatro controladores:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · llamadas a observe() por elemento, Stimulus 3.2.2</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">http://127.0.0.1:8732/tienda/pedidos.html 25
+
+{"HTML":1,"SPAN":3,"P":4,"MAIN":13,"FORM":4}</code></pre>
+</div>
+<p>Veinticinco observaciones: una para la aplicación, y entre 3 y 13 por controlador (el de pedidos, en <code>&lt;main&gt;</code>, declara cinco targets). No es un problema: los <code>MutationObserver</code> agrupan los cambios y el navegador los entrega en lote. El problema llega cuando el tuyo observa más de lo que necesita. Para medirlo, una tabla de 500 pedidos con dos observers: uno sobre todo el documento con todas las opciones, y otro solo sobre el <code>&lt;tbody&gt;</code> con <code>attributeFilter</code>. Después, se filtra dos veces cambiando <code>hidden</code> en las filas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · medir.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const ROWS = 500;
+const tbody = document.getElementById('orders');
+
+for (let index = 0; index &lt; ROWS; index += 1) {
+  const row = document.createElement('tr');
+  row.dataset.status = index % 2 === 0 ? 'pending' : 'shipped';
+  row.innerHTML = `&lt;td&gt;#${1000 + index}&lt;/td&gt;&lt;td&gt;Cliente ${index}&lt;/td&gt;`;
+  tbody.append(row);
+}
+
+const counters = { wholeDocument: 0, scopedWithFilter: 0, callbacks: 0 };
+
+new MutationObserver((records) =&gt; {
+  counters.callbacks += 1;
+  counters.wholeDocument += records.length;
+}).observe(document.documentElement, { attributes: true, childList: true, subtree: true });
+
+new MutationObserver((records) =&gt; {
+  counters.scopedWithFilter += records.length;
+}).observe(tbody, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-controller'] });
+
+const filter = (status) =&gt; {
+  for (const row of tbody.rows) {
+    row.hidden = row.dataset.status !== status;
+  }
+};
+
+filter('pending');
+await Promise.resolve();
+filter('shipped');
+await new Promise((resolve) =&gt; setTimeout(resolve, 0));
+
+window.result = counters;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · resultado en Chromium</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">{"wholeDocument":750,"scopedWithFilter":0,"callbacks":2}</code></pre>
+</div>
+<p>Filtrar a «pendientes» oculta 250 filas y filtrar a «enviados» cambia las 500: 750 registros que el observer global tiene que recorrer, aunque solo le interesaran los <code>data-controller</code>. Llegan en dos lotes, uno por filtrado. El acotado recibe cero. Las reglas que salen de ahí:</p>
+<ul>
+  <li><strong>Observa el subárbol más pequeño</strong> que te sirva, no <code>document</code>.</li>
+  <li><strong>Filtra con <code>attributeFilter</code></strong> en vez de recibir todos los atributos y descartar en el callback.</li>
+  <li><strong>Desconecta en <code>disconnect()</code></strong>. Un observer sobre <code>document</code> sobrevive al controlador y sigue trabajando para nadie.</li>
+  <li><strong>Un <code>IntersectionObserver</code> para muchos elementos</strong>: una sola instancia puede observar todas las filas; crear uno por fila multiplica el coste sin ganar nada.</li>
+  <li><strong>No escribas en lo que observas sin condición.</strong> Cambiar un atributo observado dentro del callback genera otro registro, y otro callback.</li>
+</ul>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Stimulus 3.2.2 y Node 26.15.0, con las versiones de navegador de <code>@mdn/browser-compat-data</code> 8.1.13 (10 de diciembre de 2026) y las mediciones en el Chromium de Playwright 1.65.1. El número de observers por controlador es un detalle interno de Stimulus que puede cambiar entre versiones. Un detalle curioso del mismo paquete: la cabecera de <code>dist/stimulus.umd.js</code> de la 3.2.2 dice «Stimulus 3.2.1»; si vendorizas el fichero, apunta la versión del <code>package.json</code>, no la de la cabecera.</p>
+  </div>
+</div>
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que rompe la compatibilidad o el rendimiento sin avisar</p>
+    <p><strong>Probar solo en tu navegador.</strong> Tu Chrome está al día; el portátil del almacén, quizá no. Sin el test del listón, el primer aviso es una incidencia de «el botón no hace nada».</p>
+    <p><strong>El debounce compartido.</strong> <code>const searchLater = debounce(...)</code> a nivel de módulo lo comparten todas las instancias del controlador: con dos buscadores en la página, teclear en uno cancela la búsqueda pendiente del otro. Créalo en <code>connect</code>.</p>
+    <p><strong>El debounce sin cancelar.</strong> Si el controlador se desconecta con una llamada pendiente, el callback se ejecuta después, sobre un elemento que ya no está en la página.</p>
+    <p><strong>Un debounce nuevo en cada evento.</strong> <code>type() { debounce(() =&gt; this.emit(), 300)() }</code> crea un temporizador por pulsación y no agrupa nada.</p>
+    <p><strong>Observar <code>document</code> por comodidad.</strong> Funciona en tu página de diez filas y cuesta 750 registros en la de quinientas.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Fija y vigila un listón cuando…</h4>
+    <ul>
+      <li>Sirves módulos sin transpilar a usuarios cuyo navegador no controlas</li>
+      <li>El equipo es más de una persona: lo que una sabe de compatibilidad, el test lo sabe por todas</li>
+      <li>Tienes clientes con equipos gestionados que se actualizan tarde (tiendas físicas, almacenes)</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Puedes relajarlo cuando…</h4>
+    <ul>
+      <li>Usas un bundler con un objetivo de compilación: el listón lo aplica la herramienta</li>
+      <li>Es una herramienta interna cuyos usuarios usan un navegador conocido y actualizado</li>
+      <li>Hablando de rendimiento: la página tiene pocas filas y pocos eventos. Mide antes de optimizar (<a href="cr-medir-primero.html">Medir primero</a>)</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Sin build, una sintaxis que el navegador no conoce es un <code>SyntaxError</code> que tumba todo el grafo estático del módulo; una API que falta solo falla al ejecutarse.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El listón se escribe como versiones concretas, sale de quién usa el panel, y Stimulus con <code>static targets</code> ya exige campos estáticos de clase (Safari 14.1).</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Lo que está permitido depende del listón: <code>#campo</code> y <code>??=</code> sirven para Chrome 98, Firefox 98 y Safari 15.4, y no para Firefox 78; <code>static {}</code>, lookbehind o <code>toSorted</code>, para ninguno de los dos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La opción <code>signal</code> de <code>addEventListener</code> se ignora en silencio por debajo de Safari 15, Chrome 90 y Firefox 86.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un test de expresiones regulares sobre el código del navegador vigila el listón, con comentarios fuera y excepciones que caducan.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Debounce para cuando el usuario para, throttle para mientras sigue, un observer cuando el navegador puede avisarte; créalos en <code>connect</code> y cancélalos en <code>disconnect</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Stimulus ya observa el documento; el tuyo, sobre el subárbol más pequeño, con <code>attributeFilter</code> y desconectado al salir.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="st-organizar-a-escala.html">
+              <small>← Anterior</small>
+              <b>Organizar Stimulus a escala: capas, nombres y un test que vigila</b>
+            </a>
+            <a href="st-componente-completo.html" class="next">
+              <small>Siguiente →</small>
+              <b>El componente completo: la tabla de pedidos de principio a fin</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
