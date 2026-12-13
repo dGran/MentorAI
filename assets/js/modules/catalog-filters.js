@@ -90,15 +90,18 @@
     return [...ranked, ...unranked];
   }
 
-  function hasActiveFilters() {
-    return [state.category, state.level, state.duration, state.tag].some((value) => value !== ALL);
+  function activeFilterCount() {
+    return [state.category, state.level, state.duration, state.tag].filter((value) => value !== ALL).length;
   }
 
   function summaryOf(visibleCount) {
+    const activeFilters = activeFilterCount();
+
     return {
       query: state.query.trim(),
       hasTerms: state.terms.length > 0,
-      hasActiveFilters: hasActiveFilters(),
+      hasActiveFilters: activeFilters > 0,
+      activeFilterCount: activeFilters,
       visibleCount,
       loaderState: loader?.estado() ?? MentorAI.Search.ESTADOS_DE_CARGA.SIN_PEDIR,
     };
@@ -264,8 +267,8 @@
     input.dispatchEvent(new Event("input"));
   }
 
-  function wireBookmarks(filtersEl) {
-    const savedCount = filtersEl?.querySelector(`[data-filter="${SAVED}"] .chip__count`);
+  function wireBookmarks() {
+    const savedCounts = chipContainers.map((container) => container.querySelector(`[data-filter="${SAVED}"] .chip__count`)).filter(Boolean);
 
     for (const button of document.querySelectorAll(".card__bookmark")) {
       button.addEventListener("click", (event) => {
@@ -275,7 +278,8 @@
         const isSaved = MentorAI.Bookmarks.toggle(button.dataset.bookmarkSlug);
         button.classList.toggle("is-saved", isSaved);
 
-        if (savedCount) savedCount.textContent = MentorAI.Bookmarks.count();
+        for (const savedCount of savedCounts) savedCount.textContent = String(MentorAI.Bookmarks.count());
+
         if (state.category === SAVED) apply();
       });
     }
@@ -299,7 +303,10 @@
     wireBookmarks,
     apply,
     articleResults,
-    retrySearch: () => loader?.reintentar(),
+    retrySearch() {
+      loader?.reintentar();
+      apply();
+    },
     setCards(cardEls, listener) {
       cards = cardEls;
       onApplied = listener;

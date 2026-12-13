@@ -126,7 +126,7 @@ test("with visible cards and the index ready there is nothing to say", () => {
 });
 
 function feedbackElements() {
-  const names = ["status", "statusText", "retry", "empty", "emptyText", "searchEverywhere", "searchInput"];
+  const names = ["status", "statusText", "retry", "empty", "emptyText", "searchEverywhere", "searchInput", "filterCount"];
   const elements = Object.fromEntries(names.map((name) => [name, fakeElement()]));
 
   elements.searchInput.focus = () => {
@@ -260,4 +260,61 @@ test("«Reintentar» asks for the index again and leaves the focus in the search
 
   assert.equal(retries, 1);
   assert.equal(elements.focused, elements.searchInput);
+});
+
+test("«Reintentar» repaints at once when the index already arrived through the palette", async () => {
+  const { input, injectedScripts, settle, lastSummary, MentorAI, sandbox } = openArticles("");
+
+  input.value = "prefetch";
+  input.dispatchEvent({ type: INPUT_EVENT });
+  injectedScripts[0].onerror();
+  await settle();
+  sandbox.MENTORAI_SEARCH = INDEX_FOR_PREFETCH;
+  MentorAI.CatalogFilters.retrySearch();
+
+  assert.equal(lastSummary().loaderState, LISTO);
+  assert.equal(lastSummary().visibleCount, 1);
+});
+
+test("the summary counts the active filters", () => {
+  const { MentorAI, lastSummary } = openArticles("");
+
+  assert.equal(lastSummary().activeFilterCount, 0);
+
+  MentorAI.CatalogFilters.selectCategory("mensajeria");
+  MentorAI.CatalogFilters.apply();
+
+  assert.equal(lastSummary().activeFilterCount, 1);
+});
+
+test("«Filtrar» shows how many filters are active, since the chips are not on the page below 560 px", () => {
+  const elements = { ...feedbackElements(), filterCount: fakeElement() };
+  const summary = { query: "", hasTerms: false, hasActiveFilters: true, visibleCount: 4, loaderState: LISTO };
+
+  Catalog.paintFeedback(elements, { ...summary, activeFilterCount: 2 });
+
+  assert.equal(elements.filterCount.hidden, false);
+  assert.equal(elements.filterCount.textContent, "2");
+
+  Catalog.paintFeedback(elements, { ...summary, hasActiveFilters: false, activeFilterCount: 0 });
+
+  assert.equal(elements.filterCount.hidden, true);
+});
+
+test("starring an article updates the «Guardados» count in every chip row, the drawer's included", () => {
+  const { MentorAI, sandbox } = openArticles("");
+  const countIn = () => ({ textContent: "0" });
+  const rows = [countIn(), countIn()];
+  const containers = rows.map((count) => ({ querySelectorAll: () => [], querySelector: () => count }));
+  const star = fakeElement();
+
+  star.dataset = { bookmarkSlug: "rabbitmq" };
+  star.classList = { toggle: () => {} };
+  sandbox.document.querySelectorAll = () => [star];
+  MentorAI.Bookmarks = { toggle: () => true, count: () => 1, has: () => false };
+  containers.forEach((container) => MentorAI.CatalogFilters.wireChips(container));
+  MentorAI.CatalogFilters.wireBookmarks(containers[0]);
+  star.dispatchEvent({ type: CLICK_EVENT, preventDefault: () => {}, stopPropagation: () => {} });
+
+  assert.deepEqual(rows.map((count) => count.textContent), ["1", "1"]);
 });

@@ -25,6 +25,7 @@
     emptyText: "cards-empty-text",
     searchEverywhere: "cards-search-everywhere",
     searchInput: "catalog-search",
+    filterCount: "open-filters-count",
   };
   const DRAWER_FOCUSABLE = "button, select";
   const ACTIVE_CHIP = ".chip.is-active";
@@ -110,6 +111,8 @@
     elements.emptyText.textContent = empty ? MESSAGES[empty](summary.query) : "";
     elements.searchEverywhere.hidden = !isSearchEverywhereOffered;
     elements.searchEverywhere.textContent = isSearchEverywhereOffered ? searchEverywhereLabel(summary.query) : "";
+    elements.filterCount.hidden = summary.activeFilterCount === 0;
+    elements.filterCount.textContent = String(summary.activeFilterCount);
   }
 
   function wireFeedback(elements, { retry }) {
@@ -146,7 +149,7 @@
 
       if (shouldOpen) {
         MentorAI.ScrollLock.lock(drawer);
-        requestAnimationFrame(() => (drawer.querySelector(ACTIVE_CHIP) ?? drawer.querySelectorAll(DRAWER_FOCUSABLE)[0])?.focus());
+        requestAnimationFrame(() => (drawer.querySelector(ACTIVE_CHIP) ?? drawer.querySelector(DRAWER_FOCUSABLE))?.focus());
         return;
       }
 
@@ -214,7 +217,7 @@
 
     paintPublishedStat(all);
     Filters.wireSearch();
-    Filters.wireBookmarks(chipHosts[0]);
+    Filters.wireBookmarks();
     Filters.apply();
     wireDrawer();
   }
