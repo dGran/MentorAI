@@ -148,10 +148,11 @@ window.MENTORAI_PATHS = [
     slug: "mas-alla-de-php",
     title: "Más allá de PHP",
     summary:
-      "Amplía tu stack aprendiendo lenguajes que abren puertas distintas: Go para servicios de alta concurrencia, Rust para sistemas con control total de memoria y Python, la lengua franca de datos e IA, hasta una API con FastAPI. Cada curso parte de cero y llega a producción.",
+      "Amplía tu stack aprendiendo lenguajes que abren puertas distintas: Go para servicios de alta concurrencia, y después Laravel Go para aplicaciones web completas con él; Rust para sistemas con control total de memoria y Python, la lengua franca de datos e IA, hasta una API con FastAPI. Los cursos de lenguaje parten de cero, y todos llegan a producción.",
     icon: "code",
     steps: [
       { type: "course", ref: "go" },
+      { type: "course", ref: "laravel-go" },
       { type: "course", ref: "rust" },
       { type: "course", ref: "python" },
     ],

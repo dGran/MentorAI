@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El ciclo de vida: arranque, servicios y contexto — MentorAI</title>
+    <meta name="description" content="Qué pasa desde que llamas a laravel.Run hasta que una petición devuelve su respuesta, cómo se cablean tus dependencias con services y por qué en Laravel Go todo viaja en el context.Context." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Go</span>
+        </nav>
+        <h1 class="tutorial-hero__title">El ciclo de vida: arranque, servicios y contexto</h1>
+        <p class="tutorial-hero__lead">
+          En Laravel Go no hay contenedor de servicios, ni helpers globales, ni excepciones. Hay un struct de opciones que describe la aplicación, un struct de servicios que construyes una vez y un context.Context que lo lleva todo. Entender estas tres piezas te evita la mitad de los errores raros del framework.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            28 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Go
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#arranque">El arranque: Options describe, Run ejecuta</a></li>
+            <li><a href="#peticion">El viaje de una petición</a></li>
+            <li><a href="#servicios">Servicios: tus dependencias, construidas una vez</a></li>
+            <li><a href="#contexto">El contexto lo lleva todo</a></li>
+            <li><a href="#errores">Errores devueltos, no excepciones</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lg-primer-proyecto.html">tu primer proyecto</a> añadiste una ruta y usaste <code>config.From(r)</code> sin pararte a pensar de dónde salía la configuración. Esta lección abre la caja: qué hace <code>laravel.Run</code> al arrancar, por dónde pasa una petición, dónde colocas tus propias dependencias (la tienda estrena aquí su primera: las tarifas de envío) y por qué casi todas las funciones del framework te piden un contexto.</p>
+
+<h2 id="arranque">
+            El arranque: Options describe, Run ejecuta
+            <a href="#arranque" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El <code>main.go</code> de cualquier app tiene una línea: <code>laravel.Run(bootstrap.Options())</code>. <code>Options()</code> no ejecuta nada; devuelve un valor <code>laravel.Options</code> que <strong>describe</strong> la aplicación. Este es el de la tienda, que es el del starter con el driver de SQLite:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · bootstrap/app.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func Options() laravel.Options {
+	return laravel.Options{
+		Routes: laravel.Routes{
+			Web:      routes.Web,
+			API:      routes.API,
+			Channels: routes.Channels,
+			Health:   "/up",
+		},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Web.Append(auth.Session[models.User]{})
+
+			m.Web.Append(inertia.Middleware{
+				Share:     share,
+				ErrorPage: "Error",
+			})
+		},
+		Views: resources.Views,
+
+		Drivers:    []db.Driver{sqlite.Driver},
+		Migrations: migrations.All,
+		Schema:     schema.Dumps,
+		Seeders:    seeders.All,
+
+		Commands:  commands.All,
+		Schedule:  commands.Schedule,
+		Listeners: listeners.All,
+		Jobs:      jobs.All,
+
+		Services: laravel.BuildServices(services.New),
+	}
+}</code></pre>
+</div>
+<p>La documentación no muestra el struct completo en ninguna página; en el código de v0.3.0 tiene más de cuarenta campos. Los que importan ahora:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Campo</th><th>Qué recibe</th><th>Para qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Routes</code></td><td><code>Web</code>, <code>API</code>, <code>Bare</code>, <code>Channels</code>, <code>APIPrefix</code>, <code>Health</code></td><td>Las funciones que registran rutas y la ruta de salud</td></tr>
+      <tr><td><code>Middleware</code></td><td><code>func(m *laravel.Middleware, cfg *config.Config)</code></td><td>Tocar las pilas global, <code>web</code> y <code>api</code></td></tr>
+      <tr><td><code>Configure</code></td><td><code>func(cfg *config.Config, env *config.Env)</code></td><td>Ajustes que no caben en una variable de entorno</td></tr>
+      <tr><td><code>Register</code></td><td><code>func(app *laravel.Registrar) error</code></td><td>Registrar stores, mailers o conexiones de cola propias</td></tr>
+      <tr><td><code>Services</code></td><td><code>laravel.BuildServices(services.New)</code></td><td>Tu struct de dependencias</td></tr>
+      <tr><td><code>Drivers</code>, <code>Migrations</code>, <code>Seeders</code>, <code>Schema</code></td><td>Listas</td><td>Base de datos y su esquema</td></tr>
+      <tr><td><code>Commands</code>, <code>Jobs</code>, <code>Listeners</code>, <code>Workflows</code>, <code>Schedule</code>, <code>Ticks</code></td><td>Listas y funciones</td><td>Todo lo que corre fuera de una petición</td></tr>
+      <tr><td><code>Errors</code>, <code>Logger</code>, <code>LogHandler</code>, <code>TracerProvider</code></td><td>Hooks</td><td>Cómo se reportan errores, logs y trazas</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>De aquí sale una regla que conviene grabarse: <strong>Laravel no descubre nada</strong>. Un job que no está en <code>jobs.All</code> no se puede despachar (el dispatch devuelve un error que te pide añadirlo) y un listener que no está en <code>listeners.All</code> simplemente nunca se llama, sin aviso. Si algo «no hace nada», lo primero es mirar si está en su lista.</p>
+<p><code>laravel.Run</code> construye la aplicación con <code>laravel.New(options)</code> en este orden, que es el mismo en el servidor, en los comandos y en los tests:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Configuración</b><small>Localiza la raíz, lee el entorno y el .env, ejecuta tu Configure</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Paquetes y app registran</b><small>Primero los paquetes instalados, luego tu Register</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Middleware y rutas</b><small>Pilas por defecto, cambios de paquetes y tu Middleware al final; después tus rutas</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">4</span>
+      <span><b>Comprobación</b><small>Variables inválidas o rutas en conflicto: se listan todas y la app no arranca</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">5</span>
+      <span><b>Servicios</b><small>services.New se llama una vez; todo comparte su resultado</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El arranque. La base de datos no se conecta hasta la primera consulta.</p>
+</div>
+<p>Con la aplicación construida, <code>Run</code> pone su logger como <code>slog</code> por defecto, copia el <code>.env</code> al entorno del proceso y mira los argumentos: sin comando ejecuta <code>serve</code>; con uno (<code>migrate</code>, <code>route:list</code> o uno tuyo), lo ejecuta con la misma configuración, base de datos y servicios. <code>Run</code> no devuelve error: si algo falla, lo imprime y sale.</p>
+<p>Si vienes de Laravel PHP, la diferencia de fondo es el modelo de proceso. Allí la aplicación arranca en cada petición (lo cuenta <a href="framework-ciclo-http.html">el ciclo HTTP de un framework</a>); aquí arranca una vez y vive mientras el binario corre, atendiendo peticiones concurrentes. Todo lo que construyes al arrancar lo comparten todas las peticiones a la vez.</p>
+
+<h2 id="peticion">
+            El viaje de una petición
+            <a href="#peticion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una vez arrancado, cada petición recorre siempre el mismo camino:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Kernel HTTP</b><small>Envuelve el *http.Request en web.Request, asigna el request ID, quita la barra final y mete la app en el contexto. /up responde aquí</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Middleware global</b><small>Cabeceras de seguridad, hosts de confianza, CORS, method spoofing, recorte de strings</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Router</b><small>Ruta encontrada; si el path existe con otro método, 405; si no, fichero de public/ o fallback</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">4</span>
+      <span><b>Grupo y ruta</b><small>Middleware web o api, los de tus grupos y los de la ruta; se lee el body</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">5</span>
+      <span><b>Handler</b><small>Devuelve *web.Response, o web.Fail(err) que se convierte en página o JSON de error</small></span>
+    </div>
+    <div class="flow__arrow" data-label="vuelta en orden inverso"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">6</span>
+      <span><b>Respuesta</b><small>Se guarda la sesión, se escribe la respuesta, corren los r.OnFinish y se registra la línea de log</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Una petición en Laravel Go. Un error o un panic en cualquier punto se convierte en respuesta de error: una petición nunca tumba el servidor.</p>
+</div>
+<p>Tres detalles de este recorrido que explican comportamientos que verás pronto. El middleware global corre <strong>antes</strong> del router, así que no sabe qué ruta se va a ejecutar ni puede leer la sesión. El body se lee <strong>antes</strong> del handler, así que un JSON malformado o demasiado grande falla sin que tu código llegue a correr. Y cada ruta tiene un <strong>timeout de 30 segundos</strong>: al vencer, el contexto de la petición se cancela y la respuesta es un <code>503</code>.</p>
+
+<h2 id="servicios">
+            Servicios: tus dependencias, construidas una vez
+            <a href="#servicios" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La tienda necesita calcular el coste de envío: una tarifa plana que se anula a partir de cierto importe. Los dos números son configuración, y la calculadora puede hacer falta en un handler, en un job o en un comando. Es justo lo que la documentación llama un servicio: algo que se construye una vez al arrancar, con configuración, y se comparte.</p>
+<p>La lógica va en su propio paquete, con nombre de lo que provee, y no sabe nada de Laravel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · shipping/rates.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package shipping
+
+type Rates struct {
+	flatCents     int64
+	freeFromCents int64
+}
+
+func NewRates(flatCents, freeFromCents int64) *Rates {
+	return &amp;Rates{flatCents: flatCents, freeFromCents: freeFromCents}
+}
+
+func (r *Rates) Cost(subtotal int64) int64 {
+	if subtotal &gt;= r.freeFromCents {
+		return 0
+	}
+
+	return r.flatCents
+}</code></pre>
+</div>
+<p>El paquete <code>services</code> solo cablea: construye cada dependencia desde el entorno y ofrece <code>From</code> para leerla desde cualquier contexto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · services/services.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package services
+
+import (
+	"context"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+
+	"app/shipping"
+)
+
+type Services struct {
+	ShippingRates *shipping.Rates
+}
+
+func New(env *config.Env, app *laravel.App) Services {
+	return Services{
+		ShippingRates: shipping.NewRates(
+			int64(env.Int("SHIPPING_FLAT_RATE_CENTS", 495)),
+			int64(env.Int("SHIPPING_FREE_FROM_CENTS", 5000)),
+		),
+	}
+}
+
+func From(ctx context.Context) *Services {
+	return laravel.ServicesOf[*Services](ctx)
+}</code></pre>
+</div>
+<p>Los importes van en céntimos y como enteros: nada de <code>float64</code> para dinero. Fíjate en el <code>*Services</code> de <code>From</code>: <code>laravel.BuildServices</code> guarda un <strong>puntero</strong> al valor que devuelve <code>New</code>, y <code>ServicesOf</code> busca por tipo exacto. Si escribes <code>ServicesOf[Services]</code>, sin el asterisco, no lo encuentra y hace <code>panic</code> (no devuelve error). Un handler lo usa así, y la ruta va en <code>routes/api.go</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · handlers/estimate/shipping.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package estimate
+
+import (
+	"go.laravel.com/web"
+
+	"app/services"
+)
+
+func Shipping(r *web.Request) *web.Response {
+	subtotal, err := r.PathInt("subtotal")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	shipping := services.From(r).ShippingRates.Cost(subtotal)
+
+	return web.JSON(map[string]int64{
+		"subtotal": subtotal,
+		"shipping": shipping,
+		"total":    subtotal + shipping,
+	})
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · routes/api.go (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">route.Get("/estimate/shipping/{subtotal}", estimate.Shipping).Where("subtotal", routing.Number)</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl -s http://127.0.0.1:8000/api/estimate/shipping/1000</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">{"subtotal":1000,"shipping":495,"total":1495}</code></pre>
+</div>
+<p>Como cada test construye su propia aplicación, también construye su propio <code>Services</code>. Eso permite cambiar la configuración de un test sin afectar a los demás, o sustituir un servicio entero por otro:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/shipping_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">package feature_test
+
+import (
+	"testing"
+
+	"go.laravel.com/laraveltest"
+
+	"app/services"
+	"app/shipping"
+	"app/tests"
+)
+
+func TestShippingIsFreeFromTheThreshold(t *testing.T) {
+	client := tests.New(t)
+
+	client.GetJSON("/api/estimate/shipping/6000").
+		AssertOK().
+		AssertJSON(map[string]int64{"subtotal": 6000, "shipping": 0, "total": 6000})
+}
+
+func TestTheFlatRateComesFromTheEnvironment(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{
+		"SHIPPING_FLAT_RATE_CENTS": "300",
+	}))
+
+	client.GetJSON("/api/estimate/shipping/1000").
+		AssertOK().
+		AssertJSON(map[string]int64{"subtotal": 1000, "shipping": 300, "total": 1300})
+}
+
+func TestAServiceCanBeSwapped(t *testing.T) {
+	client := tests.New(t)
+	services.From(client.Context()).ShippingRates = shipping.NewRates(0, 0)
+
+	client.GetJSON("/api/estimate/shipping/1000").
+		AssertOK().
+		AssertJSON(map[string]int64{"subtotal": 1000, "shipping": 0, "total": 1000})
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test ./tests/feature -run 'Shipping|FlatRate|Swapped' -v</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">--- PASS: TestShippingIsFreeFromTheThreshold (0.01s)
+--- PASS: TestTheFlatRateComesFromTheEnvironment (0.00s)
+--- PASS: TestAServiceCanBeSwapped (0.00s)
+PASS
+ok  	app/tests/feature	0.046s</code></pre>
+</div>
+<p>Las reglas de la documentación para decidir qué va en <code>Services</code> son pocas y claras:</p>
+<ul>
+  <li><strong>Sí:</strong> lo que necesita configuración de arranque, un SDK externo o un pool de conexiones, un <code>httpclient.Client</code> reutilizable o estado compartido en proceso.</li>
+  <li><strong>No:</strong> lo que Laravel ya pone en el contexto (base de datos, caché, mailer, colas: se usan con <code>db.Table</code>, <code>mail.To</code>…), la lógica sin estado (funciones planas con <code>ctx</code> como primer parámetro, no un <code>OrderService</code> vacío) ni los valores de una petición, como el usuario o el idioma.</li>
+  <li><strong>Las dependencias entre servicios</strong> se pasan por constructor dentro de <code>New</code>, para que el grafo se vea en un sitio y el compilador detecte lo que falta. Empieza con tipos concretos y pasa a una interfaz solo cuando haya dos implementaciones o necesites un fake.</li>
+</ul>
+<p>Hay un motivo estructural para que <code>services</code> sea un paquete aparte: <code>bootstrap</code> importa handlers y jobs, así que si un job importara <code>bootstrap</code> para llegar a sus dependencias habría un ciclo de imports, que Go no permite. El flujo queda en una sola dirección: <code>bootstrap → handlers, jobs → dominio → services → shipping</code>. Si vienes de PHP, esto ocupa el lugar del contenedor de servicios, sin resolución automática (lo cuenta en general <a href="inyeccion-dependencias.html">inyección de dependencias</a>).</p>
+
+<h2 id="contexto">
+            El contexto lo lleva todo
+            <a href="#contexto" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Go no guarda nada de la aplicación en variables globales: la aplicación viaja dentro del <code>context.Context</code> de cada petición, job o comando. Por eso cada test puede tener su propia app y correr en paralelo, y por eso casi todas las funciones del framework reciben un contexto primero. En un handler, <strong><code>r</code> es ese contexto</strong>: <code>web.Request</code> implementa <code>context.Context</code>, así que <code>config.From(r)</code>, <code>services.From(r)</code> o <code>model.Find[T](r, id)</code> funcionan sin más.</p>
+<p>La consecuencia para tu código es una convención: las funciones por debajo del handler reciben <code>ctx context.Context</code>, no <code>*web.Request</code>. Así la misma función corre desde un handler, un job, un comando o un test. Lo que solo tiene la petición (el input, la sesión, un parámetro de la ruta) se lee en el handler y se pasa como argumento.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Desde</th><th>El contexto que pasas</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Handler y middleware</td><td><code>r</code></td></tr>
+      <tr><td>Job, listener, comando, tarea programada</td><td>El <code>ctx</code> que recibe su método</td></tr>
+      <tr><td>Test</td><td><code>client.Context()</code></td></tr>
+      <tr><td>Un <code>main</code> propio con un <code>*laravel.App</code></td><td><code>app.Context(context.Background())</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Si pasas un contexto que no lleva la aplicación, como <code>context.Background()</code> o el <code>t.Context()</code> de un test, las funciones de Laravel hacen <code>panic</code> con un mensaje que dice exactamente qué pasar. Este test lo provoca a propósito:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">go · tests/feature/context_test.go</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="go">func TestTheContextMustCarryTheApp(t *testing.T) {
+	client := tests.New(t)
+	t.Log("with the app:", config.From(client.Context()).App.Name)
+
+	defer func() {
+		t.Log("without the app:", fmt.Sprint(recover()))
+	}()
+
+	config.From(context.Background())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · go test ./tests/feature -run Context -v</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    context_test.go:15: with the app: Tienda
+    context_test.go:18: without the app: config.From needs the application's context, but ctx doesn't carry it: pass the request, the ctx that your job, listener, or command received, or client.Context() in a test, not context.Background() or t.Context()
+--- PASS: TestTheContextMustCarryTheApp (0.01s)</code></pre>
+</div>
+<p>Además de la aplicación, el contexto lleva valores de la petición: el usuario autenticado, el request ID y los valores de log que añadas con <code>log.With(ctx, "clave", valor)</code>, que aparecerán en cada línea de log posterior y hasta en los jobs que despaches desde ahí. Para un valor propio que describe toda la petición (el inquilino de una app multiempresa) se usa el patrón estándar de Go: <code>context.WithValue</code> con una clave privada del paquete y una función lectora. Si solo lo necesita una función, pásalo como argumento.</p>
+<p>Y el contexto es también la <strong>cancelación</strong>, como en <a href="go-sync-y-context.html">sync y context</a>. El de la petición se cancela cuando el visitante se va, cuando vence el timeout de la ruta, al apagar el servidor y después de enviar la respuesta. Una consulta a la que pasas <code>r</code> devuelve error enseguida; un bucle de solo cálculo tiene que mirar <code>r.Err()</code> por sí mismo, porque Go no puede parar una función desde fuera.</p>
+<p>Eso tiene una trampa con las goroutines. Una goroutine que lanzas con <code>go</code> y a la que pasas <code>r</code> falla en cuanto se envía la respuesta, y si hace <code>panic</code>, como Laravel no la vigila, <strong>tumba el proceso entero</strong>. Para trabajo después de responder está <code>r.Background(func(ctx context.Context) error { ... })</code>: su contexto lleva la app pero no se cancela al responder, y sus errores y panics se reportan. No es una cola: si el proceso se reinicia, el trabajo se pierde. Para lo que no puede perderse, un job (<a href="lg-colas-eventos-y-tareas.html">colas, eventos y tareas</a>).</p>
+
+<h2 id="errores">
+            Errores devueltos, no excepciones
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El último pilar del ciclo de vida es cómo viajan los fallos. En Go los errores son valores (<a href="go-errores.html">errores como valores</a>) y Laravel Go no lo disimula: el código de dominio devuelve un <code>error</code> normal y solo el handler lo convierte en respuesta con <code>return web.Fail(err)</code>. El kernel decide el estado: <code>404</code> si el error viene de un registro que no existe, <code>422</code> si es de validación, el que el propio error diga si implementa <code>StatusCode() int</code>, y <code>500</code> en cualquier otro caso. Los <code>5xx</code> se registran en el log y se pasan al hook de reporte; fuera del modo debug, el usuario solo ve «Server Error».</p>
+<p>Un <code>panic</code> dentro de un handler o un middleware no tumba el servidor: Laravel lo recupera, lo reporta con su pila y responde <code>500</code>. Lo que no recupera es el de una goroutine tuya, como viste arriba. El detalle de errores, estados y respuestas lo trabajas en <a href="lg-peticiones-y-validacion.html">peticiones, validación y respuestas</a>.</p>
+
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con el ciclo de vida</p>
+    <ul>
+  <li><strong>Guardar datos de una petición en <code>Services</code>.</strong> La misma instancia la comparten todas las peticiones a la vez: el usuario de una acabaría en otra. Lo de la petición va en el contexto o como argumento.</li>
+  <li><strong>Estado mutable sin protección en un servicio.</strong> Varias goroutines lo tocan a la vez: protégelo con <code>sync.Mutex</code> o atómicos y pasa los tests con <code>go test -race ./...</code>.</li>
+  <li><strong>Hacer fallar <code>services.New</code> si falta un secreto.</strong> Laravel construye los servicios para todos los comandos, también <code>key:generate</code>, que fallaría en un clon sin <code>.env</code>. Usa un valor vacío por defecto y devuelve el error al usar el servicio.</li>
+  <li><strong><code>ServicesOf[Services]</code> sin puntero</strong>, o <code>config.From(context.Background())</code>: los dos hacen <code>panic</code>.</li>
+  <li><strong>Lanzar <code>go func()</code> desde un handler.</strong> Usa <code>r.Background</code> o, si el trabajo importa, una cola.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Ponlo en Services cuando…</h4>
+    <ul>
+      <li>Depende de configuración leída al arrancar (claves, URLs, tarifas)</li>
+      <li>Es caro de crear o mantiene conexiones (un SDK, un pool, un cliente HTTP)</li>
+      <li>Quieres poder sustituirlo por un fake en un test concreto</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Déjalo fuera cuando…</h4>
+    <ul>
+      <li>Es un valor de la petición: usuario, idioma, inquilino</li>
+      <li>Es lógica sin estado: una función con <code>ctx</code> basta</li>
+      <li>Laravel ya lo da desde el contexto: base de datos, caché, colas, correo</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>bootstrap.Options()</code> describe la app y <code>laravel.Run</code> la construye: configuración, registro, middleware y rutas, comprobación y, al final, <code>services.New</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Laravel no descubre nada: jobs, listeners y comandos que no estén en su lista no existen para él.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Cada petición pasa por kernel, middleware global, router, middleware de grupo y ruta, handler y vuelta; <code>/up</code> responde antes de todo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>Services</code> guarda tus dependencias de larga vida, construidas una vez y compartidas entre goroutines; <code>services.From(ctx)</code> las lee.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La petición es un <code>context.Context</code> que lleva la app: tus funciones reciben <code>ctx</code>, y un contexto sin app hace <code>panic</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los fallos son valores <code>error</code> que el handler entrega a <code>web.Fail</code>; los panics del handler se recuperan, los de tus goroutines no.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lg-primer-proyecto.html">
+              <small>← Anterior</small>
+              <b>Tu primer proyecto: de laravel new a la primera ruta</b>
+            </a>
+            <a href="lg-rutas-handlers-middleware.html" class="next">
+              <small>Siguiente →</small>
+              <b>Rutas, handlers y middleware</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -158,5 +158,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "gherkin-bdd": {
     "total": 36,
     "passingScore": null
+  },
+  "laravel-go": {
+    "total": 51,
+    "passingScore": null
   }
 };
