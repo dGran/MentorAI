@@ -199,5 +199,5 @@
     };
   }
 
-  MentorAI.PaletteView = { IDS, optionId, createTrigger, createDialog, list, mount, paint, paintSelection };
+  MentorAI.PaletteView = { IDS, optionId, shortcut, createTrigger, createDialog, list, mount, paint, paintSelection };
 })();

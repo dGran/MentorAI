@@ -188,7 +188,7 @@
     isListeningToHash = true;
   }
 
-  function renderInto(hostId, build) {
+  function renderInto(hostId, build, isShown = () => true) {
     const host = document.getElementById(hostId);
     const paths = window.MENTORAI_PATHS;
 
@@ -196,16 +196,21 @@
 
     const manifest = manifestMap();
 
-    host.innerHTML = paths.map((path) => build(path, manifest)).join("");
+    host.innerHTML = paths
+      .filter(isShown)
+      .map((path) => build(path, manifest))
+      .join("");
   }
 
-  /* ---------- API pública ---------- */
+  function renderHome({ excludedSlugs = [] } = {}) {
+    renderInto("home-paths", pathCardHtml, (path) => !excludedSlugs.includes(path.slug));
+  }
 
   MentorAI.Paths = {
     pathProgress,
     stepLessons,
     render: renderPaths,
-    renderHome: () => renderInto("home-paths", pathCardHtml),
+    renderHome,
     cardHtml: (path) => pathCardHtml(path, manifestMap()),
   };
 })();
