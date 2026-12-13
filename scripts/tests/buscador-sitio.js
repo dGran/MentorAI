@@ -10,6 +10,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const SITE_DATA = ["tutorials/manifest.js", "tutorials/courses.js", "tutorials/paths.js"];
 const SEARCH_MODULES = [
   "ui-text.js",
+  "catalog-card.js",
   "catalog-filters.js",
   "search.js",
   "search-engine.js",
