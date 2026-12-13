@@ -1,0 +1,107 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const { loadRealSite, searchIn } = require("./buscador-sitio.js");
+
+const site = loadRealSite();
+const MentorAI = site.MentorAI;
+const run = (query) => searchIn(site, query);
+
+const MAXIMUM_MILLISECONDS_PER_QUERY = 50;
+const MEASURED_QUERIES = ["docker", "cómo funciona un índice", "sql", "contenedores", "C#", "postgr", "docker kubernetes"];
+
+const published = Array.from(site.ACADEMIA_TUTORIALS).filter((item) => item.status !== "soon");
+const metadataOf = (item) =>
+  MentorAI.normalize([item.title, item.description, item.topic, ...(item.categories ?? []), ...(item.tags ?? [])].join(" "));
+const bodyOf = (item) => MentorAI.normalize(site.MENTORAI_SEARCH[item.slug] ?? "");
+const wholeWord = (word) => new RegExp(`(^|[^a-z0-9ñ])${word}([^a-z0-9ñ]|$)`);
+const slugsWhere = (isWanted) => published.filter(isWanted).map((item) => item.slug);
+const missingFrom = (found, expected) => expected.filter((slug) => !found.includes(slug));
+
+test("plural queries find the lessons that use the singular", () => {
+  assert.ok(run("contenedores").tutorials.includes("contenedor-di"));
+  assert.ok(run("patrones").tutorials.includes("sd-outbox"));
+  assert.ok(run("índices").tutorials.includes("cr-consultas-lentas"));
+});
+
+test("cola finds every lesson that talks about colas and leaves the longer words behind", () => {
+  const ranked = run("cola").tutorials;
+  const aboutQueues = slugsWhere((item) => wholeWord("colas?").test(`${metadataOf(item)} ${bodyOf(item)}`));
+  const onlyLongerWords = slugsWhere(
+    (item) => /(^|[^a-z0-9ñ])cola[a-zñ]+/.test(`${metadataOf(item)} ${bodyOf(item)}`) && !aboutQueues.includes(item.slug)
+  );
+  const lastAboutQueues = Math.max(...aboutQueues.map((slug) => ranked.indexOf(slug)));
+  const behind = onlyLongerWords.filter((slug) => ranked.includes(slug) && ranked.indexOf(slug) < lastAboutQueues);
+
+  assert.deepEqual(missingFrom(ranked, aboutQueues), []);
+  assert.deepEqual(behind, []);
+});
+
+test("sql finds the lessons that only say MySQL or PostgreSQL", () => {
+  const onlyCompounds = slugsWhere((item) => {
+    const text = `${metadataOf(item)} ${bodyOf(item)}`;
+
+    return /(mysql|postgresql)/.test(text) && !wholeWord("sql").test(text);
+  });
+
+  assert.ok(onlyCompounds.length > 0);
+  assert.deepEqual(missingFrom(run("sql").tutorials, onlyCompounds), []);
+});
+
+test("go and ia find the lessons that only mention them in the body", () => {
+  for (const term of ["go", "ia"]) {
+    const onlyInBody = slugsWhere((item) => wholeWord(term).test(bodyOf(item)) && !wholeWord(term).test(metadataOf(item)));
+
+    assert.ok(onlyInBody.length > 0, term);
+    assert.deepEqual(missingFrom(run(term).tutorials, onlyInBody), [], term);
+  }
+});
+
+test("the fragment of «qué es docker» highlights docker", () => {
+  const terms = MentorAI.searchTerms("qué es docker");
+  const fragment = MentorAI.Search.fragmento("k8s-desplegar-tu-app", terms);
+
+  assert.deepEqual(Array.from(terms), ["docker"]);
+  assert.match(fragment, /<mark>docker<\/mark>/i);
+});
+
+test("año only finds lessons with ñ", () => {
+  const withoutEnye = run("año").tutorials.filter((slug) => {
+    const item = published.find((candidate) => candidate.slug === slug);
+
+    return !`${metadataOf(item)} ${bodyOf(item)}`.includes("año");
+  });
+
+  assert.deepEqual(withoutEnye, []);
+});
+
+test("diseno and espanol, typed without ñ, find the lessons about diseño and español", () => {
+  const aboutDesign = slugsWhere((item) => wholeWord("diseño").test(MentorAI.normalize(item.title)));
+  const aboutSpanish = slugsWhere((item) => wholeWord("español").test(`${metadataOf(item)} ${bodyOf(item)}`));
+
+  assert.ok(aboutDesign.length > 0 && aboutSpanish.length > 0);
+  assert.deepEqual(missingFrom(run("diseno").tutorials, aboutDesign), []);
+  assert.deepEqual(missingFrom(run("espanol").tutorials, aboutSpanish), []);
+});
+
+test(`a query over the whole index takes less than ${MAXIMUM_MILLISECONDS_PER_QUERY} ms`, (context) => {
+  const preparationStart = performance.now();
+
+  run("preparar");
+
+  const preparation = performance.now() - preparationStart;
+  const timings = MEASURED_QUERIES.map((query) => {
+    const start = performance.now();
+
+    run(query);
+
+    return performance.now() - start;
+  });
+  const slowest = Math.max(...timings);
+
+  context.diagnostic(`first query, with the one-time preparation of the index: ${preparation.toFixed(1)} ms`);
+  context.diagnostic(`slowest of ${timings.length} queries: ${slowest.toFixed(1)} ms`);
+  assert.ok(slowest < MAXIMUM_MILLISECONDS_PER_QUERY, `${slowest.toFixed(1)} ms`);
+});
