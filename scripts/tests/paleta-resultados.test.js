@@ -5,93 +5,24 @@ const assert = require("node:assert/strict");
 
 const { loadSearchWith } = require("./buscador-sitio.js");
 
-const LESSONS_IN_THE_COURSE = 8;
-const MATCHING_ARTICLES = 7;
-const MATCHING_COURSES = 7;
-const FROM_ROOT = "./";
-const FROM_A_TUTORIAL = "../";
+const {
+  LESSONS_IN_THE_COURSE,
+  MATCHING_COURSES,
+  lessonSlugs,
+  FROM_ROOT,
+  FROM_A_TUTORIAL,
+  TUTORIALS,
+  COURSES,
+  PATHS,
+  loadPalette,
+  nothingDone,
+  groupsFor,
+  groupById,
+  plain,
+} = require("./paleta-fixture.js");
 
-const tutorial = (slug, fields = {}) => ({
-  slug,
-  title: `Pieza ${slug}`,
-  description: "Sin relación",
-  topic: "Varios",
-  categories: [],
-  tags: [],
-  href: `tutorials/${slug}.html`,
-  level: "Intermedio",
-  minutes: 14,
-  icon: "code",
-  status: "published",
-  ...fields,
-});
+const MANY_PATHS = 7;
 
-const lessonSlugs = Array.from({ length: LESSONS_IN_THE_COURSE }, (_, position) => `docker-leccion-${position + 1}`);
-const articleSlugs = Array.from({ length: MATCHING_ARTICLES }, (_, position) => `docker-articulo-${position + 1}`);
-
-const TUTORIALS = [
-  ...lessonSlugs.map((slug, position) =>
-    tutorial(slug, {
-      title: position % 2 === 0 ? `Lección ${position + 1}` : `Docker, lección ${position + 1}`,
-      tags: ["Docker"],
-      minutes: 10 + position,
-    })
-  ),
-  ...articleSlugs.map((slug, position) => tutorial(slug, { title: `Docker suelto ${position + 1}` })),
-  tutorial("en-descripcion", { description: "Habla de redes en la descripción" }),
-  tutorial("en-cuerpo"),
-  tutorial("sin-relacion"),
-  tutorial("proximo", { title: "Docker que vendrá", status: "soon" }),
-];
-
-const COURSES = [
-  { slug: "docker", title: "Docker de verdad", summary: "Contenedores", icon: "code", lessons: lessonSlugs },
-  ...Array.from({ length: MATCHING_COURSES - 1 }, (_, position) => ({
-    slug: `docker-curso-${position + 1}`,
-    title: `Docker extra ${position + 1}`,
-    summary: "",
-    modules: [{ title: "Único", summary: "", lessons: [] }],
-  })),
-];
-
-const PATHS = [
-  {
-    slug: "con-docker",
-    title: "Ruta con Docker",
-    summary: "",
-    icon: "bolt",
-    steps: [
-      { type: "course", ref: "docker" },
-      { type: "article", ref: "docker-articulo-1" },
-      { type: "article", ref: "en-cuerpo" },
-    ],
-  },
-];
-
-const CONTENT_INDEX = { "en-cuerpo": "aquí se levanta la red de contenedores con docker y se explica todo" };
-
-function loadPalette({ withContentIndex = true } = {}) {
-  const sandbox = loadSearchWith({
-    tutorials: TUTORIALS,
-    courses: COURSES,
-    paths: PATHS,
-    index: withContentIndex ? CONTENT_INDEX : null,
-  });
-
-  return sandbox.MentorAI;
-}
-
-const nothingDone = () => false;
-
-function groupsFor(query, { base = FROM_ROOT, expandedGroups = [], isDone = nothingDone, withContentIndex = true } = {}) {
-  const { PaletteResults } = loadPalette({ withContentIndex });
-  const found = PaletteResults.search(query);
-
-  return PaletteResults.groupsOf(found, { query, base, expandedGroups: new Set(expandedGroups), isDone });
-}
-
-const groupById = (groups, id) => groups.find((group) => group.id === id);
-const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test("results are grouped in Rutas, Cursos, Artículos and Lecciones, in that order", () => {
   const groups = groupsFor("docker");
@@ -140,13 +71,44 @@ test("a group shows at most 6 rows and says how many there are in total", () => 
   assert.equal(lessons.total, LESSONS_IN_THE_COURSE);
 });
 
-test("«Ver todos» of Rutas, Cursos and Artículos leads to their page with the query", () => {
+test("«Ver todos» of Artículos leads to its page with the query", () => {
   const groups = groupsFor("docker");
 
-  assert.equal(groupById(groups, "courses").more.href, "./cursos.html?q=docker");
   assert.equal(groupById(groups, "articles").more.href, "./articulos.html?q=docker");
+  assert.equal(groupById(groups, "articles").more.isExpander, false);
   assert.equal(groupById(groupsFor("Docker suelto&"), "articles").more.href, "./articulos.html?q=Docker%20suelto%26");
   assert.equal(groupById(groups, "courses").more.label, "Ver todos (7)");
+});
+
+test("«Ver todos» of Cursos expands the group inside the palette, like Lecciones", () => {
+  const collapsed = groupById(groupsFor("docker"), "courses");
+  const expanded = groupById(groupsFor("docker", { expandedGroups: ["courses"] }), "courses");
+
+  assert.equal(collapsed.more.isExpander, true);
+  assert.equal(collapsed.more.href, null);
+  assert.equal(expanded.rows.length, MATCHING_COURSES);
+  assert.equal(expanded.more, null);
+});
+
+test("«Ver todos» of Rutas expands the group inside the palette, like Lecciones", () => {
+  const manyPaths = Array.from({ length: MANY_PATHS }, (_, position) => ({
+    slug: `docker-ruta-${position + 1}`,
+    title: `Ruta Docker ${position + 1}`,
+    summary: "",
+    icon: "bolt",
+    steps: [],
+  }));
+  const { PaletteResults } = loadSearchWith({ tutorials: TUTORIALS, courses: COURSES, paths: manyPaths }).MentorAI;
+  const groupsWith = (expandedGroups) =>
+    PaletteResults.groupsOf(PaletteResults.search("docker"), { query: "docker", base: FROM_ROOT, expandedGroups: new Set(expandedGroups), isDone: nothingDone });
+  const collapsed = groupById(groupsWith([]), "paths");
+  const expanded = groupById(groupsWith(["paths"]), "paths");
+
+  assert.equal(collapsed.rows.length, 6);
+  assert.equal(collapsed.more.isExpander, true);
+  assert.equal(collapsed.more.href, null);
+  assert.equal(expanded.rows.length, MANY_PATHS);
+  assert.equal(expanded.more, null);
 });
 
 test("a group with 6 results or fewer has no «Ver todos»", () => {
@@ -171,7 +133,7 @@ test("links work from the root and from a tutorial", () => {
     assert.equal(groupById(groups, "courses").rows.find((row) => row.id === "course:docker").href, `${base}curso.html?slug=docker`);
     assert.equal(groupById(groups, "articles").rows[0].href, `${base}tutorials/${groupById(groups, "articles").rows[0].id.split(":")[1]}.html`);
     assert.equal(groupById(groups, "lessons").rows[0].href, `${base}tutorials/${groupById(groups, "lessons").rows[0].id.split(":")[1]}.html`);
-    assert.equal(groupById(groups, "courses").more.href, `${base}cursos.html?q=docker`);
+    assert.equal(groupById(groups, "articles").more.href, `${base}articulos.html?q=docker`);
   }
 });
 

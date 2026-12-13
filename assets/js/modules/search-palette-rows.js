@@ -31,10 +31,10 @@
   const EMPTY_GROUP_IDS = { RECENT: "recent", PAGES: "pages" };
   const GROUP_IDS = { PATHS: "paths", COURSES: "courses", ARTICLES: "articles", LESSONS: "lessons" };
   const GROUPS = [
-    { id: GROUP_IDS.PATHS, label: "Rutas", page: "rutas.html", one: "ruta", many: "rutas" },
-    { id: GROUP_IDS.COURSES, label: "Cursos", page: "cursos.html", one: "curso", many: "cursos" },
-    { id: GROUP_IDS.ARTICLES, label: "Artículos", page: "articulos.html", one: "artículo", many: "artículos" },
-    { id: GROUP_IDS.LESSONS, label: "Lecciones", page: null, one: "lección", many: "lecciones" },
+    { id: GROUP_IDS.PATHS, label: "Rutas", page: "rutas.html", isSeenOnItsPage: false, one: "ruta", many: "rutas" },
+    { id: GROUP_IDS.COURSES, label: "Cursos", page: "cursos.html", isSeenOnItsPage: false, one: "curso", many: "cursos" },
+    { id: GROUP_IDS.ARTICLES, label: "Artículos", page: "articulos.html", isSeenOnItsPage: true, one: "artículo", many: "artículos" },
+    { id: GROUP_IDS.LESSONS, label: "Lecciones", page: null, isSeenOnItsPage: false, one: "lección", many: "lecciones" },
   ];
 
   const counted = (count, { one, many }) => `${count} ${count === 1 ? one : many}`;

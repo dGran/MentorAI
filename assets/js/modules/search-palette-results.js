@@ -40,7 +40,7 @@
     const id = `${ROW_KINDS.MORE}:${group.id}`;
     const label = LABELS.seeAll(total);
 
-    if (!group.page) return { id, label, href: null, isExpander: true };
+    if (!group.isSeenOnItsPage) return { id, label, href: null, isExpander: true };
 
     const href = `${base}${group.page}?${MentorAI.CatalogFilters.QUERY_PARAM}=${encodeURIComponent(query)}`;
 
