@@ -157,7 +157,7 @@ test("the fragment highlights every term present, not only the first", () => {
   const { MentorAI } = loadSearchWith({ tutorials: [], index: { pieza: "levanta Docker y después Compose con un fichero" } });
 
   assert.equal(
-    MentorAI.Search.fragmento("pieza", ["docker", "compose", "kubernetes"]),
+    MentorAI.Search.fragmento("pieza", MentorAI.SearchEngine.search("docker compose kubernetes")),
     "levanta <mark>Docker</mark> y después <mark>Compose</mark> con un fichero"
   );
 });
@@ -165,7 +165,7 @@ test("the fragment highlights every term present, not only the first", () => {
 test("the fragment highlights a hyphenated word found by its terms written together", () => {
   const { MentorAI } = loadSearchWith({ tutorials: [], index: { arbol: "un índice B-tree ordena las claves" } });
 
-  assert.equal(MentorAI.Search.fragmento("arbol", ["btree"]), "un índice <mark>B-tree</mark> ordena las claves");
+  assert.equal(MentorAI.Search.fragmento("arbol", MentorAI.SearchEngine.search("btree")), "un índice <mark>B-tree</mark> ordena las claves");
 });
 
 test("a query with ñ only finds ñ, and one without ñ finds both n and ñ", () => {

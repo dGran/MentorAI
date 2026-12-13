@@ -155,7 +155,7 @@ test("autenticación finds the same with or without accents and case", () => {
 });
 
 test("the fragment of a real result shows the accents of the lesson", () => {
-  const fragment = MentorAI.Search.fragmento("autenticacion", MentorAI.searchTerms("autenticacion"));
+  const fragment = MentorAI.Search.fragmento("autenticacion", MentorAI.SearchEngine.search("autenticacion"));
 
   assert.match(fragment, /<mark>[Aa]utenticación<\/mark>/);
 });

@@ -325,7 +325,7 @@
     const resultados = [
       ...colecciones,
       ...tutoriales.map(({ item, isContentMatch }) =>
-        miniCardHtml(item, isContentMatch ? Search.fragmento(item.slug, found.terms, found.contentRules) : "")
+        miniCardHtml(item, isContentMatch ? Search.fragmento(item.slug, found) : "")
       ),
     ].join("");
 

@@ -226,8 +226,6 @@
     return porTipo[PREFIX];
   }
 
-  const reglaSinMotor = (termino) => ({ isPrefixAllowed: !soloCuentaEnteroEnElCuerpo(termino), isEndAllowed: true });
-
   function sinSolapes(tramos) {
     const ordenados = [...tramos].sort((uno, otro) => uno.start - otro.start || otro.end - uno.end);
 
@@ -263,16 +261,16 @@
     };
   }
 
-  function fragmento(slug, terminos, reglasDelMotor = new Map()) {
+  function fragmento(slug, busqueda) {
+    const reglasDelMotor = [...busqueda.contentRules];
     const normalizado = cuerpo()?.textos.get(slug);
 
-    if (typeof normalizado !== "string" || terminos.length === 0) return "";
+    if (typeof normalizado !== "string" || reglasDelMotor.length === 0) return "";
 
     const original = indice()[slug];
     const texto = original.length === normalizado.length ? original : normalizado;
-    const porTermino = terminos
-      .map(MentorAI.searchTerm)
-      .map((termino) => tramosDelTermino(normalizado, termino, reglasDelMotor.get(termino.text) ?? reglaSinMotor(termino)))
+    const porTermino = reglasDelMotor
+      .map(([termino, regla]) => tramosDelTermino(normalizado, MentorAI.searchTerm(termino), regla))
       .filter((encontrados) => encontrados.length > 0);
 
     if (porTermino.length === 0) return "";
