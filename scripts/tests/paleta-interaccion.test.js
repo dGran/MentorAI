@@ -186,3 +186,34 @@ test("each move command has its step", () => {
   assert.equal(STEPS[COMMANDS.NEXT], 1);
   assert.equal(STEPS[COMMANDS.PREVIOUS], -1);
 });
+
+function fakeFocusable({ isConnected = true, isRendered = true, isInert = false, isBody = false } = {}) {
+  return {
+    isConnected,
+    isBody,
+    getClientRects: () => (isRendered ? [{}] : []),
+    closest: () => (isInert ? {} : null),
+  };
+}
+
+test("closing gives the focus back to what had it before, if it is still there and visible", () => {
+  const { focusTargetOnClose } = loadInteraction();
+  const trigger = fakeFocusable();
+  const chip = fakeFocusable();
+  const body = fakeFocusable({ isBody: true });
+
+  assert.equal(focusTargetOnClose(chip, trigger, body), chip);
+  assert.equal(focusTargetOnClose(trigger, trigger, body), trigger);
+});
+
+test("closing falls back to the header button when the previous focus is gone, hidden, inert or the page itself", () => {
+  const { focusTargetOnClose } = loadInteraction();
+  const trigger = fakeFocusable();
+  const body = fakeFocusable({ isBody: true });
+
+  assert.equal(focusTargetOnClose(fakeFocusable({ isConnected: false }), trigger, body), trigger);
+  assert.equal(focusTargetOnClose(fakeFocusable({ isRendered: false }), trigger, body), trigger);
+  assert.equal(focusTargetOnClose(fakeFocusable({ isInert: true }), trigger, body), trigger);
+  assert.equal(focusTargetOnClose(body, trigger, body), trigger);
+  assert.equal(focusTargetOnClose(null, trigger, body), trigger);
+});

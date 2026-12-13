@@ -10,41 +10,74 @@
   const MAIN_BUTTON = 0;
   const KEYS = { TAB: "Tab", ESCAPE: "Escape" };
   const SELECTORS = { OPTION: '[role="option"]', CLOSE: ".search-palette__close", RETRY: ".search-palette__retry" };
-  const state = { query: "", expandedGroups: new Set(), returnFocusTo: null };
+  const state = { returnFocusTo: null };
   let elements = null;
   let loader = null;
+  let results = null;
   let selection = null;
   let announcer = null;
   let focusTrap = null;
 
+  function createResultsState({ contextFor }) {
+    const resultsSelection = MentorAI.PaletteInteraction.createSelection();
+    const expandedGroups = new Set();
+    let query = "";
+
+    function build() {
+      const view = MentorAI.PaletteResults.view({ query, expandedGroups, ...contextFor() });
+      const { html, rows } = MentorAI.PaletteView.list(view.groups);
+
+      resultsSelection.replace(rows, { isPreselected: view.isPreselected });
+
+      return { view, html, rows };
+    }
+
+    return {
+      selection: resultsSelection,
+      query: () => query,
+      build,
+      setQuery(nextQuery) {
+        query = nextQuery;
+        expandedGroups.clear();
+        resultsSelection.clear();
+      },
+      expand(row) {
+        const position = resultsSelection.positionOf(row.id);
+
+        expandedGroups.add(row.groupId);
+
+        const built = build();
+
+        resultsSelection.selectAt(position);
+
+        return built;
+      },
+    };
+  }
+
+  const pageContext = () => ({
+    loaderState: loader.estado(),
+    base: MentorAI.basePath(),
+    reading: MentorAI.Reading.list(),
+    isDone: (slug) => MentorAI.Progress.has(slug),
+  });
+
   const paintSelection = ({ shouldScroll = false } = {}) => MentorAI.PaletteView.paintSelection(elements, selection.index(), { shouldScroll });
 
-  function render() {
-    const { PaletteView } = MentorAI;
-    const view = MentorAI.PaletteResults.view({
-      query: state.query,
-      expandedGroups: state.expandedGroups,
-      loaderState: loader.estado(),
-      base: MentorAI.basePath(),
-      reading: MentorAI.Reading.list(),
-      isDone: (slug) => MentorAI.Progress.has(slug),
-    });
-    const { html, rows } = PaletteView.list(view.groups);
-
-    selection.replace(rows, { isPreselected: view.isPreselected });
-    PaletteView.paint(elements, { html, view, query: state.query.trim() });
-    paintSelection();
+  function show({ view, html }, { shouldScroll = false } = {}) {
+    MentorAI.PaletteView.paint(elements, { html, view, query: results.query().trim() });
+    paintSelection({ shouldScroll });
     announcer.say(view.announcement);
   }
+
+  const render = () => show(results.build());
 
   const renderIfOpen = () => {
     if (elements.dialog.open) render();
   };
 
   function search(query) {
-    state.query = query;
-    state.expandedGroups.clear();
-    selection.clear();
+    results.setQuery(query);
 
     if (MentorAI.PaletteResults.shouldLoadIndex(query)) loader.pedir();
 
@@ -66,17 +99,10 @@
     state.returnFocusTo = null;
     announcer.silence();
     MentorAI.ScrollLock.release(elements.dialog);
-    returnFocusTo.focus();
+    MentorAI.PaletteInteraction.focusTargetOnClose(returnFocusTo, elements.trigger, document.body).focus();
   }
 
-  function expand(row) {
-    const index = selection.positionOf(row.id);
-
-    state.expandedGroups.add(row.groupId);
-    render();
-    selection.selectAt(index);
-    paintSelection({ shouldScroll: true });
-  }
+  const expand = (row) => show(results.expand(row), { shouldScroll: true });
 
   function activate(row) {
     if (!row) return;
@@ -181,7 +207,7 @@
     if (!MentorAI.PaletteInteraction.isShortcut(event) || isAnotherModalOpen()) return;
 
     event.preventDefault();
-    open();
+    open({ returnFocusTo: document.activeElement });
   }
 
   function open({ query = "", returnFocusTo = null } = {}) {
@@ -209,7 +235,8 @@
     const { PaletteInteraction } = MentorAI;
 
     loader = MentorAI.Search.crearCargador({ plazoMs: INDEX_TIMEOUT_MS, alCambiar: renderIfOpen });
-    selection = PaletteInteraction.createSelection();
+    results = createResultsState({ contextFor: pageContext });
+    selection = results.selection;
     announcer = PaletteInteraction.createAnnouncer(elements.live, { delayMs: ANNOUNCE_DELAY_MS });
     focusTrap = MentorAI.FocusTrap.create(elements.dialog, FOCUSABLE);
 
@@ -218,5 +245,5 @@
     document.addEventListener("keydown", onShortcut);
   }
 
-  MentorAI.SearchPalette = { init, open };
+  MentorAI.SearchPalette = { init, open, createResultsState };
 })();

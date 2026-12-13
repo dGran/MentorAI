@@ -9,6 +9,7 @@
   const COMMANDS = { NEXT: "next", PREVIOUS: "previous", ACTIVATE: "activate" };
   const INPUT_COMMANDS = { ArrowDown: COMMANDS.NEXT, ArrowUp: COMMANDS.PREVIOUS, Enter: COMMANDS.ACTIVATE };
   const STEPS = { [COMMANDS.NEXT]: 1, [COMMANDS.PREVIOUS]: -1 };
+  const INERT = "[inert]";
 
   function nextIndex(current, step, count) {
     if (count === 0) return -1;
@@ -87,5 +88,21 @@
     };
   }
 
-  MentorAI.PaletteInteraction = { COMMANDS, STEPS, nextIndex, createSelection, isShortcut, inputCommand, createAnnouncer };
+  function focusTargetOnClose(previous, fallback, page) {
+    const isStillUsable =
+      Boolean(previous) && previous !== page && previous.isConnected && previous.getClientRects().length > 0 && !previous.closest(INERT);
+
+    return isStillUsable ? previous : fallback;
+  }
+
+  MentorAI.PaletteInteraction = {
+    COMMANDS,
+    STEPS,
+    nextIndex,
+    createSelection,
+    isShortcut,
+    inputCommand,
+    createAnnouncer,
+    focusTargetOnClose,
+  };
 })();

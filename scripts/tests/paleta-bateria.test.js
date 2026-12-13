@@ -11,8 +11,8 @@ const site = loadRealSite();
 const { PaletteResults, PaletteRows, normalize, searchTerms } = site.MentorAI;
 const EVERY_GROUP = new Set(Object.values(PaletteRows.GROUP_IDS));
 const SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES = new Map([
-  ["Q10", { query: "C#", leftOut: ["go-que-es", "sb-que-es-supabase"], titlesWithTheTerm: 0 }],
-  ["Q30", { query: "go", leftOut: ["go-channels"], titlesWithTheTerm: 18 }],
+  ["Q10", { query: "C#", leftOut: ["go-que-es", "sb-que-es-supabase"] }],
+  ["Q30", { query: "go", leftOut: ["go-channels"] }],
 ]);
 
 const slugOf = (row) => row.id.slice(row.id.indexOf(":") + 1);
@@ -66,18 +66,23 @@ test("the only short queries in the battery are the ones listed as searching tit
   );
 });
 
-for (const [id, { query, leftOut, titlesWithTheTerm }] of SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES) {
+const UNPUBLISHED_STATUS = "soon";
+const CATALOG_TITLES = [
+  ...site.ACADEMIA_TUTORIALS.filter((tutorial) => tutorial.status !== UNPUBLISHED_STATUS),
+  ...site.MENTORAI_COURSES,
+  ...site.MENTORAI_PATHS,
+].map((piece) => piece.title);
+
+const titlesWithEveryTerm = (terms) => CATALOG_TITLES.filter((title) => terms.every((term) => hasWordStartingWith(title, term)));
+
+for (const [id, { query, leftOut }] of SHORT_QUERIES_THAT_ONLY_SEARCH_TITLES) {
   test(`${id} «${query}» only brings pieces whose title has the term, and leaves out what only the rest says`, () => {
     const terms = Array.from(searchTerms(query));
     const palette = paletteResults(query);
     const everywhere = searchIn(site, query).tutorials;
     const inPalette = [...palette.articles, ...palette.lessons];
 
-    assert.equal(palette.titles.length, titlesWithTheTerm, `${id}: ${JSON.stringify(palette.titles)}`);
-
-    for (const title of palette.titles) {
-      assert.ok(terms.every((term) => hasWordStartingWith(title, term)), `${id}: «${title}» does not have «${query}» in its title`);
-    }
+    assert.deepEqual(Array.from(palette.titles).sort(), titlesWithEveryTerm(terms).sort(), `${id}: titles in the palette vs the catalog`);
 
     for (const slug of leftOut) {
       assert.ok(everywhere.includes(slug), `${id}: the engine should find ${slug}`);

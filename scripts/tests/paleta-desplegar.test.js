@@ -10,7 +10,7 @@ const { loadSearchWith } = require("./buscador-sitio.js");
 const { TUTORIALS, COURSES, PATHS, CONTENT_INDEX, FROM_ROOT, nothingDone } = require("./paleta-fixture.js");
 
 const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
-const INTERFACE_MODULES = ["search-palette-view.js", "search-palette-interaction.js"];
+const INTERFACE_MODULES = ["search-palette-view.js", "search-palette-interaction.js", "search-palette.js"];
 const QUERY = "docker";
 
 function openPalette() {
@@ -20,29 +20,18 @@ function openPalette() {
 
   for (const file of INTERFACE_MODULES) vm.runInContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, { filename: file });
 
-  const { PaletteResults, PaletteView, PaletteInteraction } = sandbox.MentorAI;
-  const expandedGroups = new Set();
-  const selection = PaletteInteraction.createSelection();
+  const results = sandbox.MentorAI.SearchPalette.createResultsState({
+    contextFor: () => ({ loaderState: sandbox.MentorAI.Search.ESTADOS_DE_CARGA.SIN_PEDIR, base: FROM_ROOT, reading: [], isDone: nothingDone }),
+  });
 
-  function render() {
-    const found = PaletteResults.search(QUERY);
-    const groups = PaletteResults.groupsOf(found, { query: QUERY, base: FROM_ROOT, expandedGroups, isDone: nothingDone });
-    const { rows } = PaletteView.list(groups);
+  results.setQuery(QUERY);
 
-    selection.replace(rows, { isPreselected: true });
-
-    return rows;
-  }
-
-  function expand(row) {
-    const position = selection.positionOf(row.id);
-
-    expandedGroups.add(row.groupId);
-    render();
-    selection.selectAt(position);
-  }
-
-  return { sandbox, selection, render, expand };
+  return {
+    sandbox,
+    selection: results.selection,
+    render: () => results.build().rows,
+    expand: (row) => results.expand(row),
+  };
 }
 
 for (const groupId of ["courses", "lessons"]) {
