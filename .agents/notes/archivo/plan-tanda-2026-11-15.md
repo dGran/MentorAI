@@ -1,5 +1,9 @@
 # Tanda 2026-11-15 — buscador global (#202 → #203)
 
+> **Veredicto (2026-12-13): superada.** #202 se desplegó aquí; #203 no se retomó: la auditoría del 2026-12-12 lo
+> rehízo como MEN-95 dentro de la tanda 2026-12-13 (MEN-96 → MEN-100), ya cerrada. Ver
+> `archivo/plan-tanda-2026-12-13.md`.
+
 ## 1. Estado de partida, medido hoy
 
 - `main` en `60d09ca` (= `origin/main`), árbol limpio.

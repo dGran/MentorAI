@@ -1,20 +1,36 @@
 # Estado del proyecto
 
-Última actualización: **2026-11-15**.
+Última actualización: **2026-12-13**.
 
 Este fichero se lee al empezar cada sesión y está pensado para leerse **entero**.
 Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 
 ## Dónde está el proyecto
 
-**369 tutoriales · 37 cursos · 7 rutas · 654 preguntas de examen · 884 checks ·
-112 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
+**421 tutoriales · 41 cursos · 8 rutas · 810 preguntas de examen · 1040 checks ·
+124 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v115**.
 
-**Tanda en pausa: buscador global (#202 → #203).** #202 (extraer el motor de búsqueda a `search-engine.js`) está
-desplegado; #203 (la paleta de búsqueda en el header, con `Ctrl+K`) espera a que el usuario fije un límite de tiempo
-nuevo. Contrato, registro y cómo retomar: `.agents/notes/plan-tanda-2026-11-15.md` § Cómo retomar.
+**El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3)
+y MEN-102 (datos raros de `localStorage` en el inicio, P3).
+
+**Buscador global, tanda cerrada (2026-12-13, MEN-96 → MEN-100, v107-v115).** Índice limpio (MEN-96), header sin
+desbordes (MEN-97), motor reconstruido con una batería de 42 consultas como test (MEN-98,
+`scripts/tests/buscador-consultas.js`), paleta global en el header con `Ctrl+K`/`/` (MEN-95: `search-palette*.js` y
+`modal.js` con `FocusTrap`, `ScrollLock` y `Drawer`), inicio con un botón que abre la paleta y hero compacto si hay
+actividad (MEN-99) y Artículos sin callejones: `?q=`, recuento estricto igual al de la paleta y panel de filtros
+móvil (MEN-100). Contrato y registro: `archivo/plan-tanda-2026-12-13.md`.
+
+**Cursos nuevos (2026-12-12/13, carril «como Supabase»: sin issue, una rama y un PR por curso, revisor fresco que
+ejecuta en Docker, merge cuando lo dice el usuario):** `gherkin-bdd` (Behat 4 + Cucumber-JS y pytest-bdd),
+`tests-js-frontend` y `stimulus` (patrones de una rama de trabajo del usuario reescritos en la «tienda»; **el
+código de la empresa no se cita ni se nombra**), `laravel-go` (v0.3.0, beta) y la ruta `frontend-sin-build`.
+**En preparación** (mismo carril, plan en `.agents/tasks/cursos-gherkin-laravel-go/workflow.md`, gitignored):
+`laravel-rust` (v0.3.0), `capacitor` (9.2.0) y `tauri` (2.x). Lección de laravel-go que se aplica a todos: cada
+lección muestra **todo** el código que usa, y se comprueba reconstruyendo la app solo con lo mostrado.
+Pendiente: `lg-que-es-laravel-go.html` dice que Laravel Go no publicó benchmark; desde el 3/12 sí (se corrige en
+el PR de laravel-rust).
 
 **Artículo `strata-ia-local` (2026-11-15):** Strata (`Niko1221/Strata`), motor open source que ejecuta
 Qwen3.8-Flash-Next (MoE ~125B) en PC de consumo repartiendo expertos entre VRAM, RAM y SSD. Escrito contra la
@@ -317,6 +333,12 @@ discutirlas por olvido:
 
 Cada una costó una depuración; están aquí para no repetirlas.
 
+- **Un módulo compartido nuevo deja sin cargar las lecciones escritas en paralelo** (2026-12-13): las lecciones
+  de los cursos se escribieron antes de la paleta y no traían sus 6 `<script>`. `validar.js` da ERROR «le falta
+  el módulo» al cruzar la rama con `main`; se insertan con un script que comprueba que el texto visible no
+  cambia, nunca a mano.
+- **Una lección nueva puede quitarle el primer puesto a otra en la batería del buscador** (Q17, `lg-autenticacion`
+  frente a `autenticacion`): se ajusta el oráculo a «cualquiera de las piezas dedicadas», no el contenido.
 - **El examen de un curso se monta en su última lección**, no en `curso.html`: el QA de una pregunta
   va a `tutorials/<última lección>.html#quiz` (#190).
 - **`validar.js` compara `reviewed` con la fecha UTC.** Entre medianoche local y medianoche UTC, la
