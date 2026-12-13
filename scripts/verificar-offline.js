@@ -30,7 +30,7 @@ const ROOT = path.join(__dirname, "..");
 const PUERTO_WEB = 8899;
 const PUERTO_CDP = 9336;
 const SUBDIR = "MentorAI";
-const ANCHOS_MOVILES = [320, 375];
+const ANCHOS_MOVILES = [320, 375, 600, 640];
 const ALTO_MOVIL = 800;
 const LIMITE_VISTA_MOVIL_MS = 6000;
 const ESPERA_DATOS_BAJO_DEMANDA_MS = 2000;
@@ -241,14 +241,19 @@ async function medirDesbordesMoviles(sesion) {
           continue;
         }
 
-        const { exceso, titulo } = await sesion.evaluar(`({
+        const { exceso, excesoCabecera, titulo } = await sesion.evaluar(`({
           exceso: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          excesoCabecera: (function (cabecera) {
+            return cabecera ? cabecera.scrollWidth - cabecera.clientWidth : 0;
+          })(document.querySelector(".nav__inner")),
           titulo: (document.querySelector("h1") || {}).textContent || "",
         })`);
 
         if (!titulo.trim() || /sin conexi/i.test(titulo)) sinPintar.push(`${vista} a ${ancho}px`);
 
         if (exceso > 0) desbordes.push(`${vista} a ${ancho}px: +${exceso}px`);
+
+        if (excesoCabecera > 0) desbordes.push(`cabecera de ${vista} a ${ancho}px: +${excesoCabecera}px`);
       }
     }
   } finally {
@@ -472,7 +477,7 @@ async function main() {
     const isMovilMedido = movil.cursos > 0 && movil.tutoriales > 0 && problemasMoviles.length === 0;
 
     anotar(
-      "sin scroll horizontal a 320 y 375 px",
+      `sin scroll horizontal a ${ANCHOS_MOVILES.join(", ")} px`,
       isMovilMedido ? `${movil.vistas} vistas` : problemasMoviles.slice(0, 3).join(" · ") || "sin cursos ni tutoriales que medir",
       isMovilMedido
     );

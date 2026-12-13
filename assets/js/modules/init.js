@@ -28,6 +28,7 @@
       () => MentorAI.initTheme(),
       () => MentorAI.initSkipLink(),
       () => MentorAI.initMobileNav(),
+      () => MentorAI.initNavSection(),
       () => MentorAI.initReadingProgress(),
       () => MentorAI.initScrollSpy(),
       () => MentorAI.initCopyButtons(),
