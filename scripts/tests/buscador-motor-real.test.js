@@ -128,10 +128,11 @@ test("the fragments only highlight what the engine counts as a match: año does 
   assert.deepEqual([...highlighted.filter((word) => !word.includes("año"))], []);
 });
 
-test("every lesson fragment of a one or two character query has a mark, even inside a long token without spaces", () => {
+test("every lesson fragment has a mark, even inside a long token without spaces", () => {
   const { SearchEngine, Search } = MentorAI;
   const characters = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
-  const queries = [...characters, ...characters.flatMap((first) => characters.map((second) => `${first}${second}`))];
+  const twoCharacters = characters.flatMap((first) => characters.map((second) => `${first}${second}`));
+  const queries = [...characters, ...twoCharacters, ".", "php"];
   const withoutMark = queries.flatMap((query) => {
     const found = SearchEngine.search(query);
 
