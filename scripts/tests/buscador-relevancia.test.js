@@ -6,22 +6,22 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+const { loadSearchWith, searchIn } = require("./buscador-sitio.js");
+
 const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
 const UI_TEXT_SOURCE = fs.readFileSync(path.join(MODULES, "ui-text.js"), "utf8");
-const SEARCH_ENGINE_SOURCE = fs.readFileSync(path.join(MODULES, "search-engine.js"), "utf8");
 
-function loadSearchEngine() {
+function loadTextHelpers() {
   const sandbox = { console, document: {} };
   sandbox.window = sandbox;
 
   vm.createContext(sandbox);
   vm.runInContext(UI_TEXT_SOURCE, sandbox);
-  vm.runInContext(SEARCH_ENGINE_SOURCE, sandbox);
 
   return sandbox.MentorAI;
 }
 
-const slugsOf = (tutorials) => Array.from(tutorials, (tutorial) => tutorial.slug);
+const ranked = (tutorials, query) => searchIn(loadSearchWith({ tutorials }), query).tutorials;
 
 const TUTORIALS = [
   { slug: "webhooks", title: "Webhooks: recibir eventos de terceros", description: "Con un índice de idempotencia" },
@@ -31,32 +31,22 @@ const TUTORIALS = [
 ];
 
 test("matches in the title come before matches elsewhere", () => {
-  const { SearchEngine, searchTerms } = loadSearchEngine();
-
-  assert.deepEqual(slugsOf(SearchEngine.byRelevance(TUTORIALS, searchTerms("indice"))), [
-    "indices-btree",
-    "indices-compuestos",
-    "webhooks",
-    "consultas",
-  ]);
+  assert.deepEqual(ranked(TUTORIALS, "indice"), ["indices-btree", "indices-compuestos", "webhooks", "consultas"]);
 });
 
 test("the title match ignores accents and case", () => {
-  const { SearchEngine, searchTerms } = loadSearchEngine();
-
-  const ranked = slugsOf(SearchEngine.byRelevance(TUTORIALS, searchTerms("ÍNDICES")));
-
-  assert.deepEqual(ranked.slice(0, 2), ["indices-btree", "indices-compuestos"]);
+  assert.deepEqual(ranked(TUTORIALS, "ÍNDICES").slice(0, 2), ["indices-btree", "indices-compuestos"]);
 });
 
-test("without any title match the original order is kept", () => {
-  const { SearchEngine, searchTerms } = loadSearchEngine();
+test("without any title match the manifest order is kept", () => {
+  const withoutTitleMatches = TUTORIALS.filter((tutorial) => !tutorial.slug.startsWith("indices"));
 
-  assert.deepEqual(slugsOf(SearchEngine.byRelevance(TUTORIALS, searchTerms("explain"))), slugsOf(TUTORIALS));
+  assert.deepEqual(ranked(withoutTitleMatches, "indice"), ["webhooks", "consultas"]);
+  assert.deepEqual(ranked([...withoutTitleMatches].reverse(), "indice"), ["consultas", "webhooks"]);
 });
 
 test("the query is split into words, ignoring empty words, order, accents and case", () => {
-  const { searchTerms } = loadSearchEngine();
+  const { searchTerms } = loadTextHelpers();
 
   assert.deepEqual(Array.from(searchTerms("Programar con la IA")), ["programar", "ia"]);
   assert.deepEqual(Array.from(searchTerms("ia programar")), ["ia", "programar"]);
@@ -64,7 +54,7 @@ test("the query is split into words, ignoring empty words, order, accents and ca
 });
 
 test("every word must start a word of the text, in any order", () => {
-  const { containsAllTerms, normalize, searchTerms } = loadSearchEngine();
+  const { containsAllTerms, normalize, searchTerms } = loadTextHelpers();
   const text = normalize("Programar con IA: el mapa del ecosistema");
 
   assert.equal(containsAllTerms(text, searchTerms("programar con la ia")), true);
@@ -76,7 +66,7 @@ test("every word must start a word of the text, in any order", () => {
 });
 
 test("symbols that are part of a term still match", () => {
-  const { containsAllTerms, normalize, searchTerms } = loadSearchEngine();
+  const { containsAllTerms, normalize, searchTerms } = loadTextHelpers();
 
   assert.equal(containsAllTerms(normalize("Plantillas en C++ modernas"), searchTerms("c++")), true);
 });

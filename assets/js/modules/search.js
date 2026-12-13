@@ -1,12 +1,3 @@
-/* ============================================================
-   MentorAI — Búsqueda dentro del contenido (full-text)
-   El índice (tutorials/search-index.js) pesa ~3 MB, así que no se
-   carga con la página: se inyecta como <script> la primera vez que
-   alguien escribe en un buscador. Inyectar un <script> sí funciona
-   por file://, a diferencia de fetch.
-   Sin dependencias. Funciona por file://. Parte de window.MentorAI.
-   ============================================================ */
-
 (function () {
   "use strict";
 
@@ -14,11 +5,14 @@
 
   const FICHERO = "tutorials/search-index.js";
   const CONTEXTO = 70;
-  const MINIMO_PARA_BUSCAR = 3;
+  const MINIMO_PARA_PREFIJO_EN_CUERPO = 3;
+  const CARACTER_DE_PALABRA = /[a-z0-9ñ_-]/;
+  const UNIONES = /[-_]/g;
+  const UNION_OPCIONAL = "[-_]?";
+  const SIN_LETRA_ANTES = "(?<![a-z0-9ñ])";
+  const SIN_LETRA_DESPUES = "(?![a-z0-9ñ])";
 
   let promesaDeCarga = null;
-
-  /* ---------- Carga bajo demanda ---------- */
 
   function rutaDelIndice() {
     return `${MentorAI.basePath()}${FICHERO}`;
@@ -51,76 +45,253 @@
   const indice = () => window.MENTORAI_SEARCH ?? null;
   const estaListo = () => indice() !== null;
 
-  let indiceYaNormalizado = null;
-  let indiceNormalizado = {};
+  function entradaNueva(palabras, palabra) {
+    const entrada = { ...MentorAI.wordEntry(palabra), apariciones: [] };
 
-  function textoNormalizado(slug) {
-    const original = indice();
+    palabras.set(palabra, entrada);
 
-    if (original === null) return undefined;
+    return entrada;
+  }
 
-    if (original !== indiceYaNormalizado) {
-      indiceNormalizado = Object.fromEntries(
-        Object.entries(original).map(([clave, texto]) => [clave, MentorAI.normalize(texto)])
-      );
-      indiceYaNormalizado = original;
+  function indexar(textosPorClave) {
+    const palabras = new Map();
+
+    for (const [clave, texto] of textosPorClave) {
+      for (const [palabra, veces] of MentorAI.wordCounts(texto)) {
+        const entrada = palabras.get(palabra) ?? entradaNueva(palabras, palabra);
+
+        entrada.apariciones.push([clave, veces]);
+      }
     }
 
-    return indiceNormalizado[slug];
+    return { palabras: [...palabras.values()], textos: textosPorClave };
   }
 
-  function coincide(slug, terminos) {
-    if (terminos.join("").length < MINIMO_PARA_BUSCAR) return false;
+  function coincidenciasDeSimbolo(textos, termino) {
+    const porClave = new Map();
 
-    const cuerpo = textoNormalizado(slug);
+    for (const [clave, texto] of textos) {
+      const cuenta = MentorAI.symbolMatches(termino, texto);
 
-    return typeof cuerpo === "string" && MentorAI.containsAllTerms(cuerpo, terminos);
+      if (Object.values(cuenta).some((veces) => veces > 0)) porClave.set(clave, cuenta);
+    }
+
+    return porClave;
   }
 
-  function fragmento(slug, terminos) {
-    const normalizado = textoNormalizado(slug);
+  function cuentaDe(porClave, clave) {
+    if (!porClave.has(clave)) porClave.set(clave, MentorAI.emptyMatchCounts());
 
-    if (typeof normalizado !== "string" || terminos.length === 0) return "";
+    return porClave.get(clave);
+  }
+
+  function coincidencias(indiceDePalabras, termino) {
+    if (!termino.isPlainWord) return coincidenciasDeSimbolo(indiceDePalabras.textos, termino);
+
+    const porClave = new Map();
+
+    for (const entrada of indiceDePalabras.palabras) {
+      const tipo = MentorAI.wordMatch(termino, entrada);
+
+      if (tipo === null) continue;
+
+      for (const [clave, veces] of entrada.apariciones) {
+        cuentaDe(porClave, clave)[tipo] += veces;
+      }
+    }
+
+    return porClave;
+  }
+
+  let indiceYaPreparado = null;
+  let palabrasDelCuerpo = null;
+
+  function cuerpo() {
+    const original = indice();
+
+    if (original === null) return null;
+
+    if (original !== indiceYaPreparado) {
+      const normalizados = Object.entries(original).map(([clave, texto]) => [clave, MentorAI.normalize(texto)]);
+
+      palabrasDelCuerpo = indexar(new Map(normalizados));
+      indiceYaPreparado = original;
+    }
+
+    return palabrasDelCuerpo;
+  }
+
+  function tramosDeSimbolo(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+
+    return Array.from(comparable.matchAll(termino.pattern), (coincidencia) => {
+      const inicio = coincidencia.index + coincidencia[1].length;
+
+      return { start: inicio, end: inicio + termino.text.length };
+    });
+  }
+
+  function palabraQueContiene(texto, inicio, fin) {
+    let desde = inicio;
+    let hasta = fin;
+
+    while (desde > 0 && CARACTER_DE_PALABRA.test(texto[desde - 1])) desde -= 1;
+
+    while (hasta < texto.length && CARACTER_DE_PALABRA.test(texto[hasta])) hasta += 1;
+
+    return { desde, hasta };
+  }
+
+  function tramosDeLaPalabra(texto, desde, hasta) {
+    return MentorAI.wordSpans(texto.slice(desde, hasta)).map((tramo) => ({
+      ...tramo,
+      start: tramo.start + desde,
+      end: tramo.end + desde,
+    }));
+  }
+
+  function tramosAlrededorDeLaRaiz(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+    const tramos = [];
+    let posicion = comparable.indexOf(termino.stem);
+
+    while (posicion !== -1) {
+      const { desde, hasta } = palabraQueContiene(comparable, posicion, posicion + termino.stem.length);
+
+      tramos.push(...tramosDeLaPalabra(texto, desde, hasta));
+      posicion = comparable.indexOf(termino.stem, hasta);
+    }
+
+    return tramos;
+  }
+
+  const soloCuentaEnteroEnElCuerpo = (termino) => termino.text.length < MINIMO_PARA_PREFIJO_EN_CUERPO;
+
+  function tramosDeLaPalabraCorta(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+    const entera = new RegExp(`${SIN_LETRA_ANTES}${[...termino.text].join(UNION_OPCIONAL)}${SIN_LETRA_DESPUES}`, "g");
+
+    return Array.from(comparable.matchAll(entera), (coincidencia) => {
+      const { desde, hasta } = palabraQueContiene(comparable, coincidencia.index, coincidencia.index + coincidencia[0].length);
+
+      return tramosDeLaPalabra(texto, desde, hasta);
+    }).flat();
+  }
+
+  function vecesQueAparece(texto, raiz) {
+    let veces = 0;
+    let posicion = texto.indexOf(raiz);
+
+    while (posicion !== -1) {
+      veces += 1;
+      posicion = texto.indexOf(raiz, posicion + raiz.length);
+    }
+
+    return veces;
+  }
+
+  function apareceAlQuitarLosGuiones(texto, termino) {
+    const comparable = termino.hasEnye ? texto : MentorAI.withoutEnye(texto);
+
+    return vecesQueAparece(comparable.replace(UNIONES, ""), termino.stem) > vecesQueAparece(comparable, termino.stem);
+  }
+
+  function tramosDelTermino(texto, termino, regla) {
+    if (!termino.isPlainWord) return tramosDeSimbolo(texto, termino);
+
+    if (soloCuentaEnteroEnElCuerpo(termino)) return tramosQueCoinciden(tramosDeLaPalabraCorta(texto, termino), termino, regla);
+
+    const candidatos = tramosAlrededorDeLaRaiz(texto, termino);
+    const encontrados = tramosQueCoinciden(candidatos, termino, regla);
+
+    if (encontrados.length > 0 || !apareceAlQuitarLosGuiones(texto, termino)) return encontrados;
+
+    return tramosQueCoinciden(MentorAI.wordSpans(texto), termino, regla);
+  }
+
+  function tramosQueCoinciden(tramos, termino, regla) {
+    const { WHOLE, END, PREFIX } = MentorAI.WORD_MATCH;
+    const porTipo = { [WHOLE]: [], [END]: [], [PREFIX]: [] };
+
+    for (const tramo of tramos) {
+      const tipo = MentorAI.wordMatch(termino, MentorAI.wordEntry(tramo.word));
+
+      if (tipo !== null) porTipo[tipo].push(tramo);
+    }
+
+    const exactos = [...porTipo[WHOLE], ...(regla.isEndAllowed ? porTipo[END] : [])];
+
+    if (exactos.length > 0 || !regla.isPrefixAllowed) return exactos;
+
+    return porTipo[PREFIX];
+  }
+
+  function sinSolapes(tramos) {
+    const ordenados = [...tramos].sort((uno, otro) => uno.start - otro.start || otro.end - uno.end);
+
+    return ordenados.filter((tramo, posicion) => posicion === 0 || tramo.start >= ordenados[posicion - 1].end);
+  }
+
+  function conMarcas(texto, ventana, tramos) {
+    const escapeHtml = MentorAI.escapeHtml;
+    const inicios = [ventana.inicio, ...tramos.map((tramo) => tramo.end)];
+    const marcados = tramos.map(
+      (tramo, posicion) =>
+        `${escapeHtml(texto.slice(inicios[posicion], tramo.start))}<mark>${escapeHtml(texto.slice(tramo.start, tramo.end))}</mark>`
+    );
+
+    return marcados.join("") + escapeHtml(texto.slice(inicios.at(-1), ventana.fin));
+  }
+
+  const primerTramoDelTerminoMasRaro = (porTermino) =>
+    [...porTermino].sort((uno, otro) => uno.length - otro.length)[0][0];
+
+  function ventanaAlrededor(texto, ancla) {
+    const desde = Math.max(0, ancla.start - CONTEXTO);
+    const hasta = Math.min(texto.length, ancla.end + CONTEXTO);
+    const isRecortadoAlPrincipio = desde > 0;
+    const isRecortadoAlFinal = hasta < texto.length;
+    const espacioAntes = texto.slice(desde, ancla.start).indexOf(" ");
+    const espacioDespues = texto.slice(ancla.end, hasta).lastIndexOf(" ");
+
+    return {
+      inicio: isRecortadoAlPrincipio && espacioAntes !== -1 ? desde + espacioAntes + 1 : desde,
+      fin: isRecortadoAlFinal && espacioDespues !== -1 ? ancla.end + espacioDespues : hasta,
+      isRecortadoAlPrincipio,
+      isRecortadoAlFinal,
+    };
+  }
+
+  function fragmento(slug, busqueda) {
+    const reglasDelMotor = [...busqueda.contentRules];
+    const normalizado = cuerpo()?.textos.get(slug);
+
+    if (typeof normalizado !== "string" || reglasDelMotor.length === 0) return "";
 
     const original = indice()[slug];
-    const cuerpo = original.length === normalizado.length ? original : normalizado;
-    const consulta = terminos[0];
-    const posicion = MentorAI.termPosition(normalizado, consulta);
+    const texto = original.length === normalizado.length ? original : normalizado;
+    const porTermino = reglasDelMotor
+      .map(([termino, regla]) => tramosDelTermino(normalizado, MentorAI.searchTerm(termino), regla))
+      .filter((encontrados) => encontrados.length > 0);
 
-    if (posicion === -1) return "";
+    if (porTermino.length === 0) return "";
 
-    const desde = Math.max(0, posicion - CONTEXTO);
-    const hasta = Math.min(cuerpo.length, posicion + consulta.length + CONTEXTO);
-    const recorte = cuerpo.slice(desde, hasta);
+    const ventana = ventanaAlrededor(texto, primerTramoDelTerminoMasRaro(porTermino));
+    const isDentro = (tramo) => tramo.start >= ventana.inicio && tramo.end <= ventana.fin;
+    const html = conMarcas(texto, ventana, sinSolapes(porTermino.flat().filter(isDentro)));
 
-    const inicioLimpio = desde > 0 ? recorte.indexOf(" ") + 1 : 0;
-    const finLimpio = hasta < cuerpo.length ? recorte.lastIndexOf(" ") : recorte.length;
-    const texto = recorte.slice(inicioLimpio, finLimpio);
-
-    const relativa = posicion - desde - inicioLimpio;
-    const escapeHtml = MentorAI.escapeHtml;
-
-    const html =
-      escapeHtml(texto.slice(0, relativa)) +
-      `<mark>${escapeHtml(texto.slice(relativa, relativa + consulta.length))}</mark>` +
-      escapeHtml(texto.slice(relativa + consulta.length));
-
-    return `${desde > 0 ? "…" : ""}${html}${hasta < cuerpo.length ? "…" : ""}`;
+    return `${ventana.isRecortadoAlPrincipio ? "…" : ""}${html}${ventana.isRecortadoAlFinal ? "…" : ""}`;
   }
 
-  /* Engancha un input a la carga perezosa: en cuanto se escribe algo con
-     sustancia se pide el índice y, al llegar, se repite la búsqueda. */
   function alBuscar(input, volverAFiltrar) {
     if (!input) return;
 
     input.addEventListener("input", () => {
-      if (estaListo() || input.value.trim().length < MINIMO_PARA_BUSCAR) return;
+      if (estaListo() || MentorAI.searchTerms(input.value).length === 0) return;
 
       cargar().then(volverAFiltrar);
     });
   }
 
-  /* ---------- API pública ---------- */
-
-  MentorAI.Search = { cargar, estaListo, coincide, fragmento, alBuscar };
+  MentorAI.Search = { MINIMO_PARA_PREFIJO_EN_CUERPO, cargar, estaListo, cuerpo, indexar, coincidencias, fragmento, alBuscar };
 })();
