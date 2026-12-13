@@ -267,10 +267,22 @@
     return porTipo[PREFIX];
   }
 
-  function sinSolapes(tramos) {
+  function fusionados(tramos) {
     const ordenados = [...tramos].sort((uno, otro) => uno.start - otro.start || otro.end - uno.end);
+    const unidos = [];
 
-    return ordenados.filter((tramo, posicion) => posicion === 0 || tramo.start >= ordenados[posicion - 1].end);
+    for (const { start, end } of ordenados) {
+      const ultimo = unidos.at(-1);
+
+      if (ultimo && start <= ultimo.end) {
+        ultimo.end = Math.max(ultimo.end, end);
+        continue;
+      }
+
+      unidos.push({ start, end });
+    }
+
+    return unidos;
   }
 
   function conMarcas(texto, ventana, tramos) {
@@ -319,7 +331,7 @@
 
     const ventana = ventanaAlrededor(texto, primerTramoDelTerminoMasRaro(porTermino));
     const isDentro = (tramo) => tramo.start >= ventana.inicio && tramo.end <= ventana.fin;
-    const html = conMarcas(texto, ventana, sinSolapes(porTermino.flat().filter(isDentro)));
+    const html = conMarcas(texto, ventana, fusionados(porTermino.flat().filter(isDentro)));
 
     return `${ventana.isRecortadoAlPrincipio ? "…" : ""}${html}${ventana.isRecortadoAlFinal ? "…" : ""}`;
   }
