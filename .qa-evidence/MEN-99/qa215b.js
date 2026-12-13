@@ -1,0 +1,12 @@
+"use strict";
+const fs=require("fs"),os=require("os"),path=require("path");const {spawn}=require("child_process");const {chromium}=require("playwright");
+const SERVER="/private/tmp/claude-501/s/486902593559/scratchpad/review209/server.py";
+(async()=>{const srv=spawn("python3",[SERVER,"/Users/davidgran/projects/mentorai","8150"],{stdio:"ignore"});
+const base=path.join(os.homedir(),".cache/mentorai-qa-tmp");const profile=fs.mkdtempSync(path.join(base,"cdp-"));let ctx=null;
+try{await new Promise(r=>setTimeout(r,900));ctx=await chromium.launchPersistentContext(profile,{headless:true,channel:"chrome",serviceWorkers:"block"});
+const p=await ctx.newPage();const failed=[];p.on("requestfailed",q=>failed.push(q.url().split("/").pop()+" "+q.failure().errorText));
+await p.goto("file:///Users/davidgran/projects/mentorai-wt-men99/index.html");await new Promise(r=>setTimeout(r,800));console.log("file rama requestfailed:",failed);
+await p.goto("http://localhost:8150/index.html");await p.evaluate(()=>localStorage.clear());await p.reload();await new Promise(r=>setTimeout(r,400));
+await p.click(".search-trigger");await p.keyboard.type("docker");await new Promise(r=>setTimeout(r,1200));
+console.log("main header docker first options:",await p.evaluate(()=>[...document.querySelectorAll('#search-palette [role="option"]')].slice(0,3).map(o=>o.textContent.replace(/\s+/g," ").trim().slice(0,60))));
+}finally{if(ctx)await ctx.close().catch(()=>{});srv.kill();fs.rmSync(profile,{recursive:true,force:true});}})();
