@@ -44,8 +44,15 @@ const ENTIDAD_HEXADECIMAL = /&#x([0-9a-f]+);/gi;
 const ENTIDAD_DECIMAL = /&#([0-9]+);/g;
 const BASE_HEXADECIMAL = 16;
 const BASE_DECIMAL = 10;
+const MAYOR_PUNTO_DE_CODIGO = 0x10ffff;
 
-const caracterDelCodigo = (codigo, base) => String.fromCodePoint(parseInt(codigo, base));
+function caracterDelCodigo(codigo, base) {
+  const puntoDeCodigo = parseInt(codigo, base);
+
+  if (puntoDeCodigo > MAYOR_PUNTO_DE_CODIGO) return " ";
+
+  return String.fromCodePoint(puntoDeCodigo);
+}
 
 function textoDelCuerpo(html) {
   const inicio = html.indexOf('<article class="prose">');
@@ -100,10 +107,10 @@ function construir() {
 
 function ejecutar() {
   const contenido = construir();
-  const comprobar = process.argv.includes("--comprobar");
+  const isSoloComprobacion = process.argv.includes("--comprobar");
   const actual = fs.existsSync(DESTINO) ? fs.readFileSync(DESTINO, "utf8") : "";
 
-  if (comprobar) {
+  if (isSoloComprobacion) {
     if (actual === contenido) {
       console.log("El índice de búsqueda está al día.");
       process.exit(0);

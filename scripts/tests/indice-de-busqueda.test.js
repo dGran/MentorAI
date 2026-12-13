@@ -84,6 +84,10 @@ test("decimal and hexadecimal numeric entities are decoded", () => {
   assert.equal(textoDelCuerpo(article("<p>volver &#8592; y &#x2190; atrás</p>")), `volver ${LEFT_ARROW} y ${LEFT_ARROW} atrás`);
 });
 
+test("a numeric entity beyond the last unicode code point becomes a space instead of breaking the generator", () => {
+  assert.equal(textoDelCuerpo(article("<p>antes &#99999999; despues &#x110000; fin</p>")), "antes despues fin");
+});
+
 test("an escaped ampersand before a numeric entity stays literal", () => {
   assert.equal(textoDelCuerpo(article("<code>&amp;#8592;</code>")), "&#8592;");
 });
