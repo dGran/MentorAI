@@ -7,13 +7,17 @@ Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 
 ## Dónde está el proyecto
 
-**421 tutoriales · 41 cursos · 8 rutas · 810 preguntas de examen · 1040 checks ·
-124 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
+**470 tutoriales · 44 cursos · 9 rutas · 957 preguntas de examen · 1187 checks ·
+133 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v115**.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v118**.
 
-**El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3)
-y MEN-102 (datos raros de `localStorage` en el inicio, P3).
+**El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3),
+MEN-102 (datos raros de `localStorage` en el inicio, P3), **MEN-103** (narrador con voz natural: diccionario de
+pronunciación y pausas para todas las lecciones, y piloto de audio pregenerado del curso de Gherkin alojado en
+Releases, P2) y **MEN-104** (piloto de una lección en vídeo, `gk-behat-primeros-pasos`: el vídeo enseña la
+lección **entera** de otra forma, no la resume; alojado en Releases, P3). Si el volumen de audio o vídeo crece,
+se replantea el alojamiento.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
@@ -31,11 +35,13 @@ móvil (MEN-100). Contrato y registro: `archivo/plan-tanda-2026-12-13.md`.
 ejecuta en Docker, merge cuando lo dice el usuario):** `gherkin-bdd` (Behat 4 + Cucumber-JS y pytest-bdd),
 `tests-js-frontend` y `stimulus` (patrones de una rama de trabajo del usuario reescritos en la «tienda»; **el
 código de la empresa no se cita ni se nombra**), `laravel-go` (v0.3.0, beta) y la ruta `frontend-sin-build`.
-**En preparación** (mismo carril, plan en `.agents/tasks/cursos-gherkin-laravel-go/workflow.md`, gitignored):
-`laravel-rust` (v0.3.0), `capacitor` (9.2.0) y `tauri` (2.x). Lección de laravel-go que se aplica a todos: cada
-lección muestra **todo** el código que usa, y se comprueba reconstruyendo la app solo con lo mostrado.
-Pendiente: `lg-que-es-laravel-go.html` dice que Laravel Go no publicó benchmark; desde el 3/12 sí (se corrige en
-el PR de laravel-rust).
+**2026-12-14:** `capacitor` (9.2.0, #219, categoría nueva `movil`), `laravel-rust` (0.3.0, beta, #220, en
+`mas-alla-de-php`) y `tauri` (2.13.1, #221). Ruta nueva `apps-de-escritorio-y-movil`: `tests-js-frontend` →
+`capacitor` → `rust` → `tauri`. Registro en `.agents/tasks/cursos-gherkin-laravel-go/workflow.md` (gitignored).
+Lección que se aplica a todos: cada lección muestra **todo** el código que usa, y una pasada de armonización
+reconstruye la app desde cero solo con lo mostrado antes del PR. En los tres salieron ficheros completos de un
+bloque que borraban lo de otro (los autores escriben en paralelo sobre estados supuestos): el armonizador no es
+opcional. Sin ejecutar en ninguno: iOS, dispositivos reales, firmas y tiendas (lo dicen los callouts).
 
 **Artículo `strata-ia-local` (2026-11-15):** Strata (`Niko1221/Strata`), motor open source que ejecuta
 Qwen3.8-Flash-Next (MoE ~125B) en PC de consumo repartiendo expertos entre VRAM, RAM y SSD. Escrito contra la
@@ -337,6 +343,21 @@ discutirlas por olvido:
 ## Trampas que ya nos han mordido
 
 Cada una costó una depuración; están aquí para no repetirlas.
+
+- **Comprobaciones que se rompen con el contenido, no con el código (2026-12-14).** Tres falsos positivos
+  seguidos al publicar los cursos de Capacitor, Laravel Rust y Tauri. Se arreglaron en el comprobador, no
+  cambiando el contenido:
+  - `verificar-offline.js` tomaba por la página de aviso sin red cualquier `h1` que contuviera «sin conexión»
+    (la lección `cp-sin-conexion`). Ahora exige el título exacto (`TITULO_PAGINA_SIN_CONEXION`).
+  - `validar.js` contaba como enlace un `href` escapado dentro de un bloque de código HTML. Ahora solo mira las
+    etiquetas `<a …>` reales.
+  - El test «copiar» del buscador tenía un límite fijo de 50 resultados, y 53 lecciones hablan de copiar de
+    verdad. El límite pasa a ser el 20 % de las lecciones publicadas: la fuga del botón «Copiar» al índice
+    daría unas 440 de 470.
+- **PR que sale de la rama de otro PR (2026-12-14, Tauri sobre Capacitor).** Tras mergear la base con squash,
+  traer `main` da conflictos en todos los ficheros de datos. Si `git diff` muestra que `main` es idéntico a la
+  base de la que salió la rama, se resuelven con `--ours` y se regeneran el índice, el resumen de exámenes y
+  `catalog.json`.
 
 - **Un módulo compartido nuevo deja sin cargar las lecciones escritas en paralelo** (2026-12-13): las lecciones
   de los cursos se escribieron antes de la paleta y no traían sus 6 `<script>`. `validar.js` da ERROR «le falta
