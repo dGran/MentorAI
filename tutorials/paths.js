@@ -169,4 +169,15 @@ window.MENTORAI_PATHS = [
       { type: "article", ref: "tests-e2e-playwright" },
     ],
   },
+  {
+    slug: "apps-de-escritorio-y-movil",
+    title: "Apps móviles con tecnología web",
+    summary:
+      "Lleva tu web a Android e iOS sin reescribirla: primero los tests de JavaScript que sostienen la lógica sin depender del dispositivo, y después Capacitor para empaquetarla, hablar con lo nativo, funcionar sin conexión y publicarla en las tiendas.",
+    icon: "code",
+    steps: [
+      { type: "course", ref: "tests-js-frontend" },
+      { type: "course", ref: "capacitor" },
+    ],
+  },
 ];

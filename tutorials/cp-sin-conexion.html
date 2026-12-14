@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La tienda sin conexión: cola de pedidos y reintento — MentorAI</title>
+    <meta name="description" content="Qué deja de funcionar en una app Capacitor cuando no hay red, cómo detectarlo con @capacitor/network y cómo montar una cola de pedidos persistente que reintenta sin duplicar gracias a una clave de idempotencia." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Capacitor</span>
+        </nav>
+        <h1 class="tutorial-hero__title">La tienda sin conexión: cola de pedidos y reintento</h1>
+        <p class="tutorial-hero__lead">
+          La web de tu app ya viaja dentro del APK, así que abrirla sin red no es el problema. El problema es el pedido que alguien hace en el metro, sin cobertura. Aquí lo guardas, lo reintentas cuando vuelve la red y te aseguras de que la tienda no lo reciba dos veces.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            39 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Capacitor
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#que-falla">Qué deja de funcionar sin red (y qué no)</a></li>
+            <li><a href="#network">Saber si hay red: @capacitor/network</a></li>
+            <li><a href="#cola">La cola de pedidos: guardar primero, enviar después</a></li>
+            <li><a href="#idempotencia">Por qué el id se crea al hacer el pedido</a></li>
+            <li><a href="#reintento">Reintentar cuando vuelve la red</a></li>
+            <li><a href="#tienda">Montarlo en la tienda</a></li>
+            <li><a href="#tests">Los tests</a></li>
+            <li><a href="#service-worker">¿Y el service worker?</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="cp-camara-y-escaner.html">la cámara y el escáner</a> la tienda ya hace todo lo que un cliente necesita para llenar el carrito, y el carrito sobrevive a cerrar la app gracias a Preferences (<a href="cp-plugins-oficiales.html">Preferences, App y Share</a>). Falta lo más importante: <strong>hacer el pedido</strong>. Y un pedido sale por la red, que en un móvil se va y vuelve sin avisar. En esta lección conviertes el botón «Hacer pedido» en algo que funciona igual con cobertura y sin ella.</p>
+<h2 id="que-falla">
+            Qué deja de funcionar sin red (y qué no)
+            <a href="#que-falla" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En una web normal, sin red no hay nada: ni HTML, ni CSS, ni JavaScript. Por eso las PWA necesitan un service worker que guarde esos ficheros. En Capacitor el punto de partida es otro: <code>npx cap sync</code> copia tu <code>dist/</code> dentro del proyecto nativo (<code>android/app/src/main/assets/public</code> en Android) y la WebView los sirve desde ahí, como viste en <a href="cp-por-dentro.html">cómo carga tu web</a>. La app abre igual en modo avión.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pieza</th><th>Sin red</th><th>Por qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>HTML, CSS y JS de la tienda</td><td>Funciona</td><td>Van dentro del APK o del IPA; el servidor local de Capacitor los sirve desde el disco</td></tr>
+      <tr><td>Carrito</td><td>Funciona</td><td>Vive en Preferences, en el propio dispositivo</td></tr>
+      <tr><td>Recursos cargados de un CDN</td><td>Falla</td><td>Por eso en <a href="cp-primer-proyecto.html">el primer proyecto</a> quitaste <code>@ionic/pwa-elements</code>, que la plantilla carga desde unpkg</td></tr>
+      <tr><td>Llamadas a la API (hacer un pedido, consultar stock)</td><td>Falla</td><td>El <code>fetch</code> rechaza la promesa o se queda esperando hasta que lo cortas</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Así que el trabajo de esta lección está en la última fila: que un pedido hecho sin red no se pierda, que salga solo cuando vuelva la conexión y que la tienda lo reciba <strong>una sola vez</strong>.</p>
+<h2 id="network">
+            Saber si hay red: @capacitor/network
+            <a href="#network" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El plugin oficial <code>@capacitor/network</code> responde a dos preguntas: cómo está la conexión ahora (<code>getStatus()</code>) y cuándo cambia (el evento <code>networkStatusChange</code>). Las dos devuelven el mismo objeto:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Campo</th><th>Valores</th><th>Qué significa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>connected</code></td><td><code>true</code> / <code>false</code></td><td>Si el sistema cree que hay salida a Internet</td></tr>
+      <tr><td><code>connectionType</code></td><td><code>'wifi'</code>, <code>'cellular'</code>, <code>'none'</code>, <code>'unknown'</code></td><td>Por dónde sale; útil para no subir fotos grandes con datos móviles</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Lo interesante es de dónde sale <code>connected</code> en cada plataforma, porque no es lo mismo en todas. En Android, el plugin lo calcula con las capacidades de la red activa: tiene que tener <code>NET_CAPABILITY_INTERNET</code> <strong>y</strong> <code>NET_CAPABILITY_VALIDATED</code>, es decir, que el sistema haya comprobado que de verdad llega a Internet (el wifi de un hotel con portal cautivo no pasa esa prueba). En la web, la implementación de respaldo usa <code>navigator.onLine</code> y los eventos <code>online</code>/<code>offline</code> del navegador, que solo saben si hay una interfaz de red conectada.</p>
+<div class="callout callout--warning">
+            <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="callout__body">
+              <p class="callout__title">«Conectado» no quiere decir «tu API responde»</p>
+              <p>Ni Android ni el navegador saben si <code>api.tienda.example</code> está caída, si el móvil tiene una cobertura tan mala que la petición tarda un minuto o si un proxy corporativo la corta. Usa el estado de red para <strong>decidir cuándo intentarlo</strong> y para avisar al usuario, nunca como garantía. El código que envía el pedido tiene que soportar el fallo aunque <code>connected</code> sea <code>true</code>.</p>
+            </div>
+          </div>
+<p>Se instala como cualquier plugin oficial, y <code>sync</code> lo añade al proyecto nativo. El plugin declara él mismo el permiso <code>ACCESS_NETWORK_STATE</code> en su <code>AndroidManifest.xml</code>, que Gradle fusiona con el de tu app: no tienes que tocar nada.</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">bash · terminal</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="bash">npm install @capacitor/network@^9.0.2
+npm run build
+npx cap sync android</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · salida de npx cap sync android</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">✔ Copying web assets from dist to android/app/src/main/assets/public in 20.75ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 3.22ms
+✔ copy android in 39.58ms
+✔ Updating Android plugins in 5.69ms
+[info] Found 6 Capacitor plugins for android:
+       @capacitor/app@9.0.2
+       @capacitor/barcode-scanner@4.0.1
+       @capacitor/camera@9.0.1
+       @capacitor/network@9.0.2
+       @capacitor/preferences@9.0.2
+       @capacitor/share@9.0.2
+✔ update android in 184.14ms
+[info] Sync finished in 0.286s</code></pre>
+          </div>
+<p>El <code>package.json</code> de la tienda gana una dependencia más:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · package.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "name": "tienda",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/",
+    "android": "vite build &amp;&amp; cap run android",
+    "dev:android": "cap run android --forwardPorts 5173:5173 --url http://localhost:5173"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/barcode-scanner": "^4.0.1",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/network": "^9.0.2",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "vite": "^7.3.1"
+  }
+}</code></pre>
+</div>
+<h2 id="cola">
+            La cola de pedidos: guardar primero, enviar después
+            <a href="#cola" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La tentación es escribir dos caminos: si hay red, enviar; si no, guardar. Es un error, porque el «si hay red» es justo lo que no puedes saber con certeza. La forma robusta es tener <strong>un único camino</strong>: todo pedido se guarda primero en una cola local, y un proceso aparte la vacía cuando puede. Con red, el pedido pasa por la cola unos milisegundos; sin ella, se queda ahí hasta que vuelva. Es el mismo patrón que en el backend se llama <em>outbox</em> (<a href="sd-outbox.html">el patrón outbox</a>): primero lo apuntas en almacenamiento duradero y después lo publicas.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>«Hacer pedido»</b><small>Se crea el pedido con su id único</small></span>
+    </div>
+    <div class="flow__arrow" data-label="Preferences"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Se encola</b><small>Sobrevive a cerrar la app o a que el sistema la mate</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Se intenta enviar</b><small>Ahora, al volver la red o al volver la app al primer plano</small></span>
+    </div>
+    <div class="flow__arrow" data-label="solo si la API confirma"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>Sale de la cola</b><small>Si falla, se queda para el siguiente intento</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Un solo camino para el pedido, haya red o no.</p>
+</div>
+<p>La cola es la misma idea que el almacén del carrito: un objeto que recibe Preferences por parámetro, así que en los tests le pasas un doble en memoria y no necesitas Capacitor (es el patrón de <a href="tj-dobles-a-mano.html">dobles a mano</a>). Preferences solo guarda strings, así que la cola entera viaja como un JSON.</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/js/cola-pedidos.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">const CLAVE_COLA = "tienda.pedidos-pendientes";
+
+export function crearPedido(carrito, generarId = () =&gt; crypto.randomUUID()) {
+  return { id: generarId(), lineas: { ...carrito.lineas } };
+}
+
+export function crearColaPedidos(preferences) {
+  async function leer() {
+    const { value } = await preferences.get({ key: CLAVE_COLA });
+
+    if (value === null) {
+      return [];
+    }
+
+    return JSON.parse(value);
+  }
+
+  async function escribir(pedidos) {
+    await preferences.set({ key: CLAVE_COLA, value: JSON.stringify(pedidos) });
+  }
+
+  return {
+    pendientes: leer,
+    async encolar(pedido) {
+      await escribir([...(await leer()), pedido]);
+    },
+    async quitar(idPedido) {
+      await escribir((await leer()).filter((pedido) =&gt; pedido.id !== idPedido));
+    },
+  };
+}
+
+export function crearProcesadorCola(cola, enviarPedido) {
+  let envioEnCurso = null;
+
+  async function enviarPendientes() {
+    const resultado = { aceptados: [], rechazados: [] };
+
+    for (const pedido of await cola.pendientes()) {
+      let respuesta;
+
+      try {
+        respuesta = await enviarPedido(pedido);
+      } catch {
+        return resultado;
+      }
+
+      await cola.quitar(pedido.id);
+      resultado[respuesta === "aceptado" ? "aceptados" : "rechazados"].push(pedido.id);
+    }
+
+    return resultado;
+  }
+
+  return function procesarCola() {
+    if (envioEnCurso === null) {
+      envioEnCurso = enviarPendientes().finally(() =&gt; {
+        envioEnCurso = null;
+      });
+    }
+
+    return envioEnCurso;
+  };
+}</code></pre>
+          </div>
+<p>Tres decisiones de este fichero merecen explicación:</p>
+<ul>
+  <li><strong><code>crearPedido</code> copia las líneas.</strong> Si guardases una referencia al objeto del carrito, vaciarlo después cambiaría el pedido que espera en la cola.</li>
+  <li><strong>El pedido sale de la cola solo después de la respuesta.</strong> Si lo quitases antes de enviarlo y la app muriese a mitad, el pedido desaparecería sin llegar.</li>
+  <li><strong>Un fallo de red corta la vuelta entera.</strong> Si el primer pedido no sale por red, los siguientes tampoco van a salir; seguir intentándolo solo gasta batería. Se reintenta en la siguiente ocasión.</li>
+</ul>
+<h2 id="idempotencia">
+            Por qué el id se crea al hacer el pedido
+            <a href="#idempotencia" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Hay un caso que la cola por sí sola no resuelve. El móvil envía el pedido, la API lo guarda y responde <code>201</code>… y la respuesta se pierde porque el tren entra en un túnel. Para la app, el envío falló: el pedido sigue en la cola y se reintentará. Para la tienda, el pedido ya existe. Sin más cuidado, el cliente recibe dos tazas y dos cargos.</p>
+<p>La solución es la <strong>clave de idempotencia</strong> que cuenta <a href="idempotencia.html">Idempotencia y entrega at-least-once</a>: cada pedido lleva un id único que se envía en la cabecera <code>Idempotency-Key</code>, y la API, si ya procesó esa clave, devuelve el resultado anterior en vez de crear otro pedido. Lo que importa en el lado de la app es <strong>cuándo se genera el id</strong>: al crear el pedido, no al enviarlo. Si lo generases en cada envío, cada reintento llevaría una clave nueva y la API no podría reconocerlo.</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/js/api-pedidos.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">const URL_PEDIDOS = "https://api.tienda.example/pedidos";
+const LIMITE_ESPERA_MS = 10000;
+const ESTADOS_REINTENTABLES = [408, 429];
+
+export function crearEnvioPedidos(peticion = fetch, url = URL_PEDIDOS) {
+  return async function enviarPedido(pedido) {
+    const respuesta = await peticion(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": pedido.id },
+      body: JSON.stringify({ lineas: pedido.lineas }),
+      signal: AbortSignal.timeout(LIMITE_ESPERA_MS),
+    });
+
+    if (respuesta.ok) {
+      return "aceptado";
+    }
+
+    if (respuesta.status &lt; 500 &amp;&amp; !ESTADOS_REINTENTABLES.includes(respuesta.status)) {
+      return "rechazado";
+    }
+
+    throw new Error(`La API de pedidos respondió ${respuesta.status}`);
+  };
+}</code></pre>
+          </div>
+<p>La función distingue tres desenlaces, porque cada uno pide algo distinto a la cola:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Respuesta</th><th>Devuelve</th><th>Qué hace la cola</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>2xx</code></td><td><code>"aceptado"</code></td><td>Lo quita</td></tr>
+      <tr><td><code>4xx</code> salvo <code>408</code> y <code>429</code> (sin stock, datos inválidos)</td><td><code>"rechazado"</code></td><td>Lo quita y avisa al usuario: reintentar no va a cambiar la respuesta</td></tr>
+      <tr><td><code>5xx</code>, <code>408</code>, <code>429</code>, sin red o más de 10 s esperando</td><td>Lanza un error</td><td>Lo deja y corta la vuelta: es un fallo pasajero</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El límite de espera con <code>AbortSignal.timeout</code> no es decorativo: con mala cobertura, un <code>fetch</code> sin límite puede quedarse colgado mucho tiempo y bloquear la cola entera. Cuánto esperar y cada cuánto reintentar se discute a fondo en <a href="sd-timeouts-y-reintentos.html">Timeouts y reintentos</a>.</p>
+<p>La URL <code>https://api.tienda.example/pedidos</code> es la de la API ficticia de la tienda. En tu proyecto, la API tiene que aceptar peticiones del origen de la app (<code>https://localhost</code> en Android y <code>capacitor://localhost</code> en iOS) y permitir la cabecera <code>Idempotency-Key</code> en CORS; si no, el navegador de la WebView corta la petición antes de enviarla.</p>
+<h2 id="reintento">
+            Reintentar cuando vuelve la red
+            <a href="#reintento" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Falta decidir <strong>cuándo</strong> vaciar la cola. La tienda lo intenta en tres momentos: justo después de hacer un pedido, cada vez que <code>Network</code> avisa de que hay conexión y cada vez que la app vuelve al primer plano (el evento <code>resume</code> de <code>@capacitor/app</code>). El módulo de red solo traduce el plugin a una función:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/js/red.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">export async function vigilarRed(network, alCambiar) {
+  await network.addListener("networkStatusChange", alCambiar);
+  alCambiar(await network.getStatus());
+}</code></pre>
+          </div>
+<p>Fíjate en el orden: primero se suscribe al evento y después pregunta el estado actual. Al revés, un cambio que llegase entre las dos llamadas se perdería.</p>
+<p>Y aquí está la trampa más sutil de la lección. <code>networkStatusChange</code> puede dispararse varias veces seguidas (al pasar del wifi a los datos móviles llegan avisos con poca diferencia), y además el usuario puede pulsar «Hacer pedido» mientras tanto. Si cada aviso lanzase su propio envío, dos vueltas leerían la misma cola a la vez y mandarían el mismo pedido dos veces. Por eso <code>crearProcesadorCola</code> guarda la promesa en curso en <code>envioEnCurso</code> y la devuelve a quien llegue mientras tanto: solo hay una vuelta a la vez.</p>
+<p>¿Sirve de algo ese cuidado si la API ya deduplica por clave? Sí: la clave de idempotencia es la red de seguridad, no una excusa para mandar el doble de peticiones. En el laboratorio lo comprobamos quitando la protección y dejando que <code>procesarCola</code> llamase directamente a <code>enviarPendientes</code>. El test de concurrencia de más abajo lo detecta:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · node --test sin la protección de envioEnCurso</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">✖ failing tests:
+
+test at test/cola-pedidos.test.js:86:1
+✖ dos avisos de red seguidos no envían dos veces el mismo pedido (6.913774ms)
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+    'pedido-1',
++   'pedido-1',
+    'pedido-2',
++   'pedido-2',
+    'pedido-3',
++   'pedido-3'
+  ]
+
+    at TestContext.&lt;anonymous&gt; (file:///work/tienda/test/cola-pedidos.test.js:96:10)</code></pre>
+          </div>
+<h2 id="tienda">
+            Montarlo en la tienda
+            <a href="#tienda" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La página gana un indicador de conexión, el botón «Hacer pedido», un contador de pedidos pendientes y una línea de estado para los mensajes del pedido. Es <code>src/index.html</code> completo:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">html · src/index.html</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;title&gt;Tienda&lt;/title&gt;
+    &lt;meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" /&gt;
+    &lt;link rel="stylesheet" href="./css/style.css" /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main&gt;
+      &lt;h1&gt;Tienda&lt;/h1&gt;
+      &lt;p id="red" role="status"&gt;Comprobando la conexión…&lt;/p&gt;
+      &lt;ul id="catalogo"&gt;&lt;/ul&gt;
+      &lt;button id="escanear" type="button"&gt;Escanear para añadir&lt;/button&gt;
+      &lt;p id="mensaje-escaner" role="status"&gt;&lt;/p&gt;
+      &lt;h2&gt;Carrito (&lt;span id="unidades"&gt;0&lt;/span&gt;)&lt;/h2&gt;
+      &lt;p&gt;Total: &lt;strong id="total"&gt;0,00 €&lt;/strong&gt;&lt;/p&gt;
+      &lt;button id="pedir" type="button"&gt;Hacer pedido&lt;/button&gt;
+      &lt;button id="vaciar" type="button"&gt;Vaciar carrito&lt;/button&gt;
+      &lt;p&gt;Pedidos pendientes de enviar: &lt;span id="pendientes"&gt;0&lt;/span&gt;&lt;/p&gt;
+      &lt;p id="mensaje-pedido" role="status"&gt;&lt;/p&gt;
+      &lt;h2&gt;Devoluciones&lt;/h2&gt;
+      &lt;button id="foto-devolucion" type="button"&gt;Foto del producto que devuelves&lt;/button&gt;
+      &lt;p id="mensaje-devolucion" role="status"&gt;&lt;/p&gt;
+      &lt;img id="vista-devolucion" alt="Foto adjunta a la devolución" width="240" hidden /&gt;
+      &lt;p&gt;&lt;a href="./diagnostico.html"&gt;Diagnóstico&lt;/a&gt;&lt;/p&gt;
+    &lt;/main&gt;
+    &lt;script src="./js/app.js" type="module"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+          </div>
+<p>Y <code>src/js/app.js</code> completo. Todo lo de <a href="cp-camara-y-escaner.html">la lección anterior</a> (carrito, compartir, escáner, foto de la devolución, botón atrás y <code>resume</code>) sigue igual; lo nuevo son los imports de la cola, <code>pintarPendientes</code>, <code>enviarPendientes</code>, <code>hacerPedido</code>, <code>pintarRed</code>, el envío dentro de <code>resume</code> y la llamada a <code>vigilarRed</code>:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/js/app.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">import { App } from "@capacitor/app";
+import { Camera } from "@capacitor/camera";
+import { Network } from "@capacitor/network";
+import { Preferences } from "@capacitor/preferences";
+import { Share } from "@capacitor/share";
+import { PRODUCTOS, anadir, carritoVacio, formatearEuros, totalCentimos, unidades } from "./carrito.js";
+import { crearAlmacenCarrito } from "./almacen-carrito.js";
+import { crearEscaner } from "./escaner.js";
+import { crearFotoDevolucion } from "./devolucion.js";
+import { crearColaPedidos, crearPedido, crearProcesadorCola } from "./cola-pedidos.js";
+import { crearEnvioPedidos } from "./api-pedidos.js";
+import { vigilarRed } from "./red.js";
+
+const URL_PRODUCTOS = "https://tienda.example/productos/";
+const AVISO_SIN_PERMISO = "Sin permiso de cámara. Puedes activarlo en los ajustes del sistema, en Tienda.";
+
+const almacen = crearAlmacenCarrito(Preferences);
+const cola = crearColaPedidos(Preferences);
+const procesarCola = crearProcesadorCola(cola, crearEnvioPedidos());
+let carrito = await almacen.cargar();
+const { value: sePuedeCompartir } = await Share.canShare();
+
+const fotoDevolucion = crearFotoDevolucion(Camera);
+
+let escaner = null;
+
+async function obtenerEscaner() {
+  if (escaner !== null) {
+    return escaner;
+  }
+
+  const plugin = await import("@capacitor/barcode-scanner");
+  escaner = crearEscaner(plugin.CapacitorBarcodeScanner, {
+    hint: plugin.CapacitorBarcodeScannerTypeHint.EAN_13,
+    scanInstructions: "Apunta al código de barras del producto",
+    cameraDirection: plugin.CapacitorBarcodeScannerCameraDirection.BACK,
+    cancelButtonAccessibilityLabel: "Cancelar el escaneo",
+    android: { scanningLibrary: plugin.CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
+  });
+
+  return escaner;
+}
+
+function pintar() {
+  document.querySelector("#unidades").textContent = unidades(carrito);
+  document.querySelector("#total").textContent = formatearEuros(totalCentimos(carrito));
+}
+
+function nombreDe(idProducto) {
+  return PRODUCTOS.find((producto) =&gt; producto.id === idProducto).nombre;
+}
+
+async function pintarPendientes() {
+  document.querySelector("#pendientes").textContent = (await cola.pendientes()).length;
+}
+
+async function enviarPendientes() {
+  const { rechazados } = await procesarCola();
+
+  if (rechazados.length &gt; 0) {
+    document.querySelector("#mensaje-pedido").textContent =
+      `La tienda no ha aceptado ${rechazados.length} pedido(s): revisa el stock y vuelve a pedir.`;
+  }
+
+  await pintarPendientes();
+}
+
+async function hacerPedido() {
+  if (unidades(carrito) === 0) {
+    return;
+  }
+
+  await cola.encolar(crearPedido(carrito));
+  carrito = carritoVacio();
+  await almacen.vaciar();
+  pintar();
+  document.querySelector("#mensaje-pedido").textContent = "Pedido guardado: sale en cuanto haya conexión.";
+  await enviarPendientes();
+}
+
+function pintarRed(estado) {
+  document.querySelector("#red").textContent = estado.connected
+    ? "Con conexión"
+    : "Sin conexión: tus pedidos se guardan y salen después";
+}
+
+async function anadirAlCarrito(idProducto) {
+  carrito = anadir(carrito, idProducto);
+  await almacen.guardar(carrito);
+  pintar();
+}
+
+async function compartir(producto) {
+  try {
+    await Share.share({
+      title: producto.nombre,
+      text: `${producto.nombre} por ${formatearEuros(producto.precioCentimos)} en la tienda`,
+      url: `${URL_PRODUCTOS}${producto.id}`,
+      dialogTitle: "Compartir producto",
+    });
+  } catch (error) {
+    console.info(`No se compartió ${producto.id}: ${error.message}`);
+  }
+}
+
+async function escanearParaAnadir() {
+  const mensaje = document.querySelector("#mensaje-escaner");
+
+  try {
+    const resultado = await (await obtenerEscaner()).escanear();
+
+    if (resultado.estado === "cancelado") {
+      mensaje.textContent = "";
+      return;
+    }
+
+    if (resultado.estado === "sin-permiso") {
+      mensaje.textContent = AVISO_SIN_PERMISO;
+      return;
+    }
+
+    if (resultado.estado === "desconocido") {
+      mensaje.textContent = `El código ${resultado.codigo} no es de ningún producto de la tienda.`;
+      return;
+    }
+
+    await anadirAlCarrito(resultado.idProducto);
+    mensaje.textContent = `Añadido: ${nombreDe(resultado.idProducto)}.`;
+  } catch (error) {
+    mensaje.textContent = `No se ha podido escanear: ${error.message}`;
+  }
+}
+
+async function fotografiarDevolucion() {
+  const mensaje = document.querySelector("#mensaje-devolucion");
+  const vista = document.querySelector("#vista-devolucion");
+
+  try {
+    const resultado = await fotoDevolucion.hacerFoto();
+
+    if (resultado.estado === "cancelada") {
+      return;
+    }
+
+    if (resultado.estado === "sin-permiso") {
+      mensaje.textContent = AVISO_SIN_PERMISO;
+      return;
+    }
+
+    vista.src = resultado.ruta;
+    vista.hidden = false;
+    mensaje.textContent = "Foto lista para adjuntarla a la devolución.";
+  } catch (error) {
+    mensaje.textContent = `No se ha podido hacer la foto: ${error.message}`;
+  }
+}
+
+function crearBoton(texto, alPulsar) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.textContent = texto;
+  boton.addEventListener("click", alPulsar);
+
+  return boton;
+}
+
+const lista = document.querySelector("#catalogo");
+
+for (const producto of PRODUCTOS) {
+  const elemento = document.createElement("li");
+  const etiqueta = `${producto.nombre} (${formatearEuros(producto.precioCentimos)})`;
+
+  elemento.append(crearBoton(`Añadir ${etiqueta}`, () =&gt; anadirAlCarrito(producto.id)));
+
+  if (sePuedeCompartir) {
+    elemento.append(crearBoton(`Compartir ${producto.nombre}`, () =&gt; compartir(producto)));
+  }
+
+  lista.append(elemento);
+}
+
+document.querySelector("#escanear").addEventListener("click", escanearParaAnadir);
+document.querySelector("#foto-devolucion").addEventListener("click", fotografiarDevolucion);
+document.querySelector("#pedir").addEventListener("click", hacerPedido);
+
+document.querySelector("#vaciar").addEventListener("click", async () =&gt; {
+  carrito = carritoVacio();
+  await almacen.vaciar();
+  pintar();
+});
+
+await App.addListener("backButton", ({ canGoBack }) =&gt; {
+  if (canGoBack) {
+    window.history.back();
+    return;
+  }
+
+  App.minimizeApp();
+});
+
+await App.addListener("resume", async () =&gt; {
+  carrito = await almacen.cargar();
+  pintar();
+  await enviarPendientes();
+});
+
+await vigilarRed(Network, (estado) =&gt; {
+  pintarRed(estado);
+
+  if (estado.connected) {
+    enviarPendientes();
+  }
+});
+
+pintar();
+await pintarPendientes();</code></pre>
+          </div>
+<p>El clic en «Hacer pedido» encola, vacía el carrito y <em>después</em> intenta enviar. El usuario ve «Pedido guardado» al instante, haya red o no, y el contador baja a cero en cuanto la API confirma. Si la API rechaza un pedido, el mensaje lo dice; un pedido rechazado no se queda en la cola para siempre bloqueando a los demás.</p>
+<h2 id="tests">
+            Los tests
+            <a href="#tests" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Todo lo que tiene lógica se prueba sin dispositivo, con <code>node:test</code> y dobles escritos a mano: Preferences en memoria, una función de envío que simula la caída de red a mitad de la cola, un <code>fetch</code> falso y un <code>Network</code> falso con su evento. Los dobles de tiempo y de asincronía siguen las ideas de <a href="tj-asincronia-y-tiempo.html">asincronía y tiempo en los tests</a>.</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · test/cola-pedidos.test.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">import { test } from "node:test";
+import assert from "node:assert/strict";
+import { crearColaPedidos, crearPedido, crearProcesadorCola } from "../src/js/cola-pedidos.js";
+import { crearEnvioPedidos } from "../src/js/api-pedidos.js";
+import { vigilarRed } from "../src/js/red.js";
+
+function preferencesEnMemoria() {
+  const valores = new Map();
+
+  return {
+    async get({ key }) {
+      return { value: valores.has(key) ? valores.get(key) : null };
+    },
+    async set({ key, value }) {
+      valores.set(key, value);
+    },
+    async remove({ key }) {
+      valores.delete(key);
+    },
+  };
+}
+
+function idsEnOrden() {
+  let siguiente = 0;
+
+  return () =&gt; `pedido-${++siguiente}`;
+}
+
+async function colaConTresPedidos(preferences) {
+  const cola = crearColaPedidos(preferences);
+  const generarId = idsEnOrden();
+
+  for (const producto of ["taza", "camiseta", "pegatinas"]) {
+    await cola.encolar(crearPedido({ lineas: { [producto]: 1 } }, generarId));
+  }
+
+  return cola;
+}
+
+test("el pedido copia las líneas: tocar el carrito después no lo cambia", () =&gt; {
+  const carrito = { lineas: { taza: 2 } };
+  const pedido = crearPedido(carrito, () =&gt; "pedido-1");
+
+  carrito.lineas.taza = 5;
+
+  assert.deepEqual(pedido, { id: "pedido-1", lineas: { taza: 2 } });
+});
+
+test("la cola sobrevive a cerrar la app: otra instancia lee lo mismo", async () =&gt; {
+  const preferences = preferencesEnMemoria();
+  await colaConTresPedidos(preferences);
+
+  const pendientes = await crearColaPedidos(preferences).pendientes();
+
+  assert.deepEqual(pendientes.map((pedido) =&gt; pedido.id), ["pedido-1", "pedido-2", "pedido-3"]);
+});
+
+test("si la red cae a mitad, lo no confirmado se queda y se reintenta con el mismo id", async () =&gt; {
+  const cola = await colaConTresPedidos(preferencesEnMemoria());
+  const recibidos = [];
+  let hayRed = true;
+  const procesarCola = crearProcesadorCola(cola, async (pedido) =&gt; {
+    if (!hayRed) {
+      throw new TypeError("Failed to fetch");
+    }
+
+    recibidos.push(pedido.id);
+
+    if (pedido.id === "pedido-1") {
+      hayRed = false;
+    }
+
+    return "aceptado";
+  });
+
+  assert.deepEqual(await procesarCola(), { aceptados: ["pedido-1"], rechazados: [] });
+  assert.equal((await cola.pendientes()).length, 2);
+
+  hayRed = true;
+
+  assert.deepEqual(await procesarCola(), { aceptados: ["pedido-2", "pedido-3"], rechazados: [] });
+  assert.deepEqual(recibidos, ["pedido-1", "pedido-2", "pedido-3"]);
+  assert.deepEqual(await cola.pendientes(), []);
+});
+
+test("dos avisos de red seguidos no envían dos veces el mismo pedido", async () =&gt; {
+  const cola = await colaConTresPedidos(preferencesEnMemoria());
+  const recibidos = [];
+  const procesarCola = crearProcesadorCola(cola, async (pedido) =&gt; {
+    recibidos.push(pedido.id);
+    return "aceptado";
+  });
+
+  await Promise.all([procesarCola(), procesarCola()]);
+
+  assert.deepEqual(recibidos, ["pedido-1", "pedido-2", "pedido-3"]);
+});
+
+test("un pedido rechazado sale de la cola y no bloquea a los demás", async () =&gt; {
+  const cola = await colaConTresPedidos(preferencesEnMemoria());
+  const procesarCola = crearProcesadorCola(cola, async (pedido) =&gt; (pedido.id === "pedido-2" ? "rechazado" : "aceptado"));
+
+  assert.deepEqual(await procesarCola(), { aceptados: ["pedido-1", "pedido-3"], rechazados: ["pedido-2"] });
+  assert.deepEqual(await cola.pendientes(), []);
+});
+
+function respuestaCon(status) {
+  return async () =&gt; ({ ok: status &gt;= 200 &amp;&amp; status &lt; 300, status });
+}
+
+test("el envío manda el id del pedido como clave de idempotencia", async () =&gt; {
+  let cabeceras;
+  const enviarPedido = crearEnvioPedidos(async (url, opciones) =&gt; {
+    cabeceras = opciones.headers;
+    return { ok: true, status: 201 };
+  });
+
+  assert.equal(await enviarPedido({ id: "pedido-7", lineas: { taza: 1 } }), "aceptado");
+  assert.equal(cabeceras["Idempotency-Key"], "pedido-7");
+});
+
+test("un 422 es un rechazo; un 503 o un 429 se reintentan más tarde", async () =&gt; {
+  const pedido = { id: "pedido-8", lineas: { taza: 1 } };
+
+  assert.equal(await crearEnvioPedidos(respuestaCon(422))(pedido), "rechazado");
+  await assert.rejects(crearEnvioPedidos(respuestaCon(503))(pedido), /respondió 503/);
+  await assert.rejects(crearEnvioPedidos(respuestaCon(429))(pedido), /respondió 429/);
+});
+
+test("vigilarRed avisa del estado inicial y de cada cambio", async () =&gt; {
+  let oyente;
+  const network = {
+    async addListener(evento, funcion) {
+      oyente = funcion;
+    },
+    async getStatus() {
+      return { connected: false, connectionType: "none" };
+    },
+  };
+  const estados = [];
+
+  await vigilarRed(network, (estado) =&gt; estados.push(estado.connected));
+  oyente({ connected: true, connectionType: "wifi" });
+
+  assert.deepEqual(estados, [false, true]);
+});</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · salida de npm test</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">&gt; tienda@1.0.0 test
+&gt; node --test test/
+
+✔ añadir dos veces el mismo producto suma unidades y total (0.753008ms)
+✔ un producto que ya no está en el catálogo no suma (0.112543ms)
+✔ formatea en euros con coma decimal (37.344995ms)
+✔ el almacén guarda y recupera el carrito como JSON (0.573173ms)
+✔ sin nada guardado el carrito arranca vacío (0.260003ms)
+✔ el carrito sobrevive a cerrar y abrir la app (0.127668ms)
+✔ vaciar borra la clave y el siguiente arranque empieza de cero (0.645632ms)
+✔ el pedido copia las líneas: tocar el carrito después no lo cambia (1.257389ms)
+✔ la cola sobrevive a cerrar la app: otra instancia lee lo mismo (3.824292ms)
+✔ si la red cae a mitad, lo no confirmado se queda y se reintenta con el mismo id (0.635424ms)
+✔ dos avisos de red seguidos no envían dos veces el mismo pedido (0.141543ms)
+✔ un pedido rechazado sale de la cola y no bloquea a los demás (7.829128ms)
+✔ el envío manda el id del pedido como clave de idempotencia (0.420879ms)
+✔ un 422 es un rechazo; un 503 o un 429 se reintentan más tarde (0.543048ms)
+✔ vigilarRed avisa del estado inicial y de cada cambio (0.158502ms)
+✔ fuera de la app la plataforma es web (0.591673ms)
+✔ en la web solo cuentan los plugins con implementación web (0.375504ms)
+✔ basta con que exista androidBridge para que Capacitor diga android (4.277839ms)
+✔ traduce un código de barras conocido al producto (0.648757ms)
+✔ ignora los espacios que a veces llegan alrededor del código (0.080626ms)
+✔ un código que no es de la tienda no es ningún producto (0.043209ms)
+✔ escanear un producto de la tienda lo encuentra (0.416963ms)
+✔ escanear un código ajeno devuelve el código para explicárselo al usuario (0.080543ms)
+✔ cancelar el escaneo no es un error, ni en nativo ni en la web (0.141293ms)
+✔ sin permiso de cámara el escáner lo dice en vez de fallar (0.051501ms)
+✔ cualquier otro fallo del escáner se propaga (0.24692ms)
+✔ la foto de la devolución devuelve la ruta que la web puede pintar (1.691061ms)
+✔ cancelar la foto de la devolución no es un error (0.469922ms)
+✔ sin nativo, la llamada va a la implementación web (2.618237ms)
+✔ sin nativo ni implementación web, la llamada rechaza con UNIMPLEMENTED (5.477602ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 275.765958</code></pre>
+          </div>
+<p>El test «si la red cae a mitad…» es el que cuenta la historia completa: el primer pedido sale, la red cae, los otros dos se quedan, la red vuelve y salen con <strong>los mismos ids</strong> que tenían. Eso es lo que permite a la API reconocer un reintento.</p>
+<h2 id="service-worker">
+            ¿Y el service worker?
+            <a href="#service-worker" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Para abrir la app sin red no lo necesitas: los ficheros ya están en el dispositivo. Pero si la misma web se publica también como PWA y registra un service worker, ese service worker se ejecuta dentro de la WebView de Android. Desde Capacitor 7, la opción <code>android.resolveServiceWorkerRequests</code> vale <code>true</code> por defecto y hace que las peticiones del service worker pasen por el puente de Capacitor, igual que las de la página. Solo la pondrías a <code>false</code> si tu service worker necesita gestionar esas peticiones por su cuenta.</p>
+<p>La regla práctica: la cola de pedidos vive en tu código y en Preferences, no en el service worker. Así funciona igual en Android, en iOS y en la web, y la puedes probar con <code>node --test</code>.</p>
+<div class="callout callout--danger">
+            <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="callout__body">
+              <p class="callout__title">Errores típicos con el modo sin conexión</p>
+              <ul>
+  <li><strong>Generar la clave al enviar.</strong> Cada reintento sale con una clave distinta y la API no puede deduplicar: tazas por duplicado.</li>
+  <li><strong>Quitar el pedido de la cola antes de la respuesta.</strong> Si la app muere entre las dos cosas, el pedido se pierde.</li>
+  <li><strong>Fiarse de <code>connected</code>.</strong> Un wifi con portal cautivo, una API caída o un túnel dan <code>true</code> y la petición falla igual.</li>
+  <li><strong>Lanzar un envío por cada aviso de red.</strong> Dos vueltas a la vez mandan el mismo pedido dos veces.</li>
+  <li><strong>Guardar la cola en <code>localStorage</code>.</strong> El sistema puede vaciarlo para liberar espacio; Preferences usa SharedPreferences y UserDefaults.</li>
+  <li><strong>Reintentar los rechazos.</strong> Un <code>422</code> por falta de stock va a seguir siendo un <code>422</code>: sácalo de la cola y díselo al usuario.</li>
+</ul>
+            </div>
+          </div>
+<div class="callout callout--warning">
+            <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="callout__body">
+              <p class="callout__title">Esto no lo hemos ejecutado aquí</p>
+              <p>Los tests, <code>vite build</code> y <code>cap sync</code> se han ejecutado en Docker con la salida que ves. No se ha probado la app en un dispositivo ni en un emulador cortando la red, y <code>api.tienda.example</code> no existe: es la API ficticia del curso. Para verlo de verdad necesitas un móvil o un emulador con <code>adb</code>, una API que acepte <code>Idempotency-Key</code> y CORS para el origen de la app, y activar y desactivar el modo avión con un pedido en la cola.</p>
+            </div>
+          </div>
+<div class="callout callout--warning">
+            <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div class="callout__body">
+              <p class="callout__title">Dato que caduca</p>
+              <p>Escrito contra Capacitor 9.2.0 y <code>@capacitor/network</code> 9.0.2 (diciembre de 2026). El criterio de <code>connected</code> en Android (<code>NET_CAPABILITY_VALIDATED</code> más <code>NET_CAPABILITY_INTERNET</code>) sale del código de esa versión del plugin.</p>
+            </div>
+          </div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Cola local con reintento cuando…</h4>
+    <ul>
+      <li>El usuario crea algo que no puede perderse: pedidos, formularios largos, partes de trabajo</li>
+      <li>La app se usa en movilidad (reparto, almacén, transporte) y la cobertura va y viene</li>
+      <li>La API admite una clave de idempotencia o puedes añadírsela</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No te compensa cuando…</h4>
+    <ul>
+      <li>La operación solo tiene sentido en tiempo real: reservar la última plaza o pagar con un saldo que puede cambiar</li>
+      <li>Hay que sincronizar muchos datos en los dos sentidos: eso es una base de datos local con sincronización, no una cola en Preferences</li>
+      <li>La API no puede deduplicar: antes de reintentar, arregla eso</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+            <h3>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Lo que te llevas
+            </h3>
+            <ul>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>La web viaja dentro del APK y abre sin red; lo que falla son las llamadas a la API y lo que cargues de un CDN.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span><code>@capacitor/network</code> da <code>getStatus()</code> y <code>networkStatusChange</code>; úsalo para decidir cuándo intentarlo, no como garantía de que la API responda.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Un único camino: todo pedido se encola en Preferences y sale de la cola solo cuando la API lo confirma o lo rechaza.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>La clave de idempotencia se genera al crear el pedido y viaja en cada reintento; así la API reconoce un pedido cuya respuesta se perdió.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Una sola vuelta de envío a la vez: varios avisos de red seguidos no deben duplicar peticiones.</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Separa rechazos (fuera de la cola, aviso al usuario) de fallos pasajeros (se queda y se reintenta).</span>
+              </li>
+            </ul>
+          </div>
+          <nav class="tutorial-nav">
+            <a href="cp-camara-y-escaner.html">
+              <small>← Anterior</small>
+              <b>Escanear códigos de barras y hacer fotos</b>
+            </a>
+            <a href="cp-plugin-propio.html" class="next">
+              <small>Siguiente →</small>
+              <b>Un plugin propio en Kotlin y Swift</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

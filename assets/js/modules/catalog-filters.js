@@ -20,6 +20,7 @@
     mensajeria: "Mensajería",
     seguridad: "Seguridad",
     frontend: "Frontend",
+    movil: "Móvil",
     backend: "Backend",
     devops: "DevOps",
     bbdd: "Bases de datos",

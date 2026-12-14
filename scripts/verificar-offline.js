@@ -36,6 +36,7 @@ const LIMITE_VISTA_MOVIL_MS = 6000;
 const ESPERA_DATOS_BAJO_DEMANDA_MS = 2000;
 const SONDEO_VISTA_MOVIL_MS = 50;
 const DOCUMENTO_CARGADO = "complete";
+const TITULO_PAGINA_SIN_CONEXION = /^sin conexión$/i;
 const BASE = `http://127.0.0.1:${PUERTO_WEB}/${SUBDIR}/`;
 
 const PAGINAS = [
@@ -249,7 +250,7 @@ async function medirDesbordesMoviles(sesion) {
           titulo: (document.querySelector("h1") || {}).textContent || "",
         })`);
 
-        if (!titulo.trim() || /sin conexi/i.test(titulo)) sinPintar.push(`${vista} a ${ancho}px`);
+        if (!titulo.trim() || TITULO_PAGINA_SIN_CONEXION.test(titulo.trim())) sinPintar.push(`${vista} a ${ancho}px`);
 
         if (exceso > 0) desbordes.push(`${vista} a ${ancho}px: +${exceso}px`);
 
