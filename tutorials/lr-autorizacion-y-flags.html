@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Autorización con policies y feature flags — MentorAI</title>
+    <meta name="description" content="Decide quién puede ver y cancelar cada pedido con una policy, devuelve 404 en lugar de 403 cuando conviene, protege el panel de administración sin gates y abre los cupones por fases con un feature flag que se guarda en la base de datos." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Autorización con policies y feature flags</h1>
+        <p class="tutorial-hero__lead">
+          Saber quién eres no dice qué puedes hacer. En esta lección la tienda aprende a responder a «¿puede esta persona ver o cancelar este pedido?» con una policy, y a encender los cupones solo para quien tú decidas con un feature flag.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            31 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#policy">Una policy es un impl con funciones normales</a></li>
+            <li><a href="#comprobar">Tres sitios donde comprobar una policy</a></li>
+            <li><a href="#panel">El panel sin gates ni middleware de serie</a></li>
+            <li><a href="#feature-flags">Feature flags: los cupones, primero para el equipo</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="lr-autenticacion.html">la autenticación de la lección anterior</a> la tienda ya sabe quién hace cada petición. Ahora hay que decidir qué puede hacer: un cliente ve sus pedidos y no los de otros, solo cancela lo que aún no ha salido del almacén y el panel de pedidos es para el equipo. Laravel Rust lo resuelve con <strong>policies</strong>, y añade algo que en PHP vive en un paquete aparte: <strong>feature flags</strong> integrados, con los que abrirás los cupones primero al equipo.</p>
+
+<h2 id="policy">
+            Una policy es un impl con funciones normales
+            <a href="#policy" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una policy es una struct vacía con un bloque <code>#[policy] impl</code>. Cada función del bloque, salvo <code>before</code>, es una habilidad: recibe el usuario y, si hace falta, el recurso, y devuelve <code>bool</code> o <code>Access</code>. No hay registro ni descubrimiento por nombre: la policy se referencia por la ruta de su función (<code>OrderPolicy::view</code>), así que un nombre mal escrito es un error de compilación, no un «This action is unauthorized» misterioso.</p>
+<p>Primero, el dato del que dependen las reglas. Los usuarios necesitan saber si son del equipo; una migración añade la columna:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_180000_add_is_admin_to_users_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::Transaction;
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .alter("users", |table| {
+            table.boolean("is_admin").default(false);
+        })
+        .await
+}</code></pre>
+</div>
+<p>Y el modelo la lee con <code>#[default]</code>, porque la columna tiene valor por defecto y <code>create!</code> no debe obligarte a darla. La factory gana un estado <code>admin()</code> para los tests:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/user.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::{Authenticatable, MustVerifyEmail, RememberToken};
+use laravel::hash::PasswordHash;
+use laravel::mail::Address;
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+
+use crate::models::Order;
+
+#[model]
+#[derive(Authenticatable, MustVerifyEmail)]
+pub struct User {
+    pub id: u64,
+    pub name: String,
+    pub email: String,
+    pub email_verified_at: Option&lt;Timestamp&gt;,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option&lt;RememberToken&gt;,
+    #[default]
+    pub is_admin: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub orders: HasMany&lt;Order&gt;,
+}
+
+impl From&lt;&amp;User&gt; for Address {
+    fn from(user: &amp;User) -&gt; Self {
+        Address::new(&amp;user.email).with_name(&amp;user.name)
+    }
+}
+
+#[factory(User)]
+pub struct UserFactory;
+
+impl UserFactory {
+    fn definition(fake: &amp;mut Faker) -&gt; impl IntoCreate&lt;User&gt; {
+        create!(User {
+            name: fake.name(),
+            email: fake.unique().email(),
+            email_verified_at: laravel::now(),
+            password: "password",
+        })
+    }
+
+    pub fn unverified(self) -&gt; Self {
+        self.state(|user, _| user.email_verified_at(None::&lt;Timestamp&gt;))
+    }
+
+    pub fn admin(self) -&gt; Self {
+        self.state(|user, _| user.is_admin(true))
+    }
+}</code></pre>
+</div>
+<p>La policy de pedidos, en <code>src/policies/order.rs</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/policies/order.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::{Access, policy};
+
+use crate::models::{Order, OrderStatus, User};
+
+pub struct OrderPolicy;
+
+#[policy]
+impl OrderPolicy {
+    fn before(user: &amp;User, ability: &amp;str) -&gt; Option&lt;bool&gt; {
+        if ability == "cancel" {
+            return None;
+        }
+
+        user.is_admin.then_some(true)
+    }
+
+    pub fn view(user: &amp;User, order: &amp;Order) -&gt; Access {
+        if Self::owns(user, order) {
+            return Access::allow();
+        }
+
+        Access::deny_as_not_found()
+    }
+
+    pub fn cancel(user: &amp;User, order: &amp;Order) -&gt; Access {
+        if !user.is_admin &amp;&amp; !Self::owns(user, order) {
+            return Access::deny_as_not_found();
+        }
+
+        if order.status != OrderStatus::Pending {
+            return Access::deny("Solo puedes cancelar un pedido pendiente.");
+        }
+
+        Access::allow()
+    }
+}
+
+impl OrderPolicy {
+    fn owns(user: &amp;User, order: &amp;Order) -&gt; bool {
+        user.id == order.user_id
+    }
+}</code></pre>
+</div>
+<p>Tres decisiones de diseño, una por método:</p>
+<ul>
+  <li><strong><code>view</code> responde 404 a quien no es el dueño.</strong> <code>Access::deny_as_not_found()</code> hace que un pedido ajeno sea indistinguible de uno que no existe. Con un 403, cualquiera podría recorrer <code>/orders/1</code>, <code>/orders/2</code>… y saber cuántos pedidos tiene la tienda. Eso es enumeración, la misma fuga que la de usuarios en <a href="sec-fuerza-bruta-y-limites.html#enumeracion">el login</a>: la respuesta delata qué existe aunque no enseñe su contenido.</li>
+  <li><strong><code>cancel</code> mezcla las dos respuestas.</strong> Si el pedido no es tuyo, 404; si es tuyo pero ya está pagado, 403 con un mensaje que tiene sentido enseñar: <code>Access::deny("Solo puedes cancelar un pedido pendiente.")</code>.</li>
+  <li><strong><code>before</code> da paso libre al equipo, salvo en <code>cancel</code>.</strong> <code>before</code> corre antes de cualquier habilidad: <code>Some(true)</code> concede sin preguntar más, <code>None</code> deja decidir al método. Si no excluyera <code>cancel</code>, un administrador podría «cancelar» un pedido ya enviado, porque la regla del estado ni se evaluaría. Por eso recibe el nombre de la habilidad como segundo parámetro y <code>cancel</code> trata al administrador dentro del método.</li>
+</ul>
+<p><code>owns</code> va en un <code>impl</code> aparte a propósito: dentro de <code>#[policy] impl</code>, cada función pública es una habilidad, y un ayudante no debe parecerlo.</p>
+<p>La segunda policy decide quién entra en el panel. No recibe recurso y devuelve un <code>bool</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/policies/admin.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::policy;
+
+use crate::models::User;
+
+pub struct AdminPolicy;
+
+#[policy]
+impl AdminPolicy {
+    pub fn access(user: &amp;User) -&gt; bool {
+        user.is_admin
+    }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/policies/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod admin;
+mod order;
+
+pub use admin::AdminPolicy;
+pub use order::OrderPolicy;</code></pre>
+</div>
+
+<h2 id="comprobar">
+            Tres sitios donde comprobar una policy
+            <a href="#comprobar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las rutas nuevas son la ficha de un pedido, su cancelación y el panel. Cada una comprueba la policy de una forma distinta, y conviene saber cuándo usar cada una.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Dónde</th><th>Cómo</th><th>Úsalo cuando</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>En el handler</td><td><code>user.authorize(OrderPolicy::view, &amp;order).await?</code></td><td>El handler ya tiene el usuario y el modelo, y no recibe formulario</td></tr>
+      <tr><td>En el formulario</td><td><code>#[validate(authorize(OrderPolicy::cancel, route("order")))]</code></td><td>La acción recibe datos: se autoriza antes de validar, y quien no puede no ve errores de validación</td></tr>
+      <tr><td>En un middleware propio</td><td><code>user.authorize(AdminPolicy::access, ()).await?</code> dentro de <code>#[middleware]</code></td><td>Un grupo entero de rutas comparte la misma regla</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Las dos primeras están en el handler de pedidos, que añade <code>show</code> y <code>cancel</code> a lo que ya tenía de <a href="lr-modelos.html">la lección de modelos</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::Authenticated;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::Created;
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+
+use crate::models::{Order, OrderItem, OrderStatus, Product, User};
+use crate::policies::OrderPolicy;
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("Not enough stock for product {0}")]
+#[status(409)]
+pub struct OutOfStock(pub u64);
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PlaceOrder {
+    #[validate(required, max_items(50))]
+    pub items: Vec&lt;OrderLine&gt;,
+}
+
+#[laravel::input]
+pub struct OrderLine {
+    #[validate(required, exists(Product::id))]
+    pub product_id: u64,
+    #[validate(required, min_value(1))]
+    pub quantity: i32,
+}
+
+#[laravel::input]
+#[validate(authorize(OrderPolicy::cancel, route("order")))]
+pub struct CancelOrder {
+    #[validate(max_length(255))]
+    pub reason: Option&lt;String&gt;,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated&lt;User&gt;,
+    Valid(input): Valid&lt;PlaceOrder&gt;,
+) -&gt; laravel::Result&lt;Created&lt;Order&gt;&gt; {
+    let order = place_order(&amp;user, &amp;input.items).await?;
+
+    Ok(Created(order))
+}
+
+pub async fn show(user: Authenticated&lt;User&gt;, mut order: Order) -&gt; laravel::Result&lt;Page&gt; {
+    user.authorize(OrderPolicy::view, &amp;order).await?;
+
+    order.load(Order::items.with(OrderItem::product)).await?;
+
+    Ok(inertia::render("Orders/Show", props! { order }))
+}
+
+pub async fn cancel(order: Order, Valid(input): Valid&lt;CancelOrder&gt;) -&gt; laravel::Result&lt;Redirect&gt; {
+    db::transaction(async |_| cancel_order(order.id).await).await?;
+
+    tracing::info!(order = order.id, reason = input.reason, "order cancelled");
+
+    Ok(Redirect::back().with("status", "Pedido cancelado."))
+}
+
+pub async fn place_order(user: &amp;User, lines: &amp;[OrderLine]) -&gt; laravel::Result&lt;Order&gt; {
+    db::transaction(async |_| {
+        let mut order = create!(Order { user_id: user.id, total: Decimal::default() }).await?;
+        let mut total = Decimal::default();
+
+        for line in lines {
+            let mut product = Product::query()
+                .filter(Product::id.eq(line.product_id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if product.stock &lt; line.quantity {
+                return Err(OutOfStock(product.id).into());
+            }
+
+            update!(product { stock -= line.quantity }).await?;
+
+            create!(order.items() {
+                product: &amp;product,
+                quantity: line.quantity,
+                unit_price: &amp;product.price,
+            })
+            .await?;
+
+            total += &amp;product.price * Decimal::from(line.quantity);
+        }
+
+        update!(order { total }).await?;
+
+        Ok(order)
+    })
+    .await
+}
+
+async fn cancel_order(order_id: u64) -&gt; laravel::Result&lt;()&gt; {
+    let pending = Order::query()
+        .filter(Order::id.eq(order_id))
+        .filter(Order::status.eq(OrderStatus::Pending))
+        .lock_for_update()
+        .first()
+        .await?;
+
+    let Some(mut order) = pending else {
+        return Ok(());
+    };
+
+    let items = order.items().get().await?;
+
+    for item in items {
+        let mut product = Product::find_or_fail(item.product_id).await?;
+
+        update!(product { stock += item.quantity }).await?;
+    }
+
+    update!(order { status: OrderStatus::Cancelled }).await?;
+
+    Ok(())
+}</code></pre>
+</div>
+<p>La cancelación devuelve el stock de cada línea y cambia el estado en la misma transacción, y vuelve a leer el pedido con <code>lock_for_update</code> filtrando por <code>Pending</code>. La policy ya comprobó el estado, pero lo hizo antes de abrir la transacción: dos peticiones de cancelación casi simultáneas pasarían las dos por la policy y devolverían el stock dos veces. Con el bloqueo, la segunda encuentra el pedido ya cancelado y no hace nada.</p>
+<p>La ficha usa route model binding (<code>order: Order</code> en la firma, como viste en <a href="lr-rutas-handlers-middleware.html">rutas, handlers y middleware</a>) y carga las líneas con su producto con <code>load</code>, porque el binding trae el pedido sin relaciones. Su página Inertia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">tsx · resources/js/pages/Orders/Show.tsx</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ts">import { Form, Head, usePage } from '@inertiajs/react';
+
+interface Item {
+    id: number;
+    quantity: number;
+    unit_price: string;
+    product: { name: string; sku: string };
+}
+
+interface Props {
+    order: { id: number; status: string; total: string; items: Item[] };
+}
+
+export default function Show({ order }: Props) {
+    const { status } = usePage&lt;{ status?: string }&gt;().props;
+
+    return (
+        &lt;main className="mx-auto max-w-xl p-6"&gt;
+            &lt;Head title={`Pedido #${order.id}`} /&gt;
+            &lt;h1 className="mb-4 text-xl font-semibold"&gt;Pedido #{order.id}&lt;/h1&gt;
+            {status &amp;&amp; &lt;p role="status"&gt;{status}&lt;/p&gt;}
+
+            &lt;ul&gt;
+                {order.items.map((item) =&gt; (
+                    &lt;li key={item.id}&gt;
+                        {item.quantity} × {item.product.name} ({item.product.sku}) a {item.unit_price} €
+                    &lt;/li&gt;
+                ))}
+            &lt;/ul&gt;
+            &lt;p&gt;Total: {order.total} € · Estado: {order.status}&lt;/p&gt;
+
+            {order.status === 'pending' &amp;&amp; (
+                &lt;Form action={`/orders/${order.id}/cancel`} method="post"&gt;
+                    &lt;button type="submit"&gt;Cancelar el pedido&lt;/button&gt;
+                &lt;/Form&gt;
+            )}
+        &lt;/main&gt;
+    );
+}</code></pre>
+</div>
+
+<h2 id="panel">
+            El panel sin gates ni middleware de serie
+            <a href="#panel" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En Laravel PHP protegerías <code>/admin</code> con <code>Gate::define('access-admin')</code> y <code>-&gt;middleware('can:access-admin')</code>. En Laravel Rust no hay gates ni un middleware <code>can</code>: las habilidades sin recurso son métodos de una policy, como <code>AdminPolicy::access</code>, y para un grupo de rutas escribes un middleware de diez líneas. Va en su propio fichero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/middleware/admin.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::http::{Next, middleware};
+use laravel::prelude::*;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+#[middleware]
+pub async fn require_admin(user: Authenticated&lt;User&gt;, request: Request, next: Next) -&gt; laravel::Result&lt;Response&gt; {
+    user.authorize(AdminPolicy::access, ()).await?;
+
+    Ok(next.run(request).await)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/middleware/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod admin;
+mod handle_inertia_requests;
+mod shop_headers;
+
+use laravel::http::{Next, middleware};
+use laravel::prelude::*;
+
+pub use admin::require_admin;
+pub use handle_inertia_requests::HandleInertiaRequests;
+pub use shop_headers::{add_currency, robots_tag};
+
+#[middleware]
+pub async fn example_middleware(request: Request, next: Next) -&gt; Response {
+    next.run(request).await
+}</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El fichero no puede llamarse como la función</p>
+<p><code>#[middleware]</code> convierte la función en una struct con su mismo nombre, en snake_case (lleva <code>#[allow(non_camel_case_types)]</code>), que implementa <code>Middleware</code>. Si el módulo se llama <code>require_admin</code> y reexportas <code>require_admin::require_admin</code>, el módulo y la struct se llaman igual en el mismo ámbito y el compilador protesta con <code>E0255: the name `require_admin` is defined multiple times</code>. Llama al módulo por lo que protege (<code>admin</code>) y reexporta el middleware.</p>
+  </div>
+</div>
+<p>El grupo <code>/admin</code> ya existía: tenía el CRUD de productos, abierto a cualquiera. Ahora suma <code>Authenticate</code> y <code>require_admin</code> (lo verás en el <code>web.rs</code> completo) y un listado de pedidos, un JSON paginado con el cliente de cada uno. Va junto a <code>products.rs</code>, dentro de <code>src/http/handlers/admin/</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/admin/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::pagination::Paginator;
+use laravel::prelude::*;
+
+use crate::models::Order;
+
+pub async fn index() -&gt; laravel::Result&lt;Json&lt;Paginator&lt;Order&gt;&gt;&gt; {
+    let orders = Order::query()
+        .with(Order::user)
+        .order_by(Order::id.desc())
+        .paginate(25)
+        .await?;
+
+    Ok(Json(orders))
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/admin/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">pub mod orders;
+pub mod products;</code></pre>
+</div>
+<p>Un cliente que llama a <code>/admin/orders</code> recibe la denegación de la policy:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · GET /admin/orders como cliente (Accept: application/json)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">403 Forbidden {"message":"This action is unauthorized."}</code></pre>
+</div>
+
+<h2 id="feature-flags">
+            Feature flags: los cupones, primero para el equipo
+            <a href="#feature-flags" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los cupones del carrito, que llegaron con <a href="lr-sesion-cookies-csrf.html">la sesión y sus límites</a>, aún no están listos para todo el mundo. Un <a href="feature-flags.html">feature flag</a> permite desplegar el código apagado y encenderlo por usuario. En Laravel Rust un flag es una función con <code>#[flag]</code> que recibe el ámbito (aquí el usuario) y devuelve su valor inicial:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/features.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::feature::flag;
+
+use crate::models::User;
+
+#[flag]
+pub fn coupons(user: &amp;User) -&gt; bool {
+    user.is_admin
+}</code></pre>
+</div>
+<p>La clave está en «inicial»: la función se ejecuta <strong>una vez por usuario</strong>, en su primera comprobación, y Laravel guarda el resultado. A partir de ahí se lee lo guardado, así que cada usuario tiene una experiencia estable aunque la función use un sorteo. Para guardarlo en la base de datos (el almacén <code>database</code>, que es el de serie) hace falta la tabla <code>features</code>, que no viene creada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_180100_create_features_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">laravel::feature::table!();</code></pre>
+</div>
+<p>En la ruta, <code>RequireFeature</code> corta la petición si el flag está apagado para ese usuario. Este es el <code>web.rs</code> completo de la lección, con el cupón, la ficha, la cancelación y el panel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/routes/web.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::{Authenticate, RequireVerifiedEmail};
+use laravel::feature::RequireFeature;
+use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel::routing::resource;
+
+use crate::features;
+use crate::http::handlers::{admin, cart, categories, orders, preferences, products, search, storefront, welcome};
+use crate::http::middleware::{add_currency, require_admin, robots_tag};
+use crate::routes::auth;
+
+pub fn routes(route: &amp;mut Router) {
+    route.get("/", welcome::show);
+    route.get("/products", products::index);
+    route.get("/products/{product:sku}", products::show);
+
+    route.get("/categories", categories::index);
+    route.get("/search", search::products);
+
+    route.get("/catalog", storefront::index);
+    route.get("/catalog/{product:sku}", storefront::show);
+
+    route.get("/cart", cart::show);
+    route.post("/cart", cart::add);
+    route.delete("/cart", cart::empty);
+    route
+        .post("/cart/coupon", cart::apply_coupon)
+        .middleware(Throttle::per_minute(5).bucket("coupons"))
+        .middleware(RequireFeature::new(features::coupons));
+
+    route.post("/preferences/currency", preferences::update_currency);
+
+    auth::routes(route);
+
+    route.middleware(Authenticate).middleware(RequireVerifiedEmail).group(|route| {
+        route.post("/orders", orders::store);
+    });
+
+    route.middleware(Authenticate).group(|route| {
+        route.get("/orders/{order}", orders::show);
+        route.post("/orders/{order}/cancel", orders::cancel);
+    });
+
+    route
+        .prefix("/admin")
+        .middleware(Authenticate)
+        .middleware(require_admin)
+        .middleware(robots_tag("noindex, nofollow"))
+        .without_middleware::&lt;add_currency&gt;()
+        .group(|route| {
+            use admin::products;
+
+            resource!(products::{index, show, store, update});
+            route.get("/orders", admin::orders::index);
+        });
+
+    route.fallback(async || laravel::abort(404));
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod app;
+pub mod config;
+mod console;
+pub mod events;
+pub mod features;
+pub mod http;
+pub mod listeners;
+pub mod models;
+pub mod policies;
+pub mod routes;
+#[path = "../database/seeders/mod.rs"]
+pub mod seeders;
+pub mod services;
+pub mod testing;
+
+pub use app::{configure, create};</code></pre>
+</div>
+<p>Lo que responde la tienda a un cliente sin el flag, y a un invitado (los flags que reciben <code>&amp;User</code> están apagados para invitados sin ejecutar la función):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · POST /cart/coupon sin el flag</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">COUPON 400 Bad Request {"message":"The `coupons` feature isn't active."}
+GUEST 400 Bad Request {"message":"The `coupons` feature isn't active."}</code></pre>
+</div>
+<p>Es un <code>400 Bad Request</code>, no un 403 ni un 404. Si prefieres que el usuario no note nada, <code>RequireFeature::new(..).otherwise(..)</code> acepta un handler alternativo.</p>
+<p>Cuando quieras abrir los cupones, no basta con cambiar la función: los usuarios que ya se comprobaron conservan su <code>false</code>. Los pasos son dos, desde un comando o un handler del panel:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · para abrir el flag a todos (no forma parte de la tienda)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">feature::everyone().activate(features::coupons).await?;</code></pre>
+</div>
+<p>Eso actualiza las filas ya guardadas; además, cambia la función a <code>true</code> para quien se compruebe por primera vez. Para un cliente concreto, <code>user.features().activate(features::coupons)</code>, y el comando <code>laravel feature:purge coupons</code> borra lo guardado para que se vuelva a evaluar.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra <code>laravel-rust</code> v0.3.0. La sección «Unreleased» del CHANGELOG añade un extractor de usuario opcional (<code>Option&lt;Authenticated&lt;User&gt;&gt;</code>), que afecta a las habilidades para invitados. Antes de actualizar, revisa <code>docs/upgrade.md</code>.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+      <li><strong>Un <code>before</code> que concede todo</strong> también se salta las reglas que no son de permisos, como el estado del pedido. Recibe la habilidad como segundo parámetro y deja pasar solo lo que quieras.</li>
+      <li><strong>Responder 403 a un recurso ajeno</strong> confirma que existe. Para recursos privados, <code>deny_as_not_found</code>.</li>
+      <li><strong>Fiarse solo de la policy en una escritura concurrente.</strong> Comprueba con el estado que había al empezar la petición; repite la condición dentro de la transacción con bloqueo.</li>
+      <li><strong>Buscar <code>Gate::define</code> o <code>middleware('can:..')</code></strong>: no existen; habilidad sin recurso en una policy y un <code>#[middleware]</code> propio.</li>
+      <li><strong>Cambiar la función del flag y esperar que afecte a todos</strong>: solo afecta a quien no se comprobó nunca.</li>
+      <li><strong>Usar <code>FEATURE_STORE=database</code> sin la migración</strong> de <code>feature::table!()</code>: la primera comprobación falla. Los tests no la necesitan porque usan el almacén <code>memory</code>.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una policy es un conjunto de funciones puras, así que puedes probarla sin HTTP (el último test). Los demás recorren las rutas: quién ve qué, la cancelación con su 404, su 403 y el stock devuelto, el panel y el flag, que en tests se fija con <code>feature::fake</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/authorization.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::features;
+use app::models::{Order, OrderStatus, Product, User};
+use app::policies::OrderPolicy;
+use laravel::feature;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn a_customer_sees_only_their_own_orders(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory().with_items(2).create().await?;
+    let owner = User::find_or_fail(order.user_id).await?;
+    let stranger = User::factory().create().await?;
+    let admin = User::factory().admin().create().await?;
+
+    let url = format!("/orders/{}", order.id);
+
+    app.get(&amp;url)
+        .acting_as(&amp;owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Orders/Show")
+        .equals("order.id", order.id);
+
+    app.get(&amp;url).acting_as(&amp;stranger).await.assert_not_found();
+    app.get(&amp;url).acting_as(&amp;admin).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_pending_order_can_be_cancelled_by_its_owner(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory().with_items(1).create().await?;
+    let owner = User::find_or_fail(order.user_id).await?;
+    let stranger = User::factory().create().await?;
+    let line = &amp;order.items[0];
+    let stock_before = Product::find_or_fail(line.product_id).await?.stock;
+    let url = format!("/orders/{}/cancel", order.id);
+
+    app.post(&amp;url).acting_as(&amp;stranger).json(json!({})).await.assert_not_found();
+
+    app.post(&amp;url).acting_as(&amp;owner).json(json!({ "reason": "Me equivoqué" })).await.assert_redirect();
+    app.assert_database_has("orders", json!({ "id": order.id, "status": "cancelled" })).await;
+    app.assert_database_has(
+        "products",
+        json!({ "id": line.product_id, "stock": stock_before + line.quantity }),
+    )
+    .await;
+
+    app.post(&amp;url)
+        .acting_as(&amp;owner)
+        .json(json!({}))
+        .await
+        .assert_forbidden()
+        .assert_json_path("message", "Solo puedes cancelar un pedido pendiente.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_admin_cannot_cancel_a_paid_order(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory()
+        .state(|order, _| order.status(OrderStatus::Paid))
+        .create()
+        .await?;
+    let admin = User::factory().admin().create().await?;
+
+    app.post(&amp;format!("/orders/{}/cancel", order.id))
+        .acting_as(&amp;admin)
+        .json(json!({}))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_admin_panel_is_for_admins(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    Order::factory().count(3).create().await?;
+    let customer = User::factory().create().await?;
+    let admin = User::factory().admin().create().await?;
+
+    app.get("/admin/orders").acting_as(&amp;customer).json(json!({})).await.assert_forbidden();
+
+    app.get("/admin/orders")
+        .acting_as(&amp;admin)
+        .await
+        .assert_ok()
+        .assert_json_path("total", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn coupons_answer_400_until_the_flag_is_on(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let customer = User::factory().create().await?;
+
+    app.post("/cart/coupon")
+        .acting_as(&amp;customer)
+        .json(json!({ "code": "navidad" }))
+        .await
+        .assert_bad_request();
+
+    feature::fake(features::coupons, true);
+
+    app.post("/cart/coupon")
+        .acting_as(&amp;customer)
+        .json(json!({ "code": "navidad" }))
+        .await
+        .assert_invalid(&amp;["code"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_policy_is_a_plain_function(_app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory().create().await?;
+    let owner = User::find_or_fail(order.user_id).await?;
+    let stranger = User::factory().create().await?;
+
+    assert!(OrderPolicy::view(&amp;owner, &amp;order).allowed());
+    assert!(!OrderPolicy::view(&amp;stranger, &amp;order).allowed());
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test --test authorization</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">
+running 6 tests
+test the_policy_is_a_plain_function ... ok
+test an_admin_cannot_cancel_a_paid_order ... ok
+test coupons_answer_400_until_the_flag_is_on ... ok
+test the_admin_panel_is_for_admins ... ok
+test only_a_pending_order_can_be_cancelled_by_its_owner ... ok
+test a_customer_sees_only_their_own_orders ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s</code></pre>
+</div>
+<p>En <code>coupons_answer_400_until_the_flag_is_on</code>, tras encender el flag, el cupón «NAVIDAD» no existe y la respuesta pasa de <code>400</code> a un error de validación en <code>code</code>: la petición ya llega al handler.</p>
+<p>Cerrar <code>/admin</code> y apagar los cupones rompe tests que ya tenías: los del panel de productos entraban sin usuario y los del cupón contaban con que la ruta respondía siempre. Cada test del panel crea ahora un admin y entra con <code>acting_as</code>, y los dos del cupón encienden el flag con <code>feature::fake</code>. Quedan así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/admin.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::{Product, User};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_admin_lists_every_product_by_id(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let admin = User::factory().admin().create().await?;
+    create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    create!(Product { name: "Camiseta", sku: "CAM-1", price: "19.90".parse::&lt;Decimal&gt;()?, stock: 0 }).await?;
+
+    app.get("/admin/products")
+        .acting_as(&amp;admin)
+        .await
+        .assert_ok()
+        .assert_header("x-robots-tag", "noindex, nofollow")
+        .assert_header_missing("x-shop-currency")
+        .assert_json_count_at("data", 2)
+        .assert_json_path("data.1.sku", "CAM-1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_admin_finds_a_product_by_id_and_links_to_its_page(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let admin = User::factory().admin().create().await?;
+    let product = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+
+    app.get(&amp;format!("/admin/products/{}", product.id))
+        .acting_as(&amp;admin)
+        .await
+        .assert_ok()
+        .assert_json_path("product.sku", "TAZA-1")
+        .assert_json_path("storefront_url", "http://localhost:8000/products/TAZA-1");
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/admin_products.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::{Product, User};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::storage;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_admin_creates_a_product_with_its_image(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let admin = User::factory().admin().create().await?;
+    let disk = storage::fake("public")?;
+
+    app.post("/admin/products")
+        .acting_as(&amp;admin)
+        .form([("name", "Taza de esmalte"), ("sku", "TAZA-1"), ("price", "12.50"), ("stock", "40")])
+        .attach("image", Attachment::fake_image("taza.png", 640, 480))
+        .await
+        .assert_redirect_to("/products/TAZA-1")
+        .assert_session_has("status", "Producto creado");
+
+    app.assert_database_has("products", json!({ "sku": "TAZA-1", "stock": 40 })).await;
+    disk.assert_exists("products/TAZA-1.png").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bad_product_goes_back_to_the_form_with_its_errors(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let admin = User::factory().admin().create().await?;
+
+    app.post("/admin/products")
+        .acting_as(&amp;admin)
+        .from("/admin")
+        .form([("name", "Taza"), ("sku", "taza-1"), ("price", "12.5"), ("stock", "-3")])
+        .await
+        .assert_redirect_back_with_errors(&amp;["sku", "price", "stock"])
+        .assert_session_has_input("name", "Taza");
+
+    app.assert_database_count("products", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_patch_only_touches_the_fields_it_sends(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let admin = User::factory().admin().create().await?;
+    let product = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 40 }).await?;
+
+    app.patch(&amp;format!("/admin/products/{}", product.id))
+        .acting_as(&amp;admin)
+        .json(json!({ "stock": 7 }))
+        .await
+        .assert_ok()
+        .assert_json_path("stock", 7)
+        .assert_json_path("price", "12.50");
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/cart.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::features;
+use app::models::Product;
+use laravel::feature;
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::rate_limit::TooManyAttempts;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn adding_a_product_keeps_it_in_the_session(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 40 }).await?;
+
+    let first = app.post("/cart").form([("sku", "TAZA-1"), ("quantity", "2")]).await;
+
+    first
+        .assert_redirect_to("/cart")
+        .assert_session_has("cart.TAZA-1", 2)
+        .assert_session_has("status", "Producto añadido al carrito");
+
+    app.post("/cart")
+        .with_cookies_from(&amp;first)
+        .form([("sku", "TAZA-1"), ("quantity", "1")])
+        .await
+        .assert_session_has("cart.TAZA-1", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn emptying_the_cart_forgets_the_coupon(app: Application) {
+    app.delete("/cart")
+        .with_session(json!({ "cart": { "TAZA-1": 1 }, "coupon": "VERANO25" }))
+        .await
+        .assert_session_missing("cart")
+        .assert_session_missing("coupon");
+}
+
+#[laravel::test]
+async fn coupon_codes_are_uppercased(app: Application) {
+    feature::fake(features::coupons, true);
+
+    app.post("/cart/coupon")
+        .form([("code", "verano25")])
+        .await
+        .assert_session_has("coupon", "VERANO25");
+}
+
+#[laravel::test]
+async fn guessing_coupons_is_throttled(app: Application) {
+    feature::fake(features::coupons, true);
+
+    for attempt in 1..=5 {
+        app.post("/cart/coupon")
+            .from("/cart")
+            .form([("code", format!("PRUEBA{attempt}"))])
+            .await
+            .assert_redirect_back_with_errors(&amp;["code"]);
+    }
+
+    app.post("/cart/coupon")
+        .form([("code", "VERANO25")])
+        .await
+        .assert_too_many_requests()
+        .assert_header("x-ratelimit-remaining", "0")
+        .assert_error::&lt;TooManyAttempts&gt;();
+
+    app.post("/cart/coupon")
+        .with_ip([203, 0, 113, 7])
+        .form([("code", "VERANO25")])
+        .await
+        .assert_session_has("coupon", "VERANO25");
+}
+
+#[laravel::test]
+async fn the_currency_lives_in_a_cookie(app: Application) {
+    app.post("/preferences/currency")
+        .form([("currency", "usd")])
+        .await
+        .assert_cookie("currency", "USD");
+
+    app.get("/cart").await.assert_header("x-shop-currency", "EUR");
+
+    app.get("/cart")
+        .cookie("currency", "GBP")
+        .await
+        .assert_header("x-shop-currency", "GBP");
+}
+
+#[laravel::test]
+async fn cross_site_forms_are_rejected(app: Application) {
+    app.post("/cart")
+        .header("sec-fetch-site", "cross-site")
+        .form([("sku", "TAZA-1"), ("quantity", "1")])
+        .await
+        .assert_forbidden()
+        .assert_header("x-csrf-error", "token-mismatch");
+}</code></pre>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Policies y flags</h4>
+    <ul>
+      <li>Reglas que dependen del usuario y del recurso: dueño, estado, rol</li>
+      <li>Grupos de rutas con la misma regla, con un middleware que llama a la policy</li>
+      <li>Funcionalidades a medio abrir: primero el equipo, luego un porcentaje, luego todos</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Otra cosa</h4>
+    <ul>
+      <li>Reglas de datos («la cantidad es positiva»): validación del formulario, no policy</li>
+      <li>Permisos editables por un administrador desde una pantalla: necesitas tablas de roles y permisos propias, no hay un paquete de serie</li>
+      <li>Configuración que cambia por entorno y no por usuario: variables de entorno, no flags</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>database/migrations/2026_12_13_180000_add_is_admin_to_users_table.rs</code></td><td>Nueva (<a href="#policy">Una policy</a>)</td></tr>
+      <tr><td><code>database/migrations/2026_12_13_180100_create_features_table.rs</code></td><td>Nueva (<a href="#feature-flags">Feature flags</a>)</td></tr>
+      <tr><td><code>src/models/user.rs</code></td><td><code>is_admin</code> y estado <code>admin()</code> (<a href="#policy">Una policy</a>)</td></tr>
+      <tr><td><code>src/policies/mod.rs</code>, <code>order.rs</code>, <code>admin.rs</code></td><td>Nuevos (<a href="#policy">Una policy</a>)</td></tr>
+      <tr><td><code>src/http/handlers/orders.rs</code></td><td><code>show</code>, <code>cancel</code> y <code>CancelOrder</code> (<a href="#comprobar">Tres sitios</a>)</td></tr>
+      <tr><td><code>src/http/handlers/admin/orders.rs</code>, <code>src/http/middleware/admin.rs</code></td><td>Nuevos (<a href="#panel">El panel</a>)</td></tr>
+      <tr><td><code>src/http/handlers/admin/mod.rs</code>, <code>src/http/middleware/mod.rs</code></td><td>Enteros en <a href="#panel">El panel</a></td></tr>
+      <tr><td><code>src/features.rs</code>, <code>src/lib.rs</code>, <code>src/routes/web.rs</code></td><td>Enteros en <a href="#feature-flags">Feature flags</a></td></tr>
+      <tr><td><code>resources/js/pages/Orders/Show.tsx</code></td><td>Nueva (<a href="#comprobar">Tres sitios</a>)</td></tr>
+      <tr><td><code>tests/authorization.rs</code></td><td>Nuevo (<a href="#probar">Probarlo</a>)</td></tr>
+      <tr><td><code>tests/admin.rs</code>, <code>tests/admin_products.rs</code>, <code>tests/cart.rs</code></td><td>Entran como admin o encienden el flag (<a href="#probar">Probarlo</a>)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Aplica las dos migraciones con <code>laravel migrate</code>.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una policy es un <code>#[policy] impl</code> con funciones que devuelven <code>bool</code> o <code>Access</code>, referenciadas por su ruta: los errores de nombre los pilla el compilador.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>deny_as_not_found</code> oculta los recursos ajenos; <code>deny("mensaje")</code> explica por qué no puedes hacer algo con lo tuyo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>before</code> concede o deniega antes de cada habilidad; con el nombre de la habilidad decides dónde no debe actuar.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Se comprueba en el handler (<code>user.authorize</code>), en el formulario (<code>#[validate(authorize(..))]</code>) o en un <code>#[middleware]</code> propio, porque no hay gates.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La policy decide con lo que había al empezar: repite la condición dentro de la transacción con bloqueo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un <code>#[flag]</code> calcula el valor una vez por usuario y lo guarda; <code>RequireFeature</code> responde <code>400</code> si está apagado y <code>feature::fake</code> lo fija en tests.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-autenticacion.html">
+              <small>← Anterior</small>
+              <b>"Autenticación: el login que no viene de serie"</b>
+            </a>
+            <a href="lr-colas-eventos-y-tareas.html" class="next">
+              <small>Siguiente →</small>
+              <b>Colas, eventos, correo y tareas programadas</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

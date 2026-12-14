@@ -1,6 +1,22 @@
 "use strict";
 
-const MAXIMUM_RESULTS_FOR_COPY = 50;
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const MANIFEST = path.join(__dirname, "..", "..", "tutorials", "manifest.js");
+const MAXIMUM_SHARE_OF_LESSONS_FOR_COPY = 0.2;
+
+function publishedTutorials() {
+  const sandbox = {};
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(MANIFEST, "utf8"), sandbox);
+
+  return Array.from(sandbox.ACADEMIA_TUTORIALS).filter((tutorial) => tutorial.status !== "soon").length;
+}
+
+const MAXIMUM_RESULTS_FOR_COPY = Math.floor(publishedTutorials() * MAXIMUM_SHARE_OF_LESSONS_FOR_COPY);
 const MAXIMUM_RESULTS_FOR_SUMMARY = 100;
 const MAXIMUM_RESULTS_FOR_A_PHRASE = 150;
 const TOP_RESULTS = 5;
@@ -59,4 +75,4 @@ const casesFor = (sameResults) => [
   { id: "Q42", query: "de la", check: (r) => r.terms.length === 0 },
 ];
 
-module.exports = { TOP_RESULTS, casesFor };
+module.exports = { MAXIMUM_RESULTS_FOR_COPY, TOP_RESULTS, casesFor };

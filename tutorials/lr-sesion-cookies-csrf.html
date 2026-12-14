@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sesión, cookies, CSRF y límites — MentorAI</title>
+    <meta name="description" content="El carrito en la sesión, la moneda preferida en una cookie cifrada, la protección CSRF de Laravel Rust (403 desde v0.3.0) y Throttle para que nadie adivine cupones a fuerza de intentos." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Sesión, cookies, CSRF y límites</h1>
+        <p class="tutorial-hero__lead">
+          La tienda ya valida lo que recibe, pero todavía no recuerda nada entre una página y la siguiente. Esta lección le da memoria con la sesión y las cookies, y las dos defensas que van con esa memoria, la protección CSRF y los límites de peticiones.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            33 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#donde">Dónde vive el estado del visitante</a></li>
+            <li><a href="#carrito">El carrito en la sesión</a></li>
+            <li><a href="#cookies">Cookies cifradas: la moneda preferida</a></li>
+            <li><a href="#csrf">CSRF: quién puede enviar tus formularios</a></li>
+            <li><a href="#limites">Límites: cupones a ciegas</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lr-validacion.html">la lección de validación</a> la tienda aprendió a rechazar entradas malas. Ahora necesita recordar: quien añade una taza al carrito espera encontrarla en la página siguiente, y quien eligió ver los precios en dólares no quiere volver a elegirlo mañana. Ese estado vive en la sesión y en las cookies, y trae consigo dos problemas que hay que resolver a la vez: que otra web no pueda usar la sesión de tu cliente (CSRF) y que nadie pueda probar cupones a ciegas.</p>
+
+<h2 id="donde">
+            Dónde vive el estado del visitante
+            <a href="#donde" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Antes de escribir código conviene decidir dónde va cada dato, porque cada sitio tiene un coste distinto:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Sitio</th><th>Quién lo lee</th><th>Bueno para</th><th>Malo para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Sesión</td><td>Solo el servidor; el navegador lleva un identificador</td><td>Carrito de invitado, cupón aplicado, mensajes flash</td><td>Lo que debe verse desde otro dispositivo</td></tr>
+      <tr><td>Cookie</td><td>El navegador la guarda y la reenvía; en el grupo <code>web</code> va cifrada y firmada</td><td>Preferencias pequeñas y duraderas: la moneda</td><td>Cualquier cosa grande o que el servidor deba controlar en exclusiva</td></tr>
+      <tr><td>Base de datos</td><td>Solo el servidor</td><td>Pedidos, carritos de clientes con cuenta</td><td>Estado efímero de cada visita</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Sesión y cookies cifradas solo existen en las rutas de <code>src/routes/web.rs</code>. El grupo <code>web</code> trae tres middleware de serie, después de los globales, y el orden importa:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>EncryptCookies</b><small>Descifra las cookies que llegan y cifra las que salen; una cookie manipulada se descarta</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>StartSession</b><small>Carga la sesión antes del handler y la guarda después</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>PreventRequestForgery</b><small>Frena los POST, PUT, PATCH y DELETE que no vienen de tus páginas</small></span>
+    </div>
+    <div class="flow__arrow" data-label="los que añade src/app.rs"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>Inertia, add_currency y tu handler</b><small>Ya pueden usar Session y request.cookie(..)</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El grupo web de Laravel Rust v0.3.0 (docs/middleware.md). Las rutas de src/routes/api.rs no pasan por ninguno de los tres.</p>
+</div>
+<p>La sesión se configura con variables de entorno. La plantilla trae <code>SESSION_DRIVER=database</code>, y la tabla <code>sessions</code> ya la crea la primera migración, junto a <code>users</code>:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Driver</th><th>Dónde guarda</th><th>Cuándo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>database</code></td><td>Tabla <code>sessions</code></td><td>El de las apps nuevas: todos los servidores comparten sesiones y sobreviven a un despliegue</td></tr>
+      <tr><td><code>redis</code></td><td>Redis, en una base de datos distinta de la caché</td><td>Mucho tráfico y Redis ya disponible (feature <code>redis</code>, que la plantilla activa)</td></tr>
+      <tr><td><code>file</code></td><td><code>storage/framework/sessions</code></td><td>Un solo servidor sin base de datos</td></tr>
+      <tr><td><code>cookie</code></td><td>El propio navegador, cifrado</td><td>Es el valor por defecto si <code>SESSION_DRIVER</code> no está definido. Límite de 4 KB</td></tr>
+      <tr><td><code>memory</code></td><td>Memoria del proceso</td><td>Tests: <code>src/testing.rs</code> lo fuerza</td></tr>
+    </tbody>
+  </table>
+</div>
+<p><code>SESSION_LIFETIME</code> son minutos de <strong>inactividad</strong> (120 por defecto), no de vida total.</p>
+
+<h2 id="carrito">
+            El carrito en la sesión
+            <a href="#carrito" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un invitado puede llenar el carrito sin cuenta, así que la sesión es su sitio natural. Guarda lo mínimo: <strong>SKU y cantidad</strong>. El precio y el nombre se leen del catálogo al pintar el carrito; si los guardases en la sesión, una bajada de precio no llegaría a quien ya tenía el producto dentro.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/cart.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use std::collections::BTreeMap;
+
+use laravel::config::Section;
+use laravel::prelude::*;
+use laravel::validation::invalid;
+use serde::Serialize;
+
+use crate::config::shop::Shop;
+use crate::http::handlers::preferences;
+use crate::models::Product;
+
+const COUPONS: [(&amp;str, u32); 2] = [("BIENVENIDA10", 10), ("VERANO25", 25)];
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct AddToCart {
+    #[validate(required, exists(Product::sku))]
+    pub sku: String,
+    #[validate(required, min_value(1), max_value(10))]
+    pub quantity: u32,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct ApplyCoupon {
+    #[transform(uppercase)]
+    #[validate(required, max_length(32))]
+    pub code: String,
+}
+
+#[derive(Serialize)]
+pub struct CartSummary {
+    pub items: BTreeMap&lt;String, u32&gt;,
+    pub coupon: Option&lt;String&gt;,
+    pub currency: String,
+    pub status: Option&lt;String&gt;,
+}
+
+pub async fn show(session: Session, shop: Section&lt;Shop&gt;, request: Request) -&gt; Json&lt;CartSummary&gt; {
+    Json(CartSummary {
+        items: session.get("cart").unwrap_or_default(),
+        coupon: session.get("coupon"),
+        currency: preferences::currency(&amp;request, &amp;shop),
+        status: session.get("status"),
+    })
+}
+
+pub async fn add(session: Session, Valid(form): Valid&lt;AddToCart&gt;) -&gt; Redirect {
+    let key = format!("cart.{}", form.sku);
+    let current: u32 = session.get(&amp;key).unwrap_or(0);
+    session.put(&amp;key, current + form.quantity);
+
+    Redirect::to("/cart").with("status", "Producto añadido al carrito")
+}
+
+pub async fn empty(session: Session) -&gt; Redirect {
+    session.forget("cart");
+    session.forget("coupon");
+
+    Redirect::to("/cart").with("status", "Carrito vaciado")
+}
+
+pub async fn apply_coupon(session: Session, Valid(form): Valid&lt;ApplyCoupon&gt;) -&gt; laravel::Result&lt;Redirect&gt; {
+    if !COUPONS.iter().any(|(code, _)| *code == form.code) {
+        invalid!(code =&gt; "Ese cupón no existe o ha caducado.");
+    }
+
+    session.put("coupon", &amp;form.code);
+
+    Ok(Redirect::to("/cart").with("status", "Cupón aplicado"))
+}</code></pre>
+</div>
+<p>Las ideas que no son obvias:</p>
+<ul>
+  <li><strong>El extractor <code>Session</code></strong> viene en el preludio. <code>get::&lt;T&gt;</code> deserializa al tipo que pides y devuelve <code>None</code> si la clave no existe <em>o si el valor no encaja con el tipo</em>. Por eso <code>show</code> pide un <code>BTreeMap&lt;String, u32&gt;</code> y cae en un mapa vacío.</li>
+  <li><strong>La notación con puntos</strong> escribe dentro de valores anidados: <code>put("cart.TAZA-1", 3)</code> crea o modifica esa entrada sin reescribir el mapa.</li>
+  <li><strong><code>.with(..)</code> en un <code>Redirect</code> es un flash</strong>: el mensaje vive durante la petición siguiente y desaparece. El <code>HandleInertiaRequests</code> de la plantilla ya lo pasa como <code>status</code> a las páginas Inertia.</li>
+  <li><strong><code>show</code> toma <code>Session</code>, <code>Section&lt;Shop&gt;</code> y <code>Request</code></strong>, con la <code>Request</code> al final porque es la que lee la petición entera. La moneda la decide <code>preferences::currency</code>, que verás en la sección siguiente. Devuelve JSON de momento; en <a href="lr-frontend-inertia.html">la lección de frontend</a> pasa a ser una vista.</li>
+</ul>
+<p>Así se ve con la app levantada y <code>curl</code> guardando la cookie de sesión. La cabecera <code>Sec-Fetch-Site</code> es la que pondría un navegador; la sección de CSRF explica por qué hace falta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -s -c jar.txt -b jar.txt -X POST http://localhost:8000/cart -H 'Sec-Fetch-Site: same-origin' -d sku=TAZA-1 -d quantity=2 -o /dev/null -w '%{http_code} %{redirect_url}\n'
+302 http://localhost:8000/cart
+$ curl -s -c jar.txt -b jar.txt http://localhost:8000/cart
+{"items":{"TAZA-1":2},"coupon":null,"currency":"EUR","status":"Producto añadido al carrito"}
+$ curl -s -c jar.txt -b jar.txt http://localhost:8000/cart
+{"items":{"TAZA-1":2},"coupon":null,"currency":"EUR","status":null}</code></pre>
+</div>
+<p>El carrito sigue ahí en la segunda lectura y el mensaje ya no: ese es el comportamiento que quieres de un flash.</p>
+<p>Tres métodos cambian la sesión entera y conviene no confundirlos. <code>regenerate()</code> conserva los datos con un identificador nuevo (es la defensa contra la fijación de sesión, y el login lo hace solo); <code>invalidate()</code> borra los datos y cambia el identificador (lo llama <code>auth.logout()</code>); <code>flush()</code> borra los datos y mantiene el token CSRF. Lo verás en <a href="lr-autenticacion.html">autenticación</a>.</p>
+
+<h2 id="cookies">
+            Cookies cifradas: la moneda preferida
+            <a href="#cookies" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La moneda en la que el cliente quiere ver los precios es una preferencia pequeña que debe durar meses, mucho más que una sesión. Es trabajo para una cookie:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/preferences.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::cookie::Cookie;
+use laravel::prelude::*;
+
+use crate::config::shop::Shop;
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct UpdateCurrency {
+    #[transform(uppercase)]
+    #[validate(required, one_of("EUR", "USD", "GBP"))]
+    pub currency: String,
+}
+
+pub fn currency(request: &amp;Request, shop: &amp;Shop) -&gt; String {
+    request.cookie("currency").unwrap_or_else(|| shop.currency.clone())
+}
+
+pub async fn update_currency(Valid(form): Valid&lt;UpdateCurrency&gt;) -&gt; Redirect {
+    Redirect::back().with_cookie(Cookie::new("currency", form.currency).forever())
+}</code></pre>
+</div>
+<p><code>Cookie::new(..).forever()</code> son 400 días, el máximo que aceptan los navegadores; sin más ajustes hereda <code>Path</code>, <code>Domain</code>, <code>Secure</code> y <code>SameSite</code> de la configuración de sesión, y lleva <code>HttpOnly</code>. <code>#[transform(uppercase)]</code> convierte <code>usd</code> en <code>USD</code> <strong>antes</strong> de las reglas, así que <code>one_of</code> compara ya en mayúsculas.</p>
+<p>La función <code>currency</code> de ese mismo fichero es la única que sabe de dónde sale la moneda: la cookie si existe y, si no, la de <code>SHOP_CURRENCY</code> en la sección <code>Shop</code> de la configuración. El middleware <code>add_currency</code> de <a href="lr-rutas-handlers-middleware.html">rutas, handlers y middleware</a> añadía <code>X-Shop-Currency</code> con el valor de la configuración; ahora le pregunta a esa función:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/middleware/shop_headers.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::config::Section;
+use laravel::http::{Next, middleware};
+use laravel::prelude::*;
+
+use crate::config::shop::Shop;
+use crate::http::handlers::preferences;
+
+#[middleware]
+pub async fn add_currency(shop: Section&lt;Shop&gt;, request: Request, next: Next) -&gt; Response {
+    let currency = preferences::currency(&amp;request, &amp;shop);
+    let response = next.run(request).await;
+
+    response.with_header("x-shop-currency", currency)
+}
+
+#[middleware]
+pub async fn robots_tag(request: Request, next: Next, directive: &amp;'static str) -&gt; Response {
+    let response = next.run(request).await;
+
+    response.with_header("x-robots-tag", directive)
+}</code></pre>
+</div>
+<p>La cookie se lee antes de <code>next.run(request)</code>, porque esa llamada consume la petición. Con la app levantada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -si -X POST http://localhost:8000/preferences/currency -H 'Sec-Fetch-Site: same-origin' -H 'Referer: http://localhost:8000/cart' -d currency=usd
+HTTP/1.1 302 Found
+location: http://localhost:8000/cart
+set-cookie: currency=eyJpdiI6…(cifrado); HttpOnly; SameSite=Lax; Path=/; Max-Age=34560000
+$ curl -si -b 'currency=GBP' http://localhost:8000/cart
+x-shop-currency: EUR
+{"items":{},"coupon":null,"currency":"EUR","status":null}</code></pre>
+</div>
+<p>El valor viaja cifrado con la <code>APP_KEY</code>. Una cookie <code>currency=GBP</code> escrita a mano no se puede descifrar, así que <code>request.cookie("currency")</code> devuelve <code>None</code> y el middleware cae en la moneda de la configuración, <code>EUR</code>. Aun así, valida al escribir: el cifrado impide que el cliente <em>invente</em> un valor, no que tu código guarde uno malo.</p>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.5.5 1 1.5 1 2h6c0-.5.5-1.5 1-2a7 7 0 0 0-4-12z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Cookies que tiene que leer el JavaScript</p>
+    <p>Si el frontend necesita leer una cookie, sácala del cifrado en <code>src/app.rs</code> con <code>middleware.replace(EncryptCookies::except(["theme"]))</code> y créala con <code>.http_only(false)</code>. A partir de ahí trátala como cualquier input del usuario. Y cuidado con los middleware globales: corren fuera del grupo <code>web</code> y sus cookies salen sin cifrar.</p>
+  </div>
+</div>
+
+<h2 id="csrf">
+            CSRF: quién puede enviar tus formularios
+            <a href="#csrf" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un ataque CSRF es una página ajena que hace que el navegador de tu cliente envíe un formulario a tu tienda con sus cookies de sesión. Si el servidor solo mira la cookie, la compra la hace el cliente sin saberlo. <a href="sec-csrf-moderno.html">CSRF moderno</a> explica el ataque a fondo; aquí importa cómo lo frena Laravel Rust.</p>
+<p><code>PreventRequestForgery</code> deja pasar siempre <code>GET</code>, <code>HEAD</code> y <code>OPTIONS</code> (por eso esas rutas nunca deben cambiar datos). Para el resto comprueba dos cosas, en este orden:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>¿Sec-Fetch-Site dice mismo origen?</b><small>Los navegadores modernos la envían por HTTPS; si coincide, pasa sin mirar más</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si no"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>¿Trae el token de la sesión?</b><small>Campo _token, cabecera X-CSRF-TOKEN o cabecera X-XSRF-TOKEN</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si no"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>403 con X-CSRF-Error: token-mismatch</b><small>El error es laravel::http::middleware::TokenMismatch</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Las comprobaciones de PreventRequestForgery en v0.3.0 (docs/csrf.md).</p>
+</div>
+<p>Primero, el mismo POST sin nada y con la cabecera que pondría una web ajena:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -si -X POST http://localhost:8000/cart -d sku=TAZA-1 -d quantity=1
+HTTP/1.1 403 Forbidden
+x-csrf-error: token-mismatch
+
+$ curl -si -X POST http://localhost:8000/cart -H 'Sec-Fetch-Site: cross-site' -d sku=TAZA-1 -d quantity=1
+HTTP/1.1 403 Forbidden
+x-csrf-error: token-mismatch</code></pre>
+</div>
+<p>Ahora como lo haría un cliente JavaScript que no cuenta con <code>Sec-Fetch-Site</code>: pide una página, lee la cookie <code>XSRF-TOKEN</code> y la devuelve en la cabecera <code>X-XSRF-TOKEN</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -s -c jar.txt http://localhost:8000/cart -o /dev/null
+$ TOKEN=$(grep XSRF-TOKEN jar.txt | cut -f7)
+$ echo ${TOKEN: -12}
+FnIjoiIn0%3D
+$ curl -s -o /dev/null -w '%{http_code}\n' -b jar.txt -X POST http://localhost:8000/cart -H "X-XSRF-TOKEN: $TOKEN" -d sku=TAZA-1 -d quantity=1
+403
+$ DECODED=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1]))' "$TOKEN")
+$ curl -s -o /dev/null -w '%{http_code}\n' -b jar.txt -X POST http://localhost:8000/cart -H "X-XSRF-TOKEN: $DECODED" -d sku=TAZA-1 -d quantity=1
+302</code></pre>
+</div>
+<p>Ese 403 esconde un detalle que te ahorrará una tarde: la cookie se envía <strong>codificada en porcentaje</strong> (fíjate en el <code>%3D</code> final) y la cabecera tiene que llevar el valor decodificado. Axios y el cliente de Inertia lo hacen por ti; si escribes tu propio <code>fetch</code>, usa <code>decodeURIComponent</code> o, mejor, la etiqueta <code>&lt;meta name="csrf-token" content="{{ csrf_token() }}"&gt;</code> y la cabecera <code>X-CSRF-TOKEN</code>. En formularios de servidor basta con <code>{{ csrf_field() }}</code>, que pinta el campo oculto <code>_token</code>.</p>
+<p>¿Y los webhooks de la pasarela de pago, que nunca traerán tu token? Van en <code>src/routes/api.rs</code>, que no tiene CSRF, verificando la firma del proveedor. Si tienen que vivir en <code>web</code>, quita el middleware de esa ruta con <code>.without_middleware::&lt;PreventRequestForgery&gt;()</code>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra <code>laravel-rust</code> v0.3.0. En esta versión un token CSRF inválido responde <strong>403</strong> con el error <code>TokenMismatch</code>; hasta v0.2.0 era <strong>419 Page Expired</strong>, como en Laravel PHP. El cambio es deliberado: el borrador del IETF asigna el 419 a otra cosa. La guía de actualización pide buscar <code>419</code> y <code>Page Expired</code> en <code>src/</code> y <code>tests/</code>.</p>
+  </div>
+</div>
+
+<h2 id="limites">
+            Límites: cupones a ciegas
+            <a href="#limites" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La tienda acepta cupones. Sin límite, un script puede probar miles de códigos por minuto hasta acertar. El middleware <code>Throttle</code> se cuelga de la ruta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/routes/web.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel::routing::resource;
+
+use crate::http::handlers::{admin, cart, preferences, products, welcome};
+use crate::http::middleware::{add_currency, robots_tag};
+
+pub fn routes(route: &amp;mut Router) {
+    route.get("/", welcome::show);
+    route.get("/products", products::index);
+    route.get("/products/{product:sku}", products::show);
+
+    route.get("/cart", cart::show);
+    route.post("/cart", cart::add);
+    route.delete("/cart", cart::empty);
+    route
+        .post("/cart/coupon", cart::apply_coupon)
+        .middleware(Throttle::per_minute(5).bucket("coupons"));
+
+    route.post("/preferences/currency", preferences::update_currency);
+
+    route
+        .prefix("/admin")
+        .middleware(robots_tag("noindex, nofollow"))
+        .without_middleware::&lt;add_currency&gt;()
+        .group(|route| {
+            use admin::products;
+
+            resource!(products::{index, show, store, update});
+        });
+
+    route.fallback(async || laravel::abort(404));
+}</code></pre>
+</div>
+<ul>
+  <li><strong>Token bucket.</strong> <code>per_minute(5)</code> deja gastar cinco intentos de golpe y después recarga uno cada doce segundos. No hay un «reinicio» al final del minuto.</li>
+  <li><strong><code>.bucket("coupons")</code> le da a la ruta su propio contador.</strong> Sin él, todas las rutas con el mismo límite comparten contador por cliente: cinco intentos de cupón te dejarían sin otra ruta que también tuviera <code>per_minute(5)</code>.</li>
+  <li><strong>A quién cuenta:</strong> al usuario autenticado por su id; a un invitado, por IP. Detrás de un balanceador eso exige confiar en el proxy, o todos tus clientes serán la IP del balanceador.</li>
+  <li><strong>Dónde cuenta:</strong> en el store de caché por defecto. Con <code>memory</code> cada proceso lleva su cuenta y se reinicia al desplegar; en producción, <code>database</code> o <code>redis</code>.</li>
+</ul>
+<p>El código del cupón llega en minúsculas o mayúsculas y <code>#[transform(uppercase)]</code> lo normaliza antes de validar. Cinco códigos inventados y, después, uno bueno, desde la misma IP y lanzados seguidos desde un mismo contenedor:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ for i in 1 2 3 4 5; do curl -s -o /dev/null -w '%{http_code} ' -X POST http://localhost:8000/cart/coupon \
+    -H 'Sec-Fetch-Site: same-origin' -H 'Accept: application/json' -d code=prueba$i; done
+422 422 422 422 422 
+$ curl -si -X POST http://localhost:8000/cart/coupon -H 'Sec-Fetch-Site: same-origin' -H 'Accept: application/json' -d code=verano25
+HTTP/1.1 429 Too Many Requests
+content-type: application/json
+retry-after: 10
+x-ratelimit-limit: 5
+x-ratelimit-remaining: 0
+x-ratelimit-reset: 1797196410
+x-shop-currency: EUR
+content-length: 32
+{"message":"Too Many Attempts."}</code></pre>
+</div>
+<p>El sexto intento se rechaza <strong>aunque el cupón sea válido</strong>: <code>Throttle</code> corta antes de llegar al handler, que es justo lo que quieres frente a alguien que prueba a ciegas. <code>retry-after: 10</code> es lo que falta para que el bucket recargue un intento. Si lanzas los <code>curl</code> uno a uno y despacio, puede que no veas el 429: con un intento cada doce segundos, el bucket nunca se vacía.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+    <p><strong><code>Session</code> en una ruta de <code>api</code>.</strong> No devuelve una sesión vacía: la petición falla con un 500. Con <code>APP_DEBUG=true</code> el cuerpo lo dice claro: <code>{"message":"there's no session: only routes in the `web` group have one, started by StartSession", …}</code>. Un carrito para una app móvil va en la base de datos, ligado al usuario. Si un middleware corre en los dos grupos, usa <code>request.session()</code>, que devuelve un <code>Result</code>.</p>
+    <p><strong>Un frontend que espera 419.</strong> Un listener de Inertia o un <code>fetch</code> que mira <code>status === 419</code> para avisar de «página caducada» ya no se dispara en v0.3.0. Mira la cabecera <code>X-CSRF-Error: token-mismatch</code>, no el 403 a secas, que también es el de una autorización denegada.</p>
+    <p><strong>Meter objetos enteros con el driver <code>cookie</code>.</strong> En esos 4 KB entran también el input antiguo y los errores flasheados de un formulario. En debug y en tests, pasarse hace fallar la petición; en producción el navegador descarta la cookie y el carrito «desaparece».</p>
+    <p><strong>Contadores en <code>memory</code> en producción.</strong> Con dos réplicas, cada una deja pasar cinco intentos por minuto: el límite real es el doble y se reinicia en cada despliegue.</p>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El cliente de tests marca cada petición como de mismo origen, así que tus formularios pasan el CSRF como desde un navegador, y la sesión usa el driver <code>memory</code>. Cada test empieza con la cookie jar vacía: para encadenar peticiones con la misma sesión, <code>with_cookies_from</code>; para partir de una sesión ya llena, <code>with_session</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/cart.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::Product;
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::rate_limit::TooManyAttempts;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn adding_a_product_keeps_it_in_the_session(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 40 }).await?;
+
+    let first = app.post("/cart").form([("sku", "TAZA-1"), ("quantity", "2")]).await;
+
+    first
+        .assert_redirect_to("/cart")
+        .assert_session_has("cart.TAZA-1", 2)
+        .assert_session_has("status", "Producto añadido al carrito");
+
+    app.post("/cart")
+        .with_cookies_from(&amp;first)
+        .form([("sku", "TAZA-1"), ("quantity", "1")])
+        .await
+        .assert_session_has("cart.TAZA-1", 3);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn emptying_the_cart_forgets_the_coupon(app: Application) {
+    app.delete("/cart")
+        .with_session(json!({ "cart": { "TAZA-1": 1 }, "coupon": "VERANO25" }))
+        .await
+        .assert_session_missing("cart")
+        .assert_session_missing("coupon");
+}
+
+#[laravel::test]
+async fn coupon_codes_are_uppercased(app: Application) {
+    app.post("/cart/coupon")
+        .form([("code", "verano25")])
+        .await
+        .assert_session_has("coupon", "VERANO25");
+}
+
+#[laravel::test]
+async fn guessing_coupons_is_throttled(app: Application) {
+    for attempt in 1..=5 {
+        app.post("/cart/coupon")
+            .from("/cart")
+            .form([("code", format!("PRUEBA{attempt}"))])
+            .await
+            .assert_redirect_back_with_errors(&amp;["code"]);
+    }
+
+    app.post("/cart/coupon")
+        .form([("code", "VERANO25")])
+        .await
+        .assert_too_many_requests()
+        .assert_header("x-ratelimit-remaining", "0")
+        .assert_error::&lt;TooManyAttempts&gt;();
+
+    app.post("/cart/coupon")
+        .with_ip([203, 0, 113, 7])
+        .form([("code", "VERANO25")])
+        .await
+        .assert_session_has("coupon", "VERANO25");
+}
+
+#[laravel::test]
+async fn the_currency_lives_in_a_cookie(app: Application) {
+    app.post("/preferences/currency")
+        .form([("currency", "usd")])
+        .await
+        .assert_cookie("currency", "USD");
+
+    app.get("/cart").await.assert_header("x-shop-currency", "EUR");
+
+    app.get("/cart")
+        .cookie("currency", "GBP")
+        .await
+        .assert_header("x-shop-currency", "GBP");
+}
+
+#[laravel::test]
+async fn cross_site_forms_are_rejected(app: Application) {
+    app.post("/cart")
+        .header("sec-fetch-site", "cross-site")
+        .form([("sku", "TAZA-1"), ("quantity", "1")])
+        .await
+        .assert_forbidden()
+        .assert_header("x-csrf-error", "token-mismatch");
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ cargo test --test cart
+     Running tests/cart.rs (…)
+
+running 6 tests
+test emptying_the_cart_forgets_the_coupon ... ok
+test cross_site_forms_are_rejected ... ok
+test coupon_codes_are_uppercased ... ok
+test the_currency_lives_in_a_cookie ... ok
+test adding_a_product_keeps_it_in_the_session ... ok
+test guessing_coupons_is_throttled ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s</code></pre>
+</div>
+<p>Fíjate en el último test: para comprobar que el CSRF funciona hay que <strong>pisar</strong> la cabecera que el cliente pone por defecto con <code>sec-fetch-site: cross-site</code>. Sin ese <code>header</code>, un test de CSRF pasaría siempre y no probaría nada. Y en el de los cupones, <code>with_ip</code> demuestra que el límite es por cliente: desde otra IP el mismo código entra a la primera.</p>
+
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>src/http/handlers/cart.rs</code></td><td>Nuevo: carrito y cupones (mostrado entero arriba)</td></tr>
+      <tr><td><code>src/http/handlers/preferences.rs</code></td><td>Nuevo: cookie de moneda y función <code>currency</code> (entero arriba)</td></tr>
+      <tr><td><code>src/http/middleware/shop_headers.rs</code></td><td>Modificado: <code>add_currency</code> usa la moneda de la cookie (entero arriba)</td></tr>
+      <tr><td><code>src/routes/web.rs</code></td><td>Modificado: rutas del carrito, del cupón con <code>Throttle</code> y de la moneda (entero arriba)</td></tr>
+      <tr><td><code>src/http/handlers/mod.rs</code></td><td>Modificado: declara <code>cart</code> y <code>preferences</code> (entero abajo)</td></tr>
+      <tr><td><code>tests/cart.rs</code></td><td>Nuevo (entero arriba)</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">pub mod admin;
+pub mod cart;
+pub mod preferences;
+pub mod prices;
+pub mod products;
+pub mod quotes;
+pub mod welcome;</code></pre>
+</div>
+<p>Los demás ficheros siguen como los dejó <a href="lr-validacion.html">la lección de validación</a>.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Sesión y cookies</h4>
+    <ul><li>Sesión: lo de una visita en un navegador (carrito de invitado, cupón, flash, pasos de un asistente)</li><li>Cookie: preferencias pequeñas, duraderas y no secretas</li><li>Driver <code>database</code> por defecto; <code>redis</code> si el volumen lo pide y ya lo tienes</li><li><code>Throttle</code> con su <code>bucket</code> en cada formulario público que se pueda adivinar</li></ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Mejor en otro sitio</h4>
+    <ul><li>Datos que deben verse desde otro dispositivo o sobrevivir al logout: base de datos</li><li>Clientes que no son navegadores (otra app, un webhook): <code>src/routes/api.rs</code> con su propia autenticación, sin sesión</li><li>Desactivar CSRF para «arreglar» un 403: casi nunca es la solución</li><li>Contar solo los fallos (login): <code>rate_limit::attempt</code> en el código, que verás en <a href="lr-autenticacion.html">autenticación</a></li></ul>
+  </div>
+</div>
+<p>La lección <a href="sec-fuerza-bruta-y-limites.html">fuerza bruta y límites</a> amplía el criterio para elegir qué contar y a quién.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Sesión y cookies cifradas solo existen en el grupo <code>web</code>: <code>EncryptCookies</code>, <code>StartSession</code> y <code>PreventRequestForgery</code>, en ese orden. <code>Session</code> en una ruta <code>api</code> es un 500.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>session.get::&lt;T&gt;</code> devuelve <code>None</code> si falta o no encaja con el tipo; <code>put</code> acepta notación con puntos; <code>.with(..)</code> en un redirect es un flash. Guarda SKU y cantidad, no precios.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las cookies del grupo <code>web</code> van cifradas; una manipulada se lee como <code>None</code>. <code>Cookie::new(..).forever()</code> son 400 días.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>CSRF pasa con <code>Sec-Fetch-Site</code> de mismo origen o con el token; si no, <strong>403</strong> con <code>X-CSRF-Error: token-mismatch</code> (419 hasta v0.2.0). <code>X-XSRF-TOKEN</code> lleva la cookie decodificada.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>Throttle::per_minute(5).bucket("coupons")</code>: token bucket con contador propio, por usuario o IP, guardado en la caché. En producción, caché compartida.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-validacion.html">
+              <small>← Anterior</small>
+              <b>Validar entradas con tipos</b>
+            </a>
+            <a href="lr-frontend-inertia.html" class="next">
+              <small>Siguiente →</small>
+              <b>Inertia, vistas y SSR</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

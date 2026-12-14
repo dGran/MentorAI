@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Modelos, relaciones y factories — MentorAI</title>
+    <meta name="description" content="Convierte productos, pedidos y líneas de la tienda en modelos con #[model], relaciones que nunca se cargan solas, hooks, factories, un seeder del catálogo y búsqueda sin servicios externos. El compilador comprueba columnas y tipos; aprende qué deja para el momento de ejecutar." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Modelos, relaciones y factories</h1>
+        <p class="tutorial-hero__lead">
+          En Laravel Rust un modelo es una struct que el compilador conoce: si olvidas una columna obligatoria en un create!, no compila. A cambio, las relaciones nunca se cargan por detrás y faltan piezas que en Eloquent das por hechas. Esta lección pasa la tienda a modelos y te enseña dónde está cada límite.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            38 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#modelo">El modelo: una struct que el compilador conoce</a></li>
+            <li><a href="#pedido">El pedido y sus líneas</a></li>
+            <li><a href="#escribir">Escribir con create! y update!</a></li>
+            <li><a href="#relaciones">Relaciones que nunca se cargan solas</a></li>
+            <li><a href="#hooks">Hooks: reglas que valen para toda escritura</a></li>
+            <li><a href="#factories">Factories y el seeder del catálogo</a></li>
+            <li><a href="#busqueda">Búsqueda de productos sin montar un servicio</a></li>
+            <li><a href="#errores">Errores típicos y huecos frente a Eloquent</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lr-base-de-datos.html">la lección anterior</a> la tienda creaba los pedidos con el query builder: <code>insert_get_id</code> en <code>orders</code>, un <code>decrement</code> en <code>products</code> y un <code>insert</code> por línea en <code>order_items</code>, todo dentro de una transacción. Funciona, pero cada consulta repite nombres de columna como texto y nadie comprueba que existan. Aquí pasas productos, categorías, pedidos y líneas a <strong>modelos</strong>: structs con <code>#[model]</code> cuyas columnas, relaciones y tipos revisa el compilador.</p>
+
+<h2 id="modelo">
+            El modelo: una struct que el compilador conoce
+            <a href="#modelo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un modelo es una struct con <code>#[model]</code>. Cada campo es una columna y su tipo Rust decide cómo se lee y se escribe: no hay <code>$casts</code> ni accesores, el tipo es la conversión. La macro deriva <code>Clone</code>, <code>Debug</code> y <code>Serialize</code>, deduce la tabla en snake case y plural (<code>OrderItem</code> lee <code>order_items</code>) y genera una columna tipada por campo: <code>Product::stock</code> sabe que es un <code>i32</code>, así que <code>Product::stock.gt("cinco")</code> no compila. Si usaste sqlx en <a href="rust-serde-y-bd.html">Serde y bases de datos</a>, aquí no escribes el SQL ni la struct de cada fila: las consultas salen del modelo.</p>
+<p>Este es el producto completo de la tienda. Trae cosas que verás en las secciones siguientes (relaciones, hooks y búsqueda); de momento fíjate en las columnas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/product.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::model::{BelongsTo, Draft, Faker, HasMany, Hooks, IntoCreate, create, factory, model};
+use laravel::numeric::Decimal;
+use laravel::search::Searchable;
+use laravel::time::Timestamp;
+
+use crate::models::{Category, OrderItem};
+
+#[model(hooks, searchable)]
+pub struct Product {
+    pub id: u64,
+    #[search]
+    pub name: String,
+    #[search(prefix)]
+    pub sku: String,
+    pub price: Decimal,
+    #[default]
+    #[search(filterable)]
+    pub stock: i32,
+    pub category_id: Option&lt;u64&gt;,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub category: BelongsTo&lt;Option&lt;Category&gt;&gt;,
+    #[has_many]
+    pub order_items: HasMany&lt;OrderItem&gt;,
+}
+
+impl Searchable for Product {}
+
+impl Hooks for Product {
+    async fn creating(product: &amp;mut Draft&lt;Self&gt;) -&gt; laravel::Result&lt;()&gt; {
+        if let Some(sku) = product.get(Product::sku).map(|sku| sku.to_uppercase()) {
+            product.set(Product::sku, sku);
+        }
+
+        Ok(())
+    }
+
+    async fn deleting(&amp;self) -&gt; laravel::Result&lt;()&gt; {
+        let has_been_sold = OrderItem::query()
+            .filter(OrderItem::product_id.eq(self.id))
+            .exists()
+            .await?;
+
+        laravel::abort_if(has_been_sold, 409)
+    }
+}
+
+#[factory(Product)]
+pub struct ProductFactory;
+
+impl ProductFactory {
+    fn definition(fake: &amp;mut Faker) -&gt; impl IntoCreate&lt;Product&gt; {
+        create!(Product {
+            name: fake.words(3),
+            sku: fake.uuid().to_string(),
+            price: fake.decimal(1..=999, 2),
+            stock: fake.number(0..=100),
+        })
+    }
+
+    pub fn out_of_stock(self) -&gt; Self {
+        self.state(|product, _| product.stock(0))
+    }
+}</code></pre>
+</div>
+<p>Los tipos que usa la tienda, y el porqué de cada uno:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Campo</th><th>Tipo</th><th>Por qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>id</code></td><td><code>u64</code></td><td>La plantilla usa <code>u64</code> en <code>User</code>; las claves foráneas (<code>user_id</code>, <code>order_id</code>) llevan el mismo tipo para que comparar no exija conversiones</td></tr>
+      <tr><td><code>price</code>, <code>total</code></td><td><code>laravel::numeric::Decimal</code></td><td>Decimal exacto sobre <code>NUMERIC</code>; el dinero nunca en <code>f64</code></td></tr>
+      <tr><td><code>stock</code></td><td><code>i32</code> con <code>#[default]</code></td><td>La columna es <code>integer</code> con <code>DEFAULT 0</code>; <code>#[default]</code> permite omitirla al crear y devuelve el valor que puso la base de datos</td></tr>
+      <tr><td><code>category_id</code></td><td><code>Option&lt;u64&gt;</code></td><td>La columna que añadió la lección 8 es nullable: un producto puede no tener categoría. Al ser <code>Option</code>, <code>create!</code> no la exige</td></tr>
+      <tr><td><code>status</code></td><td>un <code>enum</code> con <code>#[derive(Enum)]</code></td><td>Se guarda como texto con el nombre de Serde (<code>"pending"</code>) y en Rust solo admite los estados que existen</td></tr>
+      <tr><td><code>created_at</code></td><td><code>laravel::time::Timestamp</code></td><td>Laravel rellena <code>created_at</code> y <code>updated_at</code> en cada escritura de modelo</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Hay nombres de campo prohibidos: <code>#[model]</code> genera <code>query</code>, <code>find</code>, <code>create</code>, <code>update</code> y <code>delete</code>, así que una columna con uno de esos nombres necesita otro nombre en Rust y <code>#[column("query")]</code>.</p>
+
+<h2 id="pedido">
+            El pedido y sus líneas
+            <a href="#pedido" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El pedido usa un <code>enum</code> para el estado. Las variantes se guardan en snake case por <code>#[serde(rename_all = "snake_case")]</code>, que es lo que ya contiene la columna <code>status</code> de la migración de la lección 8 (<code>"pending"</code> por defecto):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/order.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
+
+use crate::models::{OrderItem, User};
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum OrderStatus {
+    Pending,
+    Paid,
+    Shipped,
+    Cancelled,
+}
+
+#[model]
+pub struct Order {
+    pub id: u64,
+    pub user_id: u64,
+    #[default]
+    pub status: OrderStatus,
+    pub total: Decimal,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub user: BelongsTo&lt;User&gt;,
+    #[has_many]
+    pub items: HasMany&lt;OrderItem&gt;,
+}
+
+#[factory(Order)]
+pub struct OrderFactory;
+
+impl OrderFactory {
+    fn definition(fake: &amp;mut Faker) -&gt; impl IntoCreate&lt;Order&gt; {
+        create!(Order {
+            user: User::factory(),
+            total: fake.decimal(10..=500, 2),
+        })
+    }
+
+    pub fn with_items(self, count: usize) -&gt; Self {
+        self.has(Order::items, OrderItem::factory().count(count))
+    }
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/order_item.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::numeric::Decimal;
+use laravel::time::Timestamp;
+
+use crate::models::{Order, Product};
+
+#[model]
+pub struct OrderItem {
+    pub id: u64,
+    pub order_id: u64,
+    pub product_id: u64,
+    pub quantity: i32,
+    pub unit_price: Decimal,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub order: BelongsTo&lt;Order&gt;,
+    #[belongs_to]
+    pub product: BelongsTo&lt;Product&gt;,
+}
+
+#[factory(OrderItem)]
+pub struct OrderItemFactory;
+
+impl OrderItemFactory {
+    fn definition(fake: &amp;mut Faker) -&gt; impl IntoCreate&lt;OrderItem&gt; {
+        create!(OrderItem {
+            order: Order::factory(),
+            product: Product::factory(),
+            quantity: fake.number(1..=3),
+            unit_price: fake.decimal(1..=99, 2),
+        })
+    }
+}</code></pre>
+</div>
+<p>La categoría es corta: sus productos son los que la apuntan con <code>category_id</code>, la columna que la lección anterior añadió a <code>products</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/category.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::time::Timestamp;
+
+use crate::models::Product;
+
+#[model]
+pub struct Category {
+    pub id: u64,
+    pub name: String,
+    pub slug: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub products: HasMany&lt;Product&gt;,
+}
+
+#[factory(Category)]
+pub struct CategoryFactory;
+
+impl CategoryFactory {
+    fn definition(fake: &amp;mut Faker) -&gt; impl IntoCreate&lt;Category&gt; {
+        create!(Category {
+            name: fake.word(),
+            slug: fake.unique().slug(),
+        })
+    }
+}</code></pre>
+</div>
+<p>Y <code>src/models/mod.rs</code> declara los módulos y reexporta cada modelo con su factory, para que el resto de la app escriba <code>crate::models::Order</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod category;
+mod order;
+mod order_item;
+mod product;
+mod user;
+
+pub use category::{Category, CategoryFactory};
+pub use order::{Order, OrderFactory, OrderStatus};
+pub use order_item::{OrderItem, OrderItemFactory};
+pub use product::{Product, ProductFactory};
+pub use user::{User, UserFactory};</code></pre>
+</div>
+
+<h2 id="escribir">
+            Escribir con create! y update!
+            <a href="#escribir" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Las escrituras van por dos macros. <code>create!</code> recibe algo con forma de literal de struct y comprueba <strong>al compilar</strong> dos cosas: que cada valor encaja con el tipo de su columna y que no falta ninguna columna obligatoria (las que no son <code>Option</code>, ni llevan <code>#[default]</code>, ni son la clave o los timestamps). Si olvidas el total de un pedido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test (create! sin total)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">error[E0080]: evaluation panicked: can't create a `Order` without `total`
+    --&gt; tests/demo.rs:8:13
+     |
+   8 |     create!(Order { user: &amp;user }).await?;
+     |             ^^^^^ evaluation of `demo_missing_column::demo_missing_column::{closure#0}::_` failed inside this call</code></pre>
+</div>
+<p>Es un error de evaluación en tiempo de compilación (E0080), no un fallo del test: la app no llega a arrancar. El mismo mecanismo explica el error de <a href="lr-primer-proyecto.html">tu primer proyecto</a> al pasar <code>"0.50"</code> a una columna <code>Decimal</code>: el mensaje lista los tipos que acepta cada columna, y para un decimal hay que parsearlo antes.</p>
+<p><code>update!</code> escribe solo lo que cambia, más <code>updated_at</code>. Y con <code>+=</code> o <code>-=</code> genera una sentencia atómica, <code>stock = stock - 3</code>, en lugar de leer, restar en Rust y escribir el resultado. Con eso, el <code>place_order</code> de la lección 8 queda así con modelos. <code>OutOfStock</code>, <code>PlaceOrder</code> y <code>OrderLine</code> no cambian; el handler ahora devuelve el modelo <code>Order</code> en lugar de la struct <code>PlacedOrder</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::Authenticated;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::Created;
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+
+use crate::models::{Order, Product, User};
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("Not enough stock for product {0}")]
+#[status(409)]
+pub struct OutOfStock(pub u64);
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PlaceOrder {
+    #[validate(required, max_items(50))]
+    pub items: Vec&lt;OrderLine&gt;,
+}
+
+#[laravel::input]
+pub struct OrderLine {
+    #[validate(required, exists(Product::id))]
+    pub product_id: u64,
+    #[validate(required, min_value(1))]
+    pub quantity: i32,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated&lt;User&gt;,
+    Valid(input): Valid&lt;PlaceOrder&gt;,
+) -&gt; laravel::Result&lt;Created&lt;Order&gt;&gt; {
+    let order = place_order(&amp;user, &amp;input.items).await?;
+
+    Ok(Created(order))
+}
+
+pub async fn place_order(user: &amp;User, lines: &amp;[OrderLine]) -&gt; laravel::Result&lt;Order&gt; {
+    db::transaction(async |_| {
+        let mut order = create!(Order { user_id: user.id, total: Decimal::default() }).await?;
+        let mut total = Decimal::default();
+
+        for line in lines {
+            let mut product = Product::query()
+                .filter(Product::id.eq(line.product_id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if product.stock &lt; line.quantity {
+                return Err(OutOfStock(product.id).into());
+            }
+
+            update!(product { stock -= line.quantity }).await?;
+
+            create!(order.items() {
+                product: &amp;product,
+                quantity: line.quantity,
+                unit_price: &amp;product.price,
+            })
+            .await?;
+
+            total += &amp;product.price * Decimal::from(line.quantity);
+        }
+
+        update!(order { total }).await?;
+
+        Ok(order)
+    })
+    .await
+}</code></pre>
+</div>
+<p>Lo que cambia respecto a la versión con <code>db::table</code>:</p>
+<ul>
+  <li><strong>La transacción es la misma.</strong> Dentro de <code>db::transaction</code>, toda consulta de la conexión se une a ella aunque no pase por <code>tx</code>, modelos incluidos. Por eso el cierre ignora su argumento (<code>async |_|</code>) y llama a una función normal.</li>
+  <li><strong>El bloqueo sigue siendo explícito.</strong> <code>lock_for_update()</code> funciona igual sobre la consulta del modelo: la fila del producto queda bloqueada hasta el final de la transacción.</li>
+  <li><strong>El pedido se crea al principio con total 0</strong> y se actualiza al final con <code>update!(order { total })</code>, como hacía la versión anterior con dos sentencias.</li>
+  <li><strong>Las líneas se crean a través de la relación.</strong> <code>create!(order.items() { .. })</code> rellena <code>order_id</code> solo, y <code>product: &amp;product</code> rellena <code>product_id</code>.</li>
+  <li><strong>El total se calcula con <code>Decimal</code></strong> (<code>&amp;product.price * Decimal::from(quantity)</code>), sin pasar nunca por flotantes.</li>
+</ul>
+<p>El handler responde <code>201</code> con el pedido serializado; <code>total</code> sigue en el mismo camino del JSON, así que los tests de la lección 8 pasan sin tocarlos. Las relaciones no salen, porque nadie las cargó. Sin stock, el <code>409</code> es el de siempre:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · POST /orders (en un test, dos peticiones)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">201 Created {"id":3,"user_id":3,"status":"pending","total":"25.00","created_at":"2026-12-13T21:26:31.227721Z","updated_at":"2026-12-13T21:26:31.230975Z"}
+409 Conflict {"message":"Not enough stock for product 33"}</code></pre>
+</div>
+
+<h2 id="relaciones">
+            Relaciones que nunca se cargan solas
+            <a href="#relaciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una relación es un campo con atributo y tipo envoltorio que no es columna: <code>#[has_many] HasMany&lt;OrderItem&gt;</code>, <code>#[belongs_to] BelongsTo&lt;User&gt;</code>, <code>#[belongs_to] BelongsTo&lt;Option&lt;Category&gt;&gt;</code>. Las convenciones son las de Eloquent: <code>has_many</code> busca <code>order_id</code> en la tabla hija y <code>belongs_to</code> lee <code>&lt;campo&gt;_id</code>. Si la clave es nullable, como <code>category_id</code>, el tipo es <code>BelongsTo&lt;Option&lt;..&gt;&gt;</code>. Para muchos a muchos existe <code>#[belongs_to_many]</code> con una tabla pivote, que la tienda no necesita.</p>
+<p>La diferencia de fondo es que <strong>no existe la carga perezosa</strong>. En Eloquent, <code>$order-&gt;items</code> lanza una consulta si hace falta, y de ahí salen los N+1. Aquí, leer una relación que no pediste es un panic con la solución escrita:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test (leer items sin cargarlos)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">thread 'the_items_of_an_order_add_up' (92) panicked at tests/demo.rs:10:22:
+Order::items isn't loaded; add `.with(Order::items)` to the query</code></pre>
+</div>
+<p>Tienes tres formas de traer relaciones, todas explícitas:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Necesitas</th><th>Escribe</th><th>Consultas</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>El pedido con cliente y líneas</td><td><code>Order::query().with((Order::user, Order::items)).find_or_fail(id)</code></td><td>Una por relación, no una por fila</td></tr>
+      <tr><td>Anidado: las líneas con su producto</td><td><code>.with(Order::items.with(OrderItem::product))</code></td><td>Una por nivel</td></tr>
+      <tr><td>Cargar en un modelo que ya tienes (route model binding)</td><td><code>order.load(Order::items).await?</code></td><td>Una</td></tr>
+      <tr><td>Consultar sin cargar</td><td><code>order.items().count().await?</code></td><td>Una, devuelve un <code>Builder</code> que puedes filtrar</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Si un trozo de código recibe un modelo que puede venir con o sin la relación, pregunta con <code>order.items.try_loaded()</code>, que devuelve <code>Option</code> en lugar de romper.</p>
+
+<h2 id="hooks">
+            Hooks: reglas que valen para toda escritura
+            <a href="#hooks" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con <code>#[model(hooks)]</code> e <code>impl Hooks</code> pones reglas que se cumplen venga de donde venga la escritura. El producto tiene dos: <code>creating</code> guarda el SKU en mayúsculas (recibe un <code>Draft</code>, porque aún no hay modelo, y lo modifica con <code>get</code> y <code>set</code>), y <code>deleting</code> se niega a borrar un producto que ya aparece en algún pedido, con un <code>409</code>. La migración ya tenía <code>restrict_on_delete</code> en <code>order_items.product_id</code>; el hook da un error con estado HTTP propio en lugar de una violación de clave foránea.</p>
+<p>Ojo con qué escrituras los ejecutan:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Escritura</th><th>Hooks</th><th>Eventos de modelo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>create!</code>, factories, creación por relación</td><td><code>creating</code></td><td><code>Created</code></td></tr>
+      <tr><td><code>update!</code> sobre un modelo, <code>increment</code></td><td><code>updating</code></td><td><code>Updated</code></td></tr>
+      <tr><td><code>delete</code>, <code>destroy</code></td><td><code>deleting</code></td><td><code>Deleted</code></td></tr>
+      <tr><td><code>insert</code>, <code>upsert</code>, <code>update!</code> y <code>delete</code> sobre una consulta</td><td>Ninguno</td><td>Ninguno</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="factories">
+            Factories y el seeder del catálogo
+            <a href="#factories" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada modelo trae su factory en el mismo fichero: <code>#[factory(Order)]</code> sobre una struct vacía y una función <code>definition</code> que devuelve un <code>create!</code>. Como usa el mismo constructor que <code>create!</code>, una columna obligatoria nueva rompe la compilación de la factory, que es justo lo que quieres. Tres patrones de la tienda:</p>
+<ul>
+  <li><strong>Padres por defecto.</strong> <code>OrderItemFactory</code> crea su pedido y su producto (<code>order: Order::factory()</code>). Si la línea se crea desde el pedido, ese padre se omite y no aparecen pedidos de más.</li>
+  <li><strong>Hijos con <code>has</code>.</strong> <code>Order::factory().with_items(3)</code> es un estado propio que envuelve <code>has(Order::items, OrderItem::factory().count(3))</code>; el pedido vuelve con sus tres líneas ya cargadas.</li>
+  <li><strong>Estados con <code>state</code>.</strong> <code>Product::factory().out_of_stock()</code> fija <code>stock</code> a 0. Los estados van antes de <code>count</code>; al revés no compila.</li>
+</ul>
+<p><code>Faker</code> da nombres, textos y, para dinero, <code>fake.decimal(1..=999, 2)</code>, que ya devuelve un <code>Decimal</code>. Para el seeder del catálogo, tres categorías con diez productos cada una; <code>Faker::seed(42)</code> hace que cada <code>db:seed</code> genere los mismos datos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/seeders/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::seeder;
+use laravel::model::{Faker, create};
+use laravel::prelude::*;
+
+use crate::models::{Category, Product, User};
+
+#[seeder(default, without_events)]
+pub async fn database() -&gt; laravel::Result&lt;()&gt; {
+    create!(User::factory() {
+        name: "Test User",
+        email: "test@example.com",
+    })
+    .await?;
+
+    catalog().await?;
+
+    Ok(())
+}
+
+#[seeder]
+pub async fn catalog() -&gt; laravel::Result&lt;()&gt; {
+    Faker::seed(42);
+
+    for name in ["Tazas", "Camisetas", "Láminas"] {
+        Category::factory()
+            .state(move |category, _| category.name(name).slug(name.ascii().slug()))
+            .has(Category::products, Product::factory().count(10))
+            .create()
+            .await?;
+    }
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · dentro del contenedor de trabajo</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">laravel migrate:fresh --seed</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · laravel migrate:fresh --seed (final)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">10 migrations ran.
+catalog  18.1ms
+database  1.10s
+Database seeded.</code></pre>
+</div>
+<p>El SKU de los productos sembrados sale en mayúsculas aunque la factory genera un UUID en minúsculas: el hook <code>creating</code> corre también en las factories y los seeders. <code>without_events</code> silencia los eventos de modelo, no los hooks.</p>
+
+<h2 id="busqueda">
+            Búsqueda de productos sin montar un servicio
+            <a href="#busqueda" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La búsqueda es una feature de Cargo, <code>search</code>, que no viene activada. El <code>Cargo.toml</code> de la tienda queda así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">toml · Cargo.toml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">[package]
+name = "tienda"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "search", "sqs"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros"] }
+tracing = "0.1"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false</code></pre>
+</div>
+<p>En el modelo, <code>#[model(searchable)]</code> marca el modelo, <code>#[search]</code> los campos de texto, <code>#[search(filterable)]</code> los que podrás filtrar e <code>impl Searchable for Product {}</code> completa el contrato. Con el motor <code>database</code>, el de serie y el que fija <code>src/testing.rs</code> para los tests, no hay índice externo: <code>#[search]</code> es un <code>LIKE '%texto%'</code> sin distinguir mayúsculas y <code>#[search(prefix)]</code> un <code>LIKE 'texto%'</code> que puede usar el índice único del SKU. El handler devuelve una página de resultados en JSON:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/search.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::pagination::Paginator;
+use laravel::prelude::*;
+
+use crate::models::Product;
+
+#[laravel::query]
+pub struct ProductSearch {
+    #[default]
+    q: String,
+}
+
+pub async fn products(Query(search): Query&lt;ProductSearch&gt;) -&gt; laravel::Result&lt;Json&lt;Paginator&lt;Product&gt;&gt;&gt; {
+    let products = Product::search(&amp;search.q)
+        .filter(Product::stock.gt(0))
+        .paginate(15)
+        .await?;
+
+    Ok(Json(products))
+}</code></pre>
+</div>
+<p>Regístralo en <code>src/http/handlers/mod.rs</code> y en las rutas web, que quedan así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">pub mod admin;
+pub mod cart;
+pub mod categories;
+pub mod orders;
+pub mod preferences;
+pub mod prices;
+pub mod products;
+pub mod quotes;
+pub mod search;
+pub mod storefront;
+pub mod welcome;</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/routes/web.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel::routing::resource;
+
+use crate::http::handlers::{admin, cart, categories, orders, preferences, products, search, storefront, welcome};
+use crate::http::middleware::{add_currency, robots_tag};
+
+pub fn routes(route: &amp;mut Router) {
+    route.get("/", welcome::show);
+    route.get("/products", products::index);
+    route.get("/products/{product:sku}", products::show);
+
+    route.get("/categories", categories::index);
+    route.get("/search", search::products);
+
+    route.get("/catalog", storefront::index);
+    route.get("/catalog/{product:sku}", storefront::show);
+
+    route.get("/cart", cart::show);
+    route.post("/cart", cart::add);
+    route.delete("/cart", cart::empty);
+    route
+        .post("/cart/coupon", cart::apply_coupon)
+        .middleware(Throttle::per_minute(5).bucket("coupons"));
+
+    route.post("/preferences/currency", preferences::update_currency);
+
+    route.post("/orders", orders::store);
+
+    route
+        .prefix("/admin")
+        .middleware(robots_tag("noindex, nofollow"))
+        .without_middleware::&lt;add_currency&gt;()
+        .group(|route| {
+            use admin::products;
+
+            resource!(products::{index, show, store, update});
+        });
+
+    route.fallback(async || laravel::abort(404));
+}</code></pre>
+</div>
+<p>Cuando la base de datos se quede corta (tolerancia a erratas, millones de filas), cambias <code>SEARCH_ENGINE</code> a Meilisearch, Typesense o Turbopuffer y las consultas no cambian; la búsqueda semántica también existe, pero eso ya es otra lección.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra <code>laravel-rust</code> v0.3.0. El ORM es la parte con más superficie de la beta: la sección «Unreleased» del CHANGELOG ya anuncia cambios en métodos de consulta (<code>first_or_fail</code>, <code>with_where</code>). Antes de copiar, mira <code>docs/upgrade.md</code> de la versión que tengas en <code>Cargo.lock</code>.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos y huecos frente a Eloquent
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que en Eloquent das por hecho y aquí no está</p>
+<ul>
+      <li><strong>No hay soft deletes de modelo.</strong> El schema tiene <code>table.soft_deletes()</code>, que solo crea la columna <code>deleted_at</code>; no hay <code>with_trashed</code> ni <code>restore</code>. Si los necesitas, filtra tú por <code>deleted_at.is_null()</code> en un scope.</li>
+      <li><strong>No hay <code>select</code> en consultas de modelo.</strong> Siempre se leen todas las columnas (<code>docs/models.md:493</code>). Para un listado ligero, usa <code>db::table</code> con una struct <code>FromRow</code>.</li>
+      <li><strong>Las escrituras masivas se saltan hooks y eventos.</strong> Un <code>update!</code> sobre una consulta o un <code>insert</code> de muchas filas no pasa por <code>creating</code>: el SKU entraría en minúsculas.</li>
+      <li><strong><code>fake.unique()</code> solo recuerda lo que generó en memoria</strong>, no lo que ya hay en la tabla.</li>
+      <li><strong>Un <code>BelongsTo&lt;User&gt;</code> sin <code>Option</code> falla al cargar</strong> si la clave es nula o el padre no existe; usa <code>BelongsTo&lt;Option&lt;User&gt;&gt;</code> en claves nullable.</li>
+      <li><strong>No hay <code>make:model</code>.</strong> <code>make:migration</code> es el único generador; el modelo, su factory y su línea en <code>mod.rs</code> se escriben a mano.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cinco tests cubren lo que has escrito: la factory con líneas y la carga anidada, que nada se carga por detrás, los dos hooks y la búsqueda. Cada test corre en su propia copia de la base de datos con rollback, como verás a fondo en <a href="lr-testing.html">los tests de la tienda</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/models.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::{Order, OrderItem, Product};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_order_factory_builds_the_order_with_its_lines(_app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory().with_items(3).create().await?;
+
+    assert_eq!(order.items.len(), 3);
+
+    let reloaded = Order::query()
+        .with((Order::user, Order::items.with(OrderItem::product)))
+        .find_or_fail(order.id)
+        .await?;
+
+    assert_eq!(reloaded.user.id, order.user_id);
+    assert!(reloaded.items.iter().all(|item| item.product.id == item.product_id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn relations_are_never_loaded_behind_your_back(_app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::factory().with_items(2).create().await?;
+
+    let plain = Order::find_or_fail(order.id).await?;
+
+    assert!(plain.items.try_loaded().is_none());
+    assert_eq!(plain.items().count().await?, 2);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn skus_are_stored_in_uppercase(_app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let mug = create!(Product {
+        name: "Taza",
+        sku: "taza-1",
+        price: "12.50".parse::&lt;Decimal&gt;()?,
+        stock: 3,
+    })
+    .await?;
+
+    assert_eq!(mug.sku, "TAZA-1");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_product_that_was_sold_cannot_be_deleted(_app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let item = OrderItem::factory().create().await?;
+    let product = Product::find_or_fail(item.product_id).await?;
+
+    let error = product.delete().await.unwrap_err();
+
+    assert_eq!(error.status(), 409);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_search_finds_products_in_stock(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    create!(Product { name: "Taza roja", sku: "TAZA-R", price: "9.90".parse::&lt;Decimal&gt;()?, stock: 4 }).await?;
+    create!(Product { name: "Taza azul", sku: "TAZA-A", price: "9.90".parse::&lt;Decimal&gt;()?, stock: 0 }).await?;
+    create!(Product { name: "Camiseta", sku: "CAM-1", price: "19.90".parse::&lt;Decimal&gt;()?, stock: 7 }).await?;
+
+    app.get("/search?q=taza")
+        .await
+        .assert_ok()
+        .assert_json_path("total", 1)
+        .assert_json_path("data.0.sku", "TAZA-R");
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test --test models</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">
+running 5 tests
+test skus_are_stored_in_uppercase ... ok
+test the_search_finds_products_in_stock ... ok
+test a_product_that_was_sold_cannot_be_deleted ... ok
+test relations_are_never_loaded_behind_your_back ... ok
+test an_order_factory_builds_the_order_with_its_lines ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s</code></pre>
+</div>
+<p>Fíjate en <code>a_product_that_was_sold_cannot_be_deleted</code>: el error del hook lleva su estado (<code>error.status()</code> devuelve 409), así que en un handler bastaría con <code>?</code> para que el cliente reciba un <code>409 Conflict</code>. Los tests de pedidos de <a href="lr-base-de-datos.html">la lección 8</a> (<code>tests/orders.rs</code>) siguen pasando sin tocarlos: el <code>place_order</code> con modelos responde lo mismo.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Modelos</h4>
+    <ul>
+      <li>Entidades con reglas propias (SKU normalizado, no borrar lo vendido) que deben cumplirse en cualquier escritura</li>
+      <li>Datos con relaciones que vas a cargar juntas: pedido, líneas, cliente</li>
+      <li>Escrituras que quieres comprobadas al compilar: columnas obligatorias y tipos</li>
+      <li>Datos de prueba y seeders con factories</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Query builder o SQL</h4>
+    <ul>
+      <li>Listados e informes que solo necesitan unas columnas: los modelos no tienen <code>select</code></li>
+      <li>Escrituras masivas, sabiendo que no ejecutan hooks ni eventos</li>
+      <li>Consultas que el builder no expresa bien; recuerda que <code>db::query!</code> no comprueba el SQL al compilar</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Ficheros que toca esta lección; todos aparecen enteros más arriba:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Cargo.toml</code></td><td>Feature <code>search</code> (entero en <a href="#busqueda">Búsqueda</a>)</td></tr>
+      <tr><td><code>src/models/product.rs</code></td><td>Reescrito: relaciones, hooks, búsqueda y estado <code>out_of_stock</code> (<a href="#modelo">El modelo</a>)</td></tr>
+      <tr><td><code>src/models/order.rs</code>, <code>order_item.rs</code>, <code>category.rs</code></td><td>Nuevos (<a href="#pedido">El pedido</a>)</td></tr>
+      <tr><td><code>src/models/mod.rs</code></td><td>Reescrito (<a href="#pedido">El pedido</a>)</td></tr>
+      <tr><td><code>src/http/handlers/orders.rs</code></td><td><code>place_order</code> con modelos (<a href="#escribir">Escribir</a>)</td></tr>
+      <tr><td><code>src/http/handlers/search.rs</code></td><td>Nuevo (<a href="#busqueda">Búsqueda</a>)</td></tr>
+      <tr><td><code>src/http/handlers/mod.rs</code>, <code>src/routes/web.rs</code></td><td>Registran <code>search</code> (enteros en <a href="#busqueda">Búsqueda</a>)</td></tr>
+      <tr><td><code>database/seeders/mod.rs</code></td><td>Seeder <code>catalog</code> (<a href="#factories">Factories</a>)</td></tr>
+      <tr><td><code>tests/models.rs</code></td><td>Nuevo (<a href="#probar">Probarlo</a>)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>No hay migraciones nuevas: los modelos leen las tablas de <a href="lr-base-de-datos.html">la lección 8</a>, incluida la columna <code>category_id</code> de <code>products</code>.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un modelo es una struct con <code>#[model]</code>: el tipo de cada campo es su conversión, y <code>Decimal</code>, <code>Timestamp</code> y los <code>enum</code> con <code>#[derive(Enum)]</code> cubren dinero, fechas y estados.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>create!</code> falla al compilar si falta una columna obligatoria o un valor no encaja; <code>update!</code> con <code>-=</code> es una sentencia atómica.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las relaciones nunca se cargan solas: pides <code>with</code>, <code>load</code> o consultas con <code>order.items()</code>, y leer una no cargada es un panic que te dice qué añadir.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los hooks protegen cada escritura de modelo, pero no las masivas (<code>insert</code>, <code>upsert</code>, <code>update!</code> sobre una consulta).</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Factories con padres por defecto, <code>has</code> y estados; seeders con <code>#[seeder]</code> y <code>Faker::seed</code> para datos repetibles.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La búsqueda es la feature <code>search</code>; el motor <code>database</code> no necesita servicios y las consultas no cambian si pasas a Meilisearch.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Faltan soft deletes de modelo, <code>select</code> y <code>make:model</code>: tenlo en cuenta antes de prometer paridad con Eloquent.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-base-de-datos.html">
+              <small>← Anterior</small>
+              <b>Base de datos, migraciones y transacciones</b>
+            </a>
+            <a href="lr-autenticacion.html" class="next">
+              <small>Siguiente →</small>
+              <b>"Autenticación: el login que no viene de serie"</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
