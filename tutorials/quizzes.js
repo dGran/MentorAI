@@ -3508,7 +3508,7 @@ window.MENTORAI_QUIZZES = {
       o: ["Dejarlo y cortar la vuelta para reintentarlo más tarde", "Dejarlo al final de la cola para que no bloquee", "Reintentarlo con una clave de idempotencia nueva", "Quitarlo de la cola y avisar al usuario del rechazo"], a: 3,
       w: "Un rechazo no cambia por reintentarlo; dejarlo en la cola solo bloquea a los demás pedidos.",
       lesson: "cp-sin-conexion" },
-    { id: "qb8e204", q: "Tu plugin funciona en Android pero en iOS la llamada cae a la implementación web. El fichero Swift se creó desde VS Code. ¿Cuál es la causa más probable?",
+    { id: "qb8e204", q: "Tu plugin funciona en Android pero en iOS la llamada falla con «plugin is not implemented on ios». El fichero Swift se creó desde VS Code. ¿Cuál es la causa más probable?",
       o: ["Falta declarar el plugin en el Package.swift que gestiona CapApp-SPM", "El fichero no está añadido al target App del proyecto Xcode", "El método Swift no lleva la anotación @PluginMethod", "iOS no admite plugins locales desde que la plantilla usa SwiftUI"], a: 1,
       w: "El proyecto de la plantilla 9.2.0 lista cada fichero en project.pbxproj; uno creado fuera de Xcode no se compila.",
       lesson: "cp-plugin-propio" },
