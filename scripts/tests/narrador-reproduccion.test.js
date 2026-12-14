@@ -202,3 +202,43 @@ test("pausing and then closing leaves the speech ready for the next reading", as
   );
   assert.equal(reader.spoken.length, 2);
 });
+
+test("when the page goes to the background the rest of the lesson is queued at once", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.goToBackground();
+
+  assert.deepEqual(
+    reader.spoken.map((utterance) => utterance.text),
+    ["Primero", "Segundo", "Tercero"],
+  );
+
+  reader.spoken.forEach((utterance) => reader.finish(utterance));
+
+  assert.equal(reader.findPanel(), null);
+});
+
+test("a sentence waiting in the silence is not sent twice when the page goes to the background", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.finish(reader.spoken[0]);
+  reader.goToBackground();
+  reader.clock.advance(FAR_FUTURE_MS);
+
+  assert.deepEqual(
+    reader.spoken.map((utterance) => utterance.text),
+    ["Primero", "Segundo", "Tercero"],
+  );
+});
+
+test("a paused reading stays paused when the page goes to the background", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo") });
+
+  await reader.start();
+  await reader.clickInPanel(".audio-bar__toggle");
+  reader.goToBackground();
+
+  assert.equal(reader.spoken.length, 1);
+});

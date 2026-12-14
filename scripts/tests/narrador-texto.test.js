@@ -97,3 +97,11 @@ test("a term at the end of a sentence is still replaced", async () => {
 
   assert.deepEqual(texts, ["Vacía la caché. Y sigue."]);
 });
+
+test("consecutive code blocks are announced once", async () => {
+  const nodes = [proseNode("p", "Antes"), proseNode("code", "composer install"), proseNode("code", "vendor/bin/behat"), proseNode("p", "Despues")];
+
+  const texts = await readTexts({ nodes });
+
+  assert.deepEqual(texts, ["Antes", CODE_BLOCK_NOTICE, "Despues"]);
+});

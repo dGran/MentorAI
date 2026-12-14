@@ -55,7 +55,7 @@
   }
 
   function bodyChunk(node) {
-    if (node.matches(CODE_BLOCK_SELECTOR)) return { text: CODE_BLOCK_ANNOUNCEMENT, pauseAfterMs: BLOCK_PAUSE_MS };
+    if (node.matches(CODE_BLOCK_SELECTOR)) return { text: CODE_BLOCK_ANNOUNCEMENT, pauseAfterMs: BLOCK_PAUSE_MS, isCodeNotice: true };
 
     return chunkOf(node, node.matches(HEADING_SELECTOR) ? HEADING_PAUSE_MS : BLOCK_PAUSE_MS);
   }
@@ -69,6 +69,7 @@
 
     return [...hero, ...body]
       .filter((chunk) => chunk.text.length > 0)
+      .filter((chunk, index, all) => !(chunk.isCodeNotice && all[index - 1]?.isCodeNotice))
       .map((chunk) => ({ ...chunk, text: pronounce(chunk.text) }));
   }
 
@@ -152,6 +153,8 @@
     let currentChars = 0;
     let isPaused = false;
     let pendingIndex = null;
+    let nextIndex = 0;
+    let isQueuedInBackground = false;
     let utteranceInProgress = null;
     let playToken = 0;
 
@@ -197,6 +200,7 @@
       currentChars = 0;
       isPaused = false;
       pendingIndex = null;
+      isQueuedInBackground = false;
       setIdle();
 
       panel?.el.remove();
@@ -204,13 +208,27 @@
     };
 
     const speakChunk = (index, token) => {
-      if (token !== playToken) return;
+      if (token !== playToken || isQueuedInBackground) return;
 
       if (isPaused) {
         pendingIndex = index;
         return;
       }
 
+      sendChunk(index, token);
+    };
+
+    const queueRemainingInBackground = () => {
+      if (!panel || isPaused || isQueuedInBackground) return;
+
+      isQueuedInBackground = true;
+
+      for (let index = nextIndex; index < chunks.length; index += 1) {
+        sendChunk(index, playToken);
+      }
+    };
+
+    const sendChunk = (index, token) => {
       const { text } = chunks[index];
       const utterance = buildUtterance(text);
       let isSettled = false;
@@ -230,6 +248,7 @@
       utterance.onend = settle;
       utterance.onerror = settle;
       utteranceInProgress = utterance;
+      nextIndex = index + 1;
       window.speechSynthesis.speak(utterance);
     };
 
@@ -245,6 +264,8 @@
         stop();
         return;
       }
+
+      if (isQueuedInBackground) return;
 
       window.setTimeout(() => speakChunk(index + 1, token), pauseAfterMs);
     };
@@ -278,6 +299,7 @@
       currentChars = 0;
       isPaused = false;
       pendingIndex = null;
+      isQueuedInBackground = false;
       renderPercent();
       renderToggle();
       speakChunk(startIndex, token);
@@ -328,6 +350,9 @@
       play();
     });
 
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) queueRemainingInBackground();
+    });
     window.addEventListener("beforeunload", () => window.speechSynthesis.cancel());
 
     return button;

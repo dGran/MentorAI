@@ -195,6 +195,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   const spoken = [];
   const synthesisCalls = [];
   const loadDataCalls = [];
+  const documentListeners = {};
   const heroElements = {
     ".tutorial-hero__title": hero.title === undefined ? null : proseNode("h2", hero.title),
     ".tutorial-hero__lead": hero.lead === undefined ? null : proseNode("p", hero.lead),
@@ -225,9 +226,10 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     },
     document: {
       body,
+      hidden: false,
       createElement: (tag) => new FakeElement(tag),
       querySelector: (selector) => heroElements[selector] ?? null,
-      addEventListener() {},
+      addEventListener: (type, listener) => (documentListeners[type] ??= []).push(listener),
     },
     addEventListener() {},
   };
@@ -261,6 +263,10 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
       await flush();
     },
     finish: (utterance) => utterance.onend?.(),
+    goToBackground: () => {
+      sandbox.document.hidden = true;
+      (documentListeners.visibilitychange ?? []).forEach((listener) => listener());
+    },
     readEverything: () => {
       for (let index = 0; index < spoken.length; index += 1) {
         spoken[index].onend?.();
