@@ -20,7 +20,11 @@
   const CODE_BLOCK_SELECTOR = ".code-block";
   const HIDDEN_FROM_ASSISTIVE_TECHNOLOGY = '[aria-hidden="true"]';
   const PRONUNCIATION_DATA = "pronunciacion";
-  const WORD_CHARACTER = "[\\p{L}\\p{N}_]";
+  const WORD_CHARACTERS = "\\p{L}\\p{N}_";
+  const IDENTIFIER_JOINERS = ".:/\\-";
+  const IDENTIFIER_PREFIXES = "$>";
+  const SPEECH_LANGUAGE = "es-ES";
+  const SPEECH_RATE = 1;
 
   function escapeForRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -31,9 +35,11 @@
 
     if (terms.length === 0) return (text) => text;
 
-    const pattern = new RegExp(`(?<!${WORD_CHARACTER})(?:${terms.map(escapeForRegExp).join("|")})(?!${WORD_CHARACTER})`, "gu");
+    const start = `(^|[^${WORD_CHARACTERS}${IDENTIFIER_JOINERS}${IDENTIFIER_PREFIXES}])`;
+    const end = `(?![${WORD_CHARACTERS}]|[${IDENTIFIER_JOINERS}][${WORD_CHARACTERS}])`;
+    const pattern = new RegExp(`${start}(${terms.map(escapeForRegExp).join("|")})${end}`, "gu");
 
-    return (text) => text.replace(pattern, (term) => dictionary[term]);
+    return (text) => text.replace(pattern, (match, before, term) => before + dictionary[term]);
   }
 
   function audibleText(node) {
@@ -66,10 +72,23 @@
       .map((chunk) => ({ ...chunk, text: pronounce(chunk.text) }));
   }
 
+  function readWithoutPronunciation() {}
+
   function pickSpanishVoice() {
     return window.speechSynthesis
       .getVoices()
       .find((voice) => voice.lang?.toLowerCase().startsWith("es"));
+  }
+
+  function buildUtterance(text) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = pickSpanishVoice();
+    utterance.lang = SPEECH_LANGUAGE;
+    utterance.rate = SPEECH_RATE;
+
+    if (voice) utterance.voice = voice;
+
+    return utterance;
   }
 
   function createPanel({ onToggle, onClose, onSeek }) {
@@ -133,6 +152,7 @@
     let currentChars = 0;
     let isPaused = false;
     let pendingIndex = null;
+    let utteranceInProgress = null;
     let playToken = 0;
 
     const setIdle = () => {
@@ -169,6 +189,10 @@
     const stop = () => {
       playToken += 1;
       window.speechSynthesis.cancel();
+
+      if (isPaused) window.speechSynthesis.resume();
+
+      utteranceInProgress = null;
       completedChars = 0;
       currentChars = 0;
       isPaused = false;
@@ -187,14 +211,15 @@
         return;
       }
 
-      const { text, pauseAfterMs } = chunks[index];
-      const isLast = index === chunks.length - 1;
-      const utterance = new SpeechSynthesisUtterance(text);
-      const voice = pickSpanishVoice();
-      utterance.lang = "es-ES";
-      utterance.rate = 1;
+      const { text } = chunks[index];
+      const utterance = buildUtterance(text);
+      let isSettled = false;
+      const settle = () => {
+        if (isSettled) return;
 
-      if (voice) utterance.voice = voice;
+        isSettled = true;
+        advanceAfter(index, token);
+      };
 
       utterance.onboundary = (event) => {
         if (token !== playToken) return;
@@ -202,23 +227,26 @@
         currentChars = Math.min(event.charIndex || 0, text.length);
         renderPercent();
       };
-
-      utterance.onend = () => {
-        if (token !== playToken) return;
-
-        completedChars = offsets[index] + text.length;
-        currentChars = 0;
-        renderPercent();
-
-        if (isLast) {
-          stop();
-          return;
-        }
-
-        window.setTimeout(() => speakChunk(index + 1, token), pauseAfterMs);
-      };
-
+      utterance.onend = settle;
+      utterance.onerror = settle;
+      utteranceInProgress = utterance;
       window.speechSynthesis.speak(utterance);
+    };
+
+    const advanceAfter = (index, token) => {
+      if (token !== playToken) return;
+
+      const { text, pauseAfterMs } = chunks[index];
+      completedChars = offsets[index] + text.length;
+      currentChars = 0;
+      renderPercent();
+
+      if (index === chunks.length - 1) {
+        stop();
+        return;
+      }
+
+      window.setTimeout(() => speakChunk(index + 1, token), pauseAfterMs);
     };
 
     const togglePause = () => {
@@ -289,7 +317,7 @@
     };
 
     setIdle();
-    MentorAI.loadData?.([PRONUNCIATION_DATA]).catch(() => {});
+    MentorAI.loadData?.([PRONUNCIATION_DATA]).catch(readWithoutPronunciation);
 
     button.addEventListener("click", () => {
       if (button.classList.contains("is-playing")) {
