@@ -208,32 +208,51 @@ async fn reponer_desde_proveedor(sku: String, almacen: tauri::State&lt;'_, Almac
     let disponibles = inventario.get_mut(&amp;sku).ok_or("no existe")?;
     *disponibles += llegan;
     Ok(*disponibles)
+}
+
+pub fn registrar(builder: tauri::Builder&lt;tauri::Wry&gt;) -&gt; tauri::Builder&lt;tauri::Wry&gt; {
+    builder.invoke_handler(tauri::generate_handler![reponer_desde_proveedor])
 }</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · cargo build (recortada)</span>
+    <span class="code-block__lang">text · cargo build</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="text">error: future cannot be sent between threads safely
+  <pre><code data-lang="text">   Compiling almacen v0.1.0 (/app/src-tauri)
+error: future cannot be sent between threads safely
    --&gt; src/verif_mal.rs:7:1
     |
   7 | #[tauri::command]
     | ^^^^^^^^^^^^^^^^^ future returned by `reponer_desde_proveedor` is not `Send`
 ...
-    = help: within `impl Future&lt;Output = Result&lt;u32, std::string::String&gt;&gt;`, the trait `std::marker::Send` is not implemented for `std::sync::MutexGuard&lt;'_, std::collections::HashMap&lt;std::string::String, u32&gt;&gt;`
+ 17 |     builder.invoke_handler(tauri::generate_handler![reponer_desde_proveedor])
+    |                            ------------------------------------------------- in this macro invocation
+    |
+    = help: within `impl Future&lt;Output = Result&lt;u32, std::string::String&gt;&gt;`, the trait `std::marker::Send` is not implemented for `std::sync::MutexGuard&lt;'_, HashMap&lt;std::string::String, u32&gt;&gt;`
 note: future is not `Send` as this value is used across an await
    --&gt; src/verif_mal.rs:10:43
     |
   9 |     let mut inventario = almacen.0.lock().unwrap();
-    |         -------------- has type `std::sync::MutexGuard&lt;'_, std::collections::HashMap&lt;std::string::String, u32&gt;&gt;` which is not `Send`
+    |         -------------- has type `std::sync::MutexGuard&lt;'_, HashMap&lt;std::string::String, u32&gt;&gt;` which is not `Send`
  10 |     let llegan = pedir_al_proveedor(&amp;sku).await;
-    |                                           ^^^^^ await occurs here, with `mut inventario` maybe used later</code></pre>
+    |                                           ^^^^^ await occurs here, with `mut inventario` maybe used later
+note: required by a bound in `tauri::ipc::private::ResultFutureTag::future`
+   --&gt; /usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-2.13.1/src/ipc/command.rs:326:42
+    |
+320 |   impl ResultFutureTag {
+321 |     #[inline(always)]
+322 |     pub async fn future&lt;T, E, F&gt;(self, value: F) -&gt; Result&lt;InvokeResponseBody, InvokeError&gt;
+...
+326 |       F: Future&lt;Output = Result&lt;T, E&gt;&gt; + Send,
+    |                                          ^^^^ required by this bound in `ResultFutureTag::future`
+
+error: could not compile `almacen` (lib) due to 2 previous errors</code></pre>
 </div>
-<p>El compilador lo explica bien: el guard de <code>std::sync::Mutex</code> no es <code>Send</code>, el futuro que lo guarda a través del <code>.await</code> tampoco, y Tauri exige futuros <code>Send</code> porque el runtime puede continuar el comando en otro hilo. El fichero de prueba está en <code>src/verif_mal.rs</code>, con <code>mod verif_mal;</code> en <code>lib.rs</code>; por eso <code>almacen.0</code> es accesible.</p>
+<p>El compilador lo explica bien: el guard de <code>std::sync::Mutex</code> no es <code>Send</code>, el futuro que lo guarda a través del <code>.await</code> tampoco, y Tauri exige futuros <code>Send</code> porque el runtime puede continuar el comando en otro hilo. El fichero de prueba está en <code>src/verif_mal.rs</code>, con <code>mod verif_mal;</code> en <code>lib.rs</code>; por eso <code>almacen.0</code> es accesible. Y lleva <code>registrar</code> por lo mismo que en <a href="ta-comandos.html#errores">los comandos</a>: la exigencia de <code>Send</code> la despliega <code>generate_handler!</code>, y sin registrar el comando compila con dos avisos de <code>dead_code</code>. Que diga «2 previous errors» y solo enseñe uno no es un recorte: la salida es esa, entera.</p>
 <p>La solución casi nunca es cambiar de Mutex, sino <strong>no esperar con el candado cogido</strong>: primero el <code>.await</code>, luego <code>lock()</code>, modificar y soltar. Solo si de verdad necesitas que nadie toque el dato durante la espera, usa el Mutex de Tokio, que <a href="rust-async-tokio.html">el curso de Rust</a> presenta junto al resto del runtime.</p>
 <div class="code-block">
   <div class="code-block__head">

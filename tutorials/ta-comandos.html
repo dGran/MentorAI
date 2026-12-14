@@ -225,17 +225,22 @@ enum ErrorSinSerialize {
 #[tauri::command]
 fn sin_serialize() -&gt; Result&lt;u32, ErrorSinSerialize&gt; {
     Err(ErrorSinSerialize::Fallo)
+}
+
+pub fn registrar(builder: tauri::Builder&lt;tauri::Wry&gt;) -&gt; tauri::Builder&lt;tauri::Wry&gt; {
+    builder.invoke_handler(tauri::generate_handler![sin_serialize])
 }</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · cargo build (recortada)</span>
+    <span class="code-block__lang">text · cargo build (sin las líneas Compiling de las dependencias)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="text">error[E0599]: the method `blocking_kind` exists for reference `&amp;Result&lt;u32, ErrorSinSerialize&gt;`, but its trait bounds were not satisfied
+  <pre><code data-lang="text">   Compiling almacen v0.1.0 (/app/src-tauri)
+error[E0599]: the method `blocking_kind` exists for reference `&amp;Result&lt;u32, ErrorSinSerialize&gt;`, but its trait bounds were not satisfied
   --&gt; src/verif_mal.rs:6:1
    |
  2 | enum ErrorSinSerialize {
@@ -244,10 +249,21 @@ fn sin_serialize() -&gt; Result&lt;u32, ErrorSinSerialize&gt; {
  6 | #[tauri::command]
    | ^^^^^^^^^^^^^^^^^ method cannot be called on `&amp;Result&lt;u32, ErrorSinSerialize&gt;` due to unsatisfied trait bounds
 ...
+12 |     builder.invoke_handler(tauri::generate_handler![sin_serialize])
+   |                            --------------------------------------- in this macro invocation
+   |
    = note: the following trait bounds were not satisfied:
            `ErrorSinSerialize: Into&lt;InvokeError&gt;`
-           which is required by `Result&lt;u32, ErrorSinSerialize&gt;: tauri::ipc::private::ResultKind`</code></pre>
+           which is required by `Result&lt;u32, ErrorSinSerialize&gt;: tauri::ipc::private::ResultKind`
+           `Result&lt;u32, ErrorSinSerialize&gt;: IpcResponse`
+           which is required by `&amp;Result&lt;u32, ErrorSinSerialize&gt;: tauri::ipc::private::ResponseKind`
+note: the trait `Into` must be implemented
+  --&gt; /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/convert/mod.rs:451:0
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `almacen` (lib) due to 1 previous error</code></pre>
 </div>
+<p>La función <code>registrar</code> no sobra. El código que hace esa comprobación lo despliega <code>generate_handler!</code>: con solo <code>mod verif_mal;</code> y el comando sin registrar, el módulo compila y lo único que ves son dos avisos de <code>dead_code</code>. Por eso la salida señala el <code>#[tauri::command]</code> y, más abajo, la línea de <code>generate_handler!</code> («in this macro invocation»).</p>
 <p>El mensaje no menciona <code>Serialize</code>: habla de <code>Into&lt;InvokeError&gt;</code>. Tauri convierte en <code>InvokeError</code> cualquier error que implemente <code>Serialize</code>, así que cuando veas ese texto, lo primero que hay que mirar es si al error le falta el <code>derive</code>.</p>
 <p>La forma del JSON la decides con los atributos de Serde. Para el almacén, un <code>enum</code> con dos casos y una representación «adyacente»: una clave para el tipo de error y otra para el detalle.</p>
 <div class="code-block">
@@ -560,16 +576,16 @@ async fn buscar_async(sku: &amp;str) -&gt; String {
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · cargo build (recortada)</span>
+    <span class="code-block__lang">text · cargo build (recortada al error nuevo)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">error[E0277]: async commands that contain references as inputs must return a `Result`
-  --&gt; src/verif_mal.rs:12:37
+  --&gt; src/verif_mal.rs:16:37
    |
-12 | async fn buscar_async(sku: &amp;str) -&gt; String {
+16 | async fn buscar_async(sku: &amp;str) -&gt; String {
    |                                     ^^^^^^ the trait `AsyncCommandMustReturnResult` is not implemented for `std::string::String`</code></pre>
 </div>
 <p>Esta vez el mensaje es claro, porque lo escribe la propia macro de Tauri. Las dos versiones que sí compilan:</p>

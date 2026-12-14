@@ -207,7 +207,10 @@ fn atender_menu&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, evento: MenuEven
     match evento.id().as_ref() {
         ABRIR =&gt; mostrar_principal(app),
         INFORME =&gt; {
-            let _ = mostrar_informe(app);
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = mostrar_informe(&amp;app);
+            });
         }
         SINCRONIZAR =&gt; {
             let _ = app.emit(EVENTO_SINCRONIZAR, ());
@@ -218,11 +221,12 @@ fn atender_menu&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, evento: MenuEven
 }</code></pre>
           </div>
 <p><code>mostrar_informe</code> hace lo que haría una persona: si el informe ya está abierto, lo trae al frente; si no, lo crea. Así da igual cuántas veces pulses el botón o el menú.</p>
+<p>Fíjate en que <code>atender_menu</code> no llama a <code>mostrar_informe</code> directamente: clona el <code>AppHandle</code> y lanza la creación como tarea con <code>tauri::async_runtime::spawn</code>. Se hace así porque <code>atender_menu</code> es un manejador de eventos, y en Windows crear una ventana dentro de uno se queda bloqueado; con la tarea, el manejador termina enseguida y la ventana se crea fuera, igual que en el comando <code>async</code>.</p>
 <div class="callout callout--warning">
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
-    <p class="callout__title">Crear ventanas desde un comando: que sea <code>async</code></p>
-    <p>La documentación de <code>WebviewWindowBuilder::new</code> en la 2.13.1 lo avisa en «Known issues»: en Windows, crear una ventana dentro de un comando <strong>síncrono</strong> o de un manejador de eventos se queda bloqueado para siempre, por un problema de WebView2. Por eso <code>abrir_informe</code> es <code>async</code> aunque no espere nada. En Linux y macOS el síncrono funciona, y es justo la clase de fallo que solo aparece cuando alguien prueba en Windows.</p>
+    <p class="callout__title">Crear ventanas: desde un comando <code>async</code> o fuera del manejador</p>
+    <p>La documentación de <code>WebviewWindowBuilder::new</code> en la 2.13.1 lo avisa en «Known issues»: en Windows, crear una ventana dentro de un comando <strong>síncrono</strong> o de un manejador de eventos se queda bloqueado para siempre, por un problema de WebView2, y pide usar comandos <code>async</code> e hilos aparte. Por eso <code>abrir_informe</code> es <code>async</code> aunque no espere nada, y por eso el menú lanza una tarea en vez de crear la ventana él mismo. En Linux y macOS la versión directa funciona, y es justo la clase de fallo que solo aparece cuando alguien prueba en Windows.</p>
   </div>
 </div>
 

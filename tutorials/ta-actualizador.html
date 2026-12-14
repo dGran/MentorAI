@@ -248,7 +248,7 @@ ATTENTION: If you lose your private key OR password, you'll not be able to sign 
         Info Adding plugin to /work/almacen/src-tauri/src/lib.rs
         Info Running `cargo fmt`...</code></pre>
 </div>
-<p>Lee la salida con calma, porque cuenta todo lo que ha tocado. En <code>Cargo.toml</code>, el CLI sabe que el updater es solo de escritorio (lo declara el propio crate) y lo pone en la sección de dependencias que no se compila para Android ni iOS. El plugin <code>process</code> funciona en todas las plataformas y va a las dependencias normales:</p>
+<p>Lee la salida con calma, porque cuenta todo lo que ha tocado. En <code>Cargo.toml</code>, el CLI sabe que el updater es solo de escritorio (lo declara el propio crate) y lo pone en la sección de dependencias que no se compila para Android ni iOS. El plugin <code>process</code> va a las dependencias normales porque su crate no pone ninguna condición de plataforma, así que compila en todas. Eso no quiere decir que funcione en todas: su <code>Cargo.toml</code> declara <code>none</code> para Android e iOS en <code>package.metadata.platforms.support</code>, el mismo campo del que sale la <a href="ta-plugins.html#soporte">tabla de soporte de los plugins</a>:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">text · src-tauri/Cargo.toml, las líneas que añade tauri add</span>
@@ -274,7 +274,7 @@ tauri-plugin-updater = "2"</code></pre>
   </div>
   <pre><code data-lang="rust">    let builder = tauri::Builder::default().plugin(tauri_plugin_process::init()).plugin(tauri_plugin_updater::Builder::new().build());</code></pre>
 </div>
-<p>En el escritorio compila y funciona. Pero <code>tauri_plugin_updater</code> no existe cuando compilas para Android, porque su dependencia está fuera de esa plataforma, y esa línea rompería el build móvil de la <a href="ta-android.html">lección siguiente</a>. El sitio del updater es la asignación con <code>#[cfg(desktop)]</code> donde ya viven la instancia única y el estado de las ventanas; <code>process</code> se queda donde lo puso el CLI, porque existe en todas las plataformas. Este es <code>lib.rs</code> completo después de moverlo, con todo lo que ya tenía (comandos, sincronización, ventanas y notificaciones). Las dos líneas nuevas del principio de <code>run()</code> no las pide el updater, sino tu cliente de sincronización, y tienen <a href="#tls">su propia sección</a> más abajo:</p>
+<p>En el escritorio compila y funciona. Pero <code>tauri_plugin_updater</code> no existe cuando compilas para Android, porque su dependencia está fuera de esa plataforma, y esa línea rompería el build móvil de la <a href="ta-android.html">lección siguiente</a>. El sitio del updater es la asignación con <code>#[cfg(desktop)]</code> donde ya viven la instancia única y el estado de las ventanas; <code>process</code> se queda donde lo puso el CLI, porque compila en todas; su permiso irá solo en la capability de escritorio, como verás más abajo. Este es <code>lib.rs</code> completo después de moverlo, con todo lo que ya tenía (comandos, sincronización, ventanas y notificaciones). Las dos líneas nuevas del principio de <code>run()</code> no las pide el updater, sino tu cliente de sincronización, y tienen <a href="#tls">su propia sección</a> más abajo:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
@@ -524,7 +524,7 @@ mod tests;</code></pre>
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
     <p class="callout__title">dangerousInsecureTransportProtocol: solo en el laboratorio</p>
-<p>Un build de release rechaza cualquier endpoint que no sea <code>https</code>: el código del plugin (<code>validate_endpoints</code>, en <code>tauri-plugin-updater</code> 2.14.1) devuelve el error <code>InsecureTransportProtocol</code> salvo que actives esta opción. En un build de desarrollo solo avisa. Aquí está activada porque nginx sirve por HTTP dentro de una red de Docker que no sale de tu máquina. En producción, el endpoint es <code>https</code> y esta línea no existe: la firma protege el paquete, pero el JSON viaja en claro y un atacante en medio podría, por ejemplo, esconderte las actualizaciones.</p>
+<p>Un build de release rechaza cualquier endpoint que no sea <code>https</code>: el código del plugin (<code>validate_endpoints</code>, en <code>tauri-plugin-updater</code> 2.14.1) devuelve el error <code>InsecureTransportProtocol</code> salvo que actives esta opción, y lo hace al leer la configuración del plugin, así que la app ni siquiera arranca. En un build de desarrollo solo avisa. Aquí está activada porque nginx sirve por HTTP dentro de una red de Docker que no sale de tu máquina. En producción, el endpoint es <code>https</code> y esta línea no existe: la firma protege el paquete, pero el JSON viaja en claro y un atacante en medio podría, por ejemplo, esconderte las actualizaciones.</p>
   </div>
 </div>
 <h2 id="interfaz">
@@ -1047,7 +1047,7 @@ Almacén abierto en /root/.local/share/com.tienda.almacen/almacen.db</code></pre
 <ul>
   <li><strong>La 0.1.0 sin updater.</strong> Si la primera versión que repartes no lleva el plugin y la clave pública, no hay forma de que se actualice sola. El updater va desde el primer paquete.</li>
   <li><strong>Copiar a mano la firma del paquete equivocado</strong> a <code>latest.json</code>. La descarga falla al verificar, que es lo correcto, pero nadie se actualiza. Genera el JSON con un script, como <code>publicar.sh</code>.</li>
-  <li><strong>Endpoint <code>http</code> en release</strong> sin la opción peligrosa: <code>check()</code> falla con <code>InsecureTransportProtocol</code>. En desarrollo solo sale un aviso, así que se descubre tarde.</li>
+  <li><strong>Endpoint <code>http</code> en release</strong> sin la opción peligrosa: la app <strong>no llega a arrancar</strong>. No es <code>check()</code> lo que falla: el plugin valida los endpoints al deserializar su configuración de <code>tauri.conf.json</code>, cuando Tauri lo inicializa al construir la app, y el error vuelve como <code>PluginInitialization</code> con <code>InsecureTransportProtocol</code> dentro; el <code>expect</code> de <code>run()</code> lo convierte en un <em>panic</em>. En desarrollo solo sale un aviso por la consola, así que se descubre con el primer build de release.</li>
   <li><strong>Dar por bueno un plugin sin arrancar la app.</strong> El updater cambió las features de <code>reqwest</code> y los tests no lo vieron.</li>
   <li><strong>Esperar que el <code>.deb</code> se actualice igual que el AppImage.</strong> Instalar un paquete del sistema necesita privilegios; no lo hemos probado aquí.</li>
 </ul>

@@ -146,7 +146,7 @@ ENV ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 RUN mkdir -p $ANDROID_HOME/cmdline-tools &amp;&amp; cd /opt &amp;&amp; curl -fsSLo clt.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip \
     &amp;&amp; unzip -q clt.zip &amp;&amp; mv cmdline-tools $ANDROID_HOME/cmdline-tools/latest &amp;&amp; rm clt.zip
 ENV PATH=$PATH:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools
-RUN yes | sdkmanager --licenses &gt;/dev/null &amp;&amp; sdkmanager --list 2&gt;/dev/null | grep -E '^\s+(ndk;|build-tools;|platforms;android-)' | sort -V | tail -12 &gt; /opt/sdk-list.txt; cat /opt/sdk-list.txt</code></pre>
+RUN yes | sdkmanager --licenses &gt;/dev/null &amp;&amp; sdkmanager --list 2&gt;/dev/null | grep -E '^\s+(ndk[;/]|build-tools[;/]|platforms[;/]android-)' | sort -V | tail -12 &gt; /opt/sdk-list.txt; cat /opt/sdk-list.txt</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
@@ -174,6 +174,19 @@ COPY --from=eclipse-temurin:21-jdk /opt/java/openjdk /opt/jdk21
 ENV JAVA_HOME=/opt/jdk21 PATH=/opt/jdk21/bin:$PATH</code></pre>
 </div>
 <p>Son tres capas porque se construyeron por partes: la base con el JDK 17, Node y las herramientas de línea de comandos del SDK; encima, la plataforma, las build-tools, el NDK y los cuatro targets de Rust; y por último el JDK 21 de Temurin, que es el que se usa para Gradle. Cada una toma la anterior por su nombre de imagen, así que se construyen en ese orden.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · construir las tres imágenes, en este orden, desde la carpeta que contiene almacen/ y android/</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker build --platform linux/amd64 -t tauri-almacen-android-base -f android/Dockerfile.base android
+docker build --platform linux/amd64 -t tauri-almacen-android-sdk -f android/Dockerfile android
+docker build --platform linux/amd64 -t tauri-almacen-android -f android/Dockerfile.jdk21 android</code></pre>
+</div>
+<p>Las etiquetas son las que esperan los <code>FROM</code>: <code>Dockerfile</code> parte de <code>tauri-almacen-android-base</code> y <code>Dockerfile.jdk21</code> de <code>tauri-almacen-android-sdk</code>. La última, <code>tauri-almacen-android</code>, es la que usan todos los <code>docker run</code> de la lección.</p>
 <div class="callout callout--warning">
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
@@ -788,7 +801,7 @@ Configuration cache entry stored.
   1301108  1981-01-01 01:01   resources.arsc
    518256  1981-01-01 01:01   classes9.dex</code></pre>
 </div>
-<p>Un APK de 166 MiB para un inventario parece un disparate, y lo explica una sola entrada: la librería de Rust de debug ocupa 157 MiB, porque lleva toda la información de depuración y ninguna optimización. Tu web no aparece como fichero suelto en <code>assets/</code>: Tauri la incrusta dentro de esa misma librería. Y aunque la carpeta se llame <code>universal</code>, con <code>--target aarch64</code> dentro solo hay <code>arm64-v8a</code>. El escáner apenas suma: dos librerías nativas de CameraX de 32 KB y 5 KB y su código Kotlin dentro de los <code>.dex</code>.</p>
+<p>Un APK de 166 MiB para un inventario parece un disparate, y lo explica una sola entrada: la librería de Rust de debug ocupa 157 MiB, porque lleva toda la información de depuración y ninguna optimización. Tu web no aparece como fichero suelto en <code>assets/</code>: Tauri la incrusta dentro de esa misma librería. Y aunque la carpeta se llame <code>universal</code>, con <code>--target aarch64</code> dentro solo hay <code>arm64-v8a</code>. Nada del escáner aparece entre las entradas grandes: su código Kotlin va dentro de los <code>.dex</code>.</p>
 <div class="callout callout--warning">
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
