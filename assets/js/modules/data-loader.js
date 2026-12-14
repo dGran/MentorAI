@@ -6,6 +6,7 @@
   const DATA_GLOBALS = {
     quizzes: "MENTORAI_QUIZZES",
     checks: "MENTORAI_CHECKS",
+    pronunciacion: "MENTORAI_PRONUNCIATION",
   };
 
   const pending = {};
