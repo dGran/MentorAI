@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capabilities, permisos y ACL: qué puede pedir cada ventana — MentorAI</title>
+    <meta name="description" content="El modelo de seguridad de Tauri 2 aplicado al almacén: capabilities por ventana, qué concede de verdad core:default, permisos propios con AppManifest en build.rs, conjuntos de permisos, orígenes remotos y una CSP activada. Con tests que prueban el ACL real." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Capabilities, permisos y ACL: qué puede pedir cada ventana</h1>
+        <p class="tutorial-hero__lead">
+          Hasta ahora cualquier página cargada en la ventana del almacén podía llamar a cualquiera de sus comandos. Tauri 2 tiene un sistema de permisos explícito, pero con un detalle que sorprende: tus propios comandos quedan fuera de él hasta que lo pides. Esta lección cierra el almacén a lo mínimo y lo demuestra con tests.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            32 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#modelo">El modelo: ventanas, capabilities y permisos</a></li>
+            <li><a href="#core-default">Qué concede core:default, y qué no</a></li>
+            <li><a href="#comandos-propios">Tus comandos no pasan por el ACL… hasta que lo pides</a></li>
+            <li><a href="#conjuntos">Conjuntos de permisos de la app</a></li>
+            <li><a href="#capabilities">Una capability por ventana</a></li>
+            <li><a href="#remoto">Contenido remoto: remote.urls</a></li>
+            <li><a href="#removeunused">Quitar del binario lo que nadie puede llamar</a></li>
+            <li><a href="#csp">La CSP: la otra mitad</a></li>
+            <li><a href="#probarlo">Probarlo contra la configuración real</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="ta-tests.html">los tests de comandos</a> viste que una petición desde un origen remoto se rechaza, y también que <code>mock_context</code> no trae tus capabilities: los tests pasan tenga o no permiso la ventana. Ahora toca decidir de verdad qué puede pedir cada ventana, y probarlo contra la configuración real.</p>
+<h2 id="modelo">
+            El modelo: ventanas, capabilities y permisos
+            <a href="#modelo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tauri 1 tenía un <code>allowlist</code> global en la configuración: activabas APIs para toda la app. Tauri 2 lo sustituyó por un modelo con tres piezas que se encadenan:</p>
+<div class="diagram">
+<div class="flow">
+<div class="flow__node flow__node--start">
+<span class="flow__num">1</span>
+<span><b>Ventana o webview</b><small>Identificada por su etiqueta: <code>main</code>, <code>informe</code>.</small></span>
+</div>
+<div class="flow__arrow" data-label="la nombra en windows"></div>
+<div class="flow__node">
+<span class="flow__num">2</span>
+<span><b>Capability</b><small>Un JSON en <code>src-tauri/capabilities/</code>: a qué ventanas, en qué plataformas y desde qué orígenes.</small></span>
+</div>
+<div class="flow__arrow" data-label="concede"></div>
+<div class="flow__node">
+<span class="flow__num">3</span>
+<span><b>Permisos</b><small><code>core:event:allow-listen</code>, <code>sql:default</code>, <code>allow-retirar-stock</code>… y sus scopes.</small></span>
+</div>
+<div class="flow__arrow" data-label="habilitan"></div>
+<div class="flow__node flow__node--end">
+<span class="flow__num">4</span>
+<span><b>Comandos</b><small>Lo único que la webview puede ejecutar en el core.</small></span>
+</div>
+</div>
+<p class="diagram__caption">Una petición IPC se acepta si alguna capability que cubre esa ventana y ese origen concede un permiso que permite ese comando.</p>
+</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Pieza</th><th>Qué es</th><th>Dónde vive</th></tr>
+</thead>
+<tbody>
+<tr><td>Permiso</td><td>Permite o niega comandos concretos, opcionalmente con un scope (qué rutas, qué URLs)</td><td>TOML del plugin, o <code>src-tauri/permissions/</code> para los de la app</td></tr>
+<tr><td>Conjunto de permisos</td><td>Un nombre para varios permisos: <code>default</code> de cada plugin es uno</td><td>Mismos TOML, con <code>[[set]]</code></td></tr>
+<tr><td>Capability</td><td>Qué permisos se conceden a qué ventanas, plataformas y orígenes</td><td><code>src-tauri/capabilities/*.json</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Todo fichero de <code>src-tauri/capabilities/</code> se activa solo. Si en <code>tauri.conf.json</code> listas identificadores en <code>app.security.capabilities</code>, entonces solo se usan esos. Es el principio de mínimo privilegio que cuenta <a href="sec-autorizacion.html">autorización</a> para un backend, aplicado a la frontera entre la interfaz y el core.</p>
+<h2 id="core-default">
+            Qué concede core:default, y qué no
+            <a href="#core-default" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La plantilla de <code>create-tauri-app</code> trae una capability con <code>core:default</code> y <code>opener:default</code> para la ventana <code>main</code>. <code>core:default</code> no es un permiso: es un conjunto que se genera al compilar el crate <code>tauri</code> y agrupa el <code>default</code> de sus nueve plugins internos. Esto es lo que contiene en <code>tauri</code> 2.13.1, sacado de las referencias autogeneradas del crate:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Plugin interno</th><th>Su <code>default</code> permite</th></tr>
+</thead>
+<tbody>
+<tr><td><code>core:app</code></td><td>Leer versión, nombre, identificador y tipo de paquete; registrar oyentes de la app</td></tr>
+<tr><td><code>core:event</code></td><td><code>listen</code>, <code>unlisten</code>, <code>emit</code> y <code>emit_to</code> desde la interfaz</td></tr>
+<tr><td><code>core:image</code></td><td>Crear imágenes desde bytes o rutas</td></tr>
+<tr><td><code>core:menu</code></td><td>Crear menús, añadir elementos y ponerlos como menú de la app o de la ventana</td></tr>
+<tr><td><code>core:path</code></td><td>Resolver directorios del sistema y operar con rutas</td></tr>
+<tr><td><code>core:resources</code></td><td>Cerrar recursos</td></tr>
+<tr><td><code>core:tray</code></td><td>Crear iconos de bandeja y cambiar su icono, menú, título y visibilidad</td></tr>
+<tr><td><code>core:webview</code></td><td>Leer posición y tamaño de las webviews</td></tr>
+<tr><td><code>core:window</code></td><td>Solo <strong>leer</strong> el estado de la ventana: tamaño, posición, título, si está maximizada…</td></tr>
+</tbody>
+</table>
+</div>
+<p>Dos lecturas de esa tabla. La primera: <code>core:window:default</code> no deja cambiar nada. Ni el título (<code>allow-set-title</code>), ni el tamaño, ni cerrar la ventana; si la interfaz lo necesita, se concede aparte. La segunda sorprende más: <code>core:default</code> sí deja a la webview crear menús e iconos en la bandeja del sistema. Para el almacén eso sobra, y no hay motivo para conceder lo que no se usa.</p>
+<p>Fuera de <code>core</code>, la regla es la contraria: los comandos de un plugin están bloqueados por defecto. Instalar un plugin no da acceso a nada hasta que una capability concede sus permisos, como verás en <a href="ta-plugins.html">los plugins oficiales</a>.</p>
+<h2 id="comandos-propios">
+            Tus comandos no pasan por el ACL… hasta que lo pides
+            <a href="#comandos-propios" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Aquí está el detalle que más sorprende del modelo. Mira la capability de la plantilla: <code>core:default</code> y <code>opener:default</code>. Ningún permiso menciona <code>retirar_stock</code>, y sin embargo la interfaz lleva cuatro lecciones llamándolo sin problema.</p>
+<p>La razón está en el código que decide si una petición IPC pasa por el ACL (<code>tauri</code> 2.13.1, <code>src/webview/mod.rs</code>). Se comprueba en tres casos: si el comando es de un plugin (<code>plugin:...</code>), si la app ha declarado su manifiesto de permisos o si la petición viene de un origen remoto. Un comando propio llamado desde la propia app, sin manifiesto, no se comprueba. Es lo que pasaba en el almacén: cualquier script que corriera en la ventana podía retirar stock.</p>
+<p>El manifiesto se declara en <code>build.rs</code>, con <code>AppManifest</code>. Este es el <code>build.rs</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/build.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">const COMANDOS: &amp;[&amp;str] = &amp;["listar", "retirar_stock", "reponer", "importar_csv"];
+
+fn main() {
+    println!("cargo:rerun-if-changed=migrations");
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMANDOS)),
+    )
+    .expect("tauri-build no pudo generar el manifiesto de la app");
+}</code></pre>
+</div>
+<p><code>tauri_build::build()</code> es un atajo de <code>try_build(Attributes::default())</code> que, si falla, imprime el error y termina el build script con <code>std::process::exit(1)</code> (su documentación habla de <em>panic</em>, pero el código de la 2.8.1 sale así). Para pasar atributos hay que usar la forma larga. <code>AppManifest::new().commands(COMANDOS)</code> hace dos cosas: le dice al core que la app tiene ACL propio, así que desde ahora <strong>todos</strong> sus comandos se comprueban, y genera un par de permisos por comando, <code>allow-&lt;comando&gt;</code> y <code>deny-&lt;comando&gt;</code>, con los guiones bajos convertidos en guiones. Los deja en <code>src-tauri/permissions/autogenerated/</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · src-tauri/permissions/autogenerated/retirar_stock.toml (generado)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text"># Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-retirar-stock"
+description = "Enables the retirar_stock command without any pre-configured scope."
+commands.allow = ["retirar_stock"]
+
+[[permission]]
+identifier = "deny-retirar-stock"
+description = "Denies the retirar_stock command without any pre-configured scope."
+commands.deny = ["retirar_stock"]</code></pre>
+</div>
+<p>La lista de <code>COMANDOS</code> tiene que coincidir con la de <code>generate_handler!</code>. Un comando registrado que no esté en la lista no tiene permiso que lo conceda, y queda bloqueado para todas las ventanas.</p>
+<h3>Lo que pasa si solo añades el manifiesto</h3>
+<p>Con el <code>build.rs</code> nuevo y la capability de la plantilla intacta, la app compila y arranca, pero cualquier llamada a un comando propio se rechaza. Los tests de la lección anterior siguen en verde, porque <code>mock_context</code> no carga tus capabilities. Para probar el ACL real, el test tiene que construir la app con <code>tauri::generate_context!()</code>, que lee <code>tauri.conf.json</code> y las capabilities igual que la app de verdad. Con ese contexto y sin conceder nada, esto es lo que contesta el comando:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test con AppManifest y la capability de la plantilla</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">---- tests::acl::la_ventana_principal_puede_retirar stdout ----
+
+assertion `left == right` failed
+  left: Err(String("retirar_stock not allowed. Permissions associated with this command: allow-retirar-stock, mover-stock"))
+ right: Ok(Object {"sku": String("CAFE-1KG"), "unidades": Number(10)})</code></pre>
+</div>
+<p>El mensaje es útil: dice qué permisos concederían el comando. <code>allow-retirar-stock</code> es el generado; <code>mover-stock</code>, el conjunto de la sección siguiente, que en esta prueba ya estaba en su sitio. Ese detalle es solo de los builds de depuración. En release, el código de Tauri responde con un escueto <code>Command retirar_stock not allowed by ACL</code>, para no describir la configuración a quien esté probando.</p>
+<h2 id="conjuntos">
+            Conjuntos de permisos de la app
+            <a href="#conjuntos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Conceder <code>allow-listar</code>, <code>allow-retirar-stock</code>, <code>allow-reponer</code> y <code>allow-importar-csv</code> uno a uno funciona, pero repite la lista en cada capability y no dice para qué sirve cada grupo. Los permisos propios de la app van en <code>src-tauri/permissions/</code>, en TOML, y ahí puedes definir conjuntos con nombre:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · src-tauri/permissions/almacen.toml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">[[set]]
+identifier = "consultar-inventario"
+description = "Leer el inventario sin modificarlo."
+permissions = ["allow-listar"]
+
+[[set]]
+identifier = "mover-stock"
+description = "Retirar, reponer e importar existencias."
+permissions = ["allow-retirar-stock", "allow-reponer", "allow-importar-csv"]</code></pre>
+</div>
+<p>Los permisos y conjuntos de la app se nombran sin prefijo (<code>mover-stock</code>); los de los plugins llevan el nombre del plugin delante (<code>core:event:allow-listen</code>, <code>sql:default</code>).</p>
+<h2 id="capabilities">
+            Una capability por ventana
+            <a href="#capabilities" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La ventana principal consulta y mueve stock, y escucha el aviso de <a href="ta-eventos-y-canales.html">stock bajo</a>. Nada más: ni menús, ni bandeja, ni <code>opener</code>. Su capability completa:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/capabilities/default.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "La ventana principal: consulta y mueve stock, y escucha avisos.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "consultar-inventario",
+    "mover-stock"
+  ]
+}</code></pre>
+</div>
+<p>Al quitar <code>core:default</code> desaparece también el permiso de <code>listen</code>, por eso vuelve explícito. Sin él, el <code>await listen(...)</code> de <code>main.js</code> rechazaría y, al estar en el nivel superior del módulo, cortaría su evaluación: la lista no llegaría a pintarse.</p>
+<p>En <a href="ta-ventanas-y-escritorio.html">ventanas y bandeja</a> llega una segunda ventana con etiqueta <code>informe</code>, que solo enseña el inventario. Su capability se escribe ahora, con lo mínimo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/capabilities/informe.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "informe",
+  "description": "La ventana de informe: solo lee el inventario.",
+  "windows": ["informe"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "consultar-inventario"]
+}</code></pre>
+</div>
+<p>Una capability puede nombrar una ventana que todavía no existe; simplemente no se aplica a nada hasta que se cree. Y si la ventana de informe solo tuviera sentido en escritorio, el campo opcional <code>"platforms": ["linux", "macOS", "windows"]</code> la limitaría a esos sistemas. Los valores posibles son <code>linux</code>, <code>macOS</code>, <code>windows</code>, <code>iOS</code> y <code>android</code>, y es lo que usarás al <a href="ta-android.html">llevar el almacén a Android</a>.</p>
+<h2 id="remoto">
+            Contenido remoto: remote.urls
+            <a href="#remoto" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Por defecto, la API solo es alcanzable desde la interfaz empaquetada. Si una ventana carga una página de un servidor, esa página no puede llamar a ningún comando, propio o de plugin. Lo comprobaste en la trampa del origen de <a href="ta-tests.html">los tests</a>. Para abrir comandos concretos a un origen remoto, la capability lleva <code>remote.urls</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/capabilities/catalogo-remoto.json (ejemplo, no está en el almacén)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "identifier": "catalogo-remoto",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://*.tienda.example"]
+  },
+  "permissions": ["consultar-inventario"]
+}</code></pre>
+</div>
+<p>Úsalo con mucho cuidado: todo script que corra en esa página, incluidos los de terceros que cargue, hereda esos permisos.</p>
+<h2 id="removeunused">
+            Quitar del binario lo que nadie puede llamar
+            <a href="#removeunused" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un comando que ninguna capability permite sigue compilado en el binario. <code>build.removeUnusedCommands: true</code> en <code>tauri.conf.json</code> le pide al CLI que, durante <code>tauri build</code>, quite los comandos que ninguna capability concede. Según el código de <code>tauri-macros</code> 2.8.1, con los comandos de la app solo actúa si la app tiene <code>AppManifest</code>: sin manifiesto, todos sus comandos se consideran permitidos. Necesita <code>tauri</code> 2.4, <code>tauri-build</code> 2.1, <code>tauri-plugin</code> 2.1 y <code>tauri-cli</code> 2.4 como mínimo, y no tiene en cuenta los permisos que añadas en tiempo de ejecución. No lo hemos ejecutado aquí: el empaquetado llega en <a href="ta-empaquetar-y-firmar.html">empaquetar y firmar</a>.</p>
+<h2 id="csp">
+            La CSP: la otra mitad
+            <a href="#csp" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El ACL decide qué puede pedir la webview. La Content Security Policy decide qué puede <strong>cargar y ejecutar</strong>: si un texto con un <code>&lt;script&gt;</code> se colara en la página, la CSP es lo que impide que se ejecute. La plantilla trae <code>"csp": null</code>, que significa sin CSP. El <code>tauri.conf.json</code> completo, con la CSP activada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/tauri.conf.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "almacen",
+  "version": "0.1.0",
+  "identifier": "com.tienda.almacen",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "almacen",
+        "width": 800,
+        "height": 600
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}</code></pre>
+</div>
+<ul>
+<li><code>default-src 'self'</code>: scripts, estilos, imágenes y demás, solo de la propia app.</li>
+<li><code>connect-src ipc: http://ipc.localhost</code>: las peticiones IPC van por el protocolo <code>ipc</code>. Es la línea que usa el ejemplo de la documentación de Tauri.</li>
+</ul>
+<p>Al compilar, Tauri recorre la interfaz y añade a la CSP los hashes de los scripts locales y nonces para estilos y scripts externos, así que no tienes que listarlos tú. Lo que sí debes evitar es cargar scripts de un CDN: la documentación los señala como vector de ataque. El almacén no carga nada de fuera, y la CSP lo deja por escrito.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+<li><strong>Dejar <code>core:default</code> por inercia.</strong> Concede crear menús e iconos de bandeja, entre otras cosas que la app quizá no usa. Empieza por lo que necesitas y añade.</li>
+<li><strong>Creer que los comandos propios ya están protegidos.</strong> Sin <code>AppManifest</code> no pasan por el ACL cuando los llama la propia app.</li>
+<li><strong>Una lista de <code>COMANDOS</code> desfasada.</strong> Un comando nuevo en <code>generate_handler!</code> que no está en <code>build.rs</code> no tiene permiso posible y queda bloqueado.</li>
+<li><strong>Probar el ACL con <code>mock_context</code>.</strong> Los tests pasan aunque la ventana no tenga permiso. Para el ACL, <code>generate_context!()</code>.</li>
+<li><strong>Una etiqueta mal escrita en <code>windows</code>.</strong> <code>"Main"</code> no es <code>"main"</code>: la capability no se aplica y todo se rechaza.</li>
+<li><strong>Leer <code>error.tipo</code> de un rechazo.</strong> El ACL rechaza con un texto, no con tu error serializado. Por eso <code>describirError</code> de la lección anterior cae al texto.</li>
+</ul>
+  </div>
+</div>
+<h2 id="probarlo">
+            Probarlo contra la configuración real
+            <a href="#probarlo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tests del ACL van en un fichero nuevo del módulo de tests. La diferencia con <code>ipc.rs</code> está en <code>app_con_la_acl_real</code>: construye con <code>generate_context!()</code>, y cada test crea la ventana con la etiqueta que quiere probar.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/acl.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+use tauri::webview::InvokeRequest;
+use tauri::{App, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use super::almacen_en_memoria;
+use crate::construir;
+
+const ORIGEN_LOCAL: &amp;str = if cfg!(any(windows, target_os = "android")) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
+fn app_con_la_acl_real() -&gt; App&lt;MockRuntime&gt; {
+    let app = construir(mock_builder())
+        .build(tauri::generate_context!())
+        .expect("la app de prueba arranca");
+    app.manage(almacen_en_memoria());
+
+    app
+}
+
+fn ventana(app: &amp;App&lt;MockRuntime&gt;, etiqueta: &amp;str) -&gt; WebviewWindow&lt;MockRuntime&gt; {
+    WebviewWindowBuilder::new(app, etiqueta, Default::default())
+        .build()
+        .expect("la ventana de prueba se crea")
+}
+
+fn invocar(ventana: &amp;WebviewWindow&lt;MockRuntime&gt;, origen: &amp;str, comando: &amp;str, cuerpo: Value) -&gt; Result&lt;Value, Value&gt; {
+    get_ipc_response(
+        ventana,
+        InvokeRequest {
+            cmd: comando.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: origen.parse().unwrap(),
+            body: InvokeBody::Json(cuerpo),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+    .map(|respuesta| respuesta.deserialize::&lt;Value&gt;().unwrap())
+}
+
+fn rechazo(respuesta: Result&lt;Value, Value&gt;) -&gt; String {
+    let error = respuesta.expect_err("la petición debía rechazarse");
+
+    error.as_str().expect("el ACL rechaza con un texto").to_string()
+}
+
+#[test]
+fn la_ventana_principal_puede_retirar() {
+    let app = app_con_la_acl_real();
+    let principal = ventana(&amp;app, "main");
+
+    let respuesta = invocar(&amp;principal, ORIGEN_LOCAL, "retirar_stock", json!({ "sku": "CAFE-1KG", "unidades": 2 }));
+
+    assert_eq!(respuesta, Ok(json!({ "sku": "CAFE-1KG", "unidades": 10 })));
+}
+
+#[test]
+fn el_informe_lee_pero_no_retira() {
+    let app = app_con_la_acl_real();
+    let informe = ventana(&amp;app, "informe");
+
+    let lectura = invocar(&amp;informe, ORIGEN_LOCAL, "listar", json!({}));
+    let retirada = invocar(&amp;informe, ORIGEN_LOCAL, "retirar_stock", json!({ "sku": "CAFE-1KG", "unidades": 2 }));
+
+    assert!(lectura.is_ok());
+    assert!(rechazo(retirada).starts_with(r#"retirar_stock not allowed on window "informe""#));
+}
+
+#[test]
+fn una_ventana_sin_capability_no_llega_a_nada() {
+    let app = app_con_la_acl_real();
+    let ajena = ventana(&amp;app, "ajena");
+
+    let respuesta = invocar(&amp;ajena, ORIGEN_LOCAL, "listar", json!({}));
+
+    assert!(rechazo(respuesta).starts_with(r#"listar not allowed on window "ajena""#));
+}
+
+#[test]
+fn un_origen_remoto_no_llega_a_los_comandos() {
+    let app = app_con_la_acl_real();
+    let principal = ventana(&amp;app, "main");
+
+    let respuesta = invocar(&amp;principal, "https://tienda.example", "listar", json!({}));
+
+    assert!(rechazo(respuesta).contains("URL: https://tienda.example/"));
+}</code></pre>
+</div>
+<p>Y <code>mod.rs</code> lo declara:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod acl;
+mod dominio;
+mod ipc;
+
+use sqlx::sqlite::SqliteConnectOptions;
+
+use crate::almacen::Almacen;
+
+fn almacen_en_memoria() -&gt; Almacen {
+    let opciones: SqliteConnectOptions = "sqlite::memory:".parse().expect("la URL es válida");
+
+    tauri::async_runtime::block_on(Almacen::conectar(opciones)).expect("la base de datos arranca")
+}</code></pre>
+</div>
+<p>La suite completa, ya con los permisos concedidos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">     Running unittests src/lib.rs
+
+running 15 tests
+test importacion::tests::senala_la_fila_que_no_se_entiende ... ok
+test importacion::tests::lee_las_filas_y_salta_la_cabecera ... ok
+test tests::acl::un_origen_remoto_no_llega_a_los_comandos ... ok
+test tests::acl::una_ventana_sin_capability_no_llega_a_nada ... ok
+test tests::acl::el_informe_lee_pero_no_retira ... ok
+test tests::acl::la_ventana_principal_puede_retirar ... ok
+test tests::dominio::importar_suma_y_avisa_fila_a_fila ... ok
+test tests::ipc::el_error_llega_con_tipo_y_detalle ... ok
+test tests::dominio::las_retiradas_se_acumulan ... ok
+test tests::dominio::reponer_un_producto_desconocido_falla ... ok
+test tests::dominio::retirar_de_mas_no_toca_el_stock ... ok
+test tests::dominio::una_importacion_que_falla_se_deshace_entera ... ok
+test tests::ipc::los_argumentos_llegan_en_camel_case ... ok
+test tests::ipc::retirar_responde_con_las_existencias ... ok
+test tests::ipc::retirar_por_debajo_del_umbral_avisa ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s</code></pre>
+</div>
+<p>Los tests comparan solo el arranque del mensaje, o la URL que contiene, porque el resto es la explicación de depuración: cuando alguna capability sí concede el comando, el rechazo cambia de forma y enumera dónde está permitido, como <code>allowed on: [windows: "main", URL: local]</code>. Cuatro garantías nuevas: la ventana principal retira; la de informe lee pero no retira; una ventana que ninguna capability nombra no llega a nada; y una página remota en la ventana principal tampoco. Si mañana alguien añade <code>mover-stock</code> al informe por comodidad, un test lo dice.</p>
+<p>Falta comprobar que la app sigue funcionando con la CSP y sin <code>core:default</code>. Con el mismo guion de <a href="ta-eventos-y-canales.html">eventos y canales</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · compilar, arrancar y capturar</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker npm run tauri build -- --no-bundle
+en_docker sh ver.sh retirar-e-importar.xdo</code></pre>
+</div>
+<p>La captura sale igual que la de la lección de eventos: «Stock bajo: quedan 4 de CAFE-1KG», «Importadas 3 filas» y la tabla en 10, 15 y 9. Es lo que se buscaba. Con <code>core:default</code> fuera, la CSP en marcha y los comandos detrás del ACL, la ventana principal sigue pudiendo escuchar el evento, invocar los cuatro comandos y recibir los mensajes del canal. Si faltara el permiso de un comando, la interfaz recibiría el rechazo como un texto, el mismo que comprueban los tests de más abajo.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra Tauri 2.13 (<code>tauri</code> 2.13.1, <code>tauri-build</code> 2.8.1). La condición que deja fuera del ACL los comandos propios sin manifiesto está en <code>src/webview/mod.rs</code>; justo al lado, la excepción para la petición interna con la que la webview recoge los mensajes grandes de un canal lleva un comentario «TODO: Remove this special check in v3». Si usas otra versión, vuelve a leer esa condición antes de fiarte de esta lección.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+<div class="compare__col compare__col--good">
+<h4>Ciérralo así cuando…</h4>
+<ul>
+<li>La app se distribuye a otros: declara <code>AppManifest</code> desde el primer comando y concede por ventana</li>
+<li>Hay más de una ventana, y no todas deben poder hacer lo mismo</li>
+<li>La interfaz carga cualquier contenido que no controlas: Markdown de usuarios, HTML de un servidor, scripts de terceros</li>
+</ul>
+</div>
+<div class="compare__col compare__col--bad">
+<h4>No te engañes con…</h4>
+<ul>
+<li>Esconder botones en la interfaz: quien ejecuta código en la webview llama a <code>invoke</code> directamente</li>
+<li>Conceder <code>remote.urls</code> amplios «para probar»: se quedan, como cualquier permiso de prueba</li>
+<li>Pensar que el ACL valida los argumentos: decide si se puede llamar a un comando, no si <code>unidades</code> es razonable. Eso sigue siendo cosa del comando</li>
+</ul>
+</div>
+</div>
+<p>La idea de fondo es la de los permisos de un agente en <a href="cc-hooks-y-permisos.html">hooks y permisos de Claude Code</a>: una lista explícita de lo que se permite, en vez de confiar en que nadie pida lo que no debe.</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una capability concede permisos a ventanas por su etiqueta, opcionalmente por plataforma y por origen remoto; los ficheros de <code>capabilities/</code> se activan solos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>core:default</code> agrupa el <code>default</code> de nueve plugins internos: deja crear menús y bandeja, y en ventanas solo leer. Recórtalo a lo que usas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los comandos propios no pasan por el ACL desde la propia app hasta que declaras <code>AppManifest</code> en <code>build.rs</code>, que genera <code>allow-&lt;comando&gt;</code> y <code>deny-&lt;comando&gt;</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Los permisos de la app van en <code>src-tauri/permissions/</code> y se agrupan en conjuntos con <code>[[set]]</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Para probar el ACL, construye la app de test con <code>generate_context!()</code>; <code>mock_context</code> no trae tus capabilities.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Activa la CSP: la plantilla trae <code>null</code>, y con <code>default-src 'self'</code> más <code>connect-src ipc: http://ipc.localhost</code> el almacén funciona igual.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-tests.html">
+              <small>← Anterior</small>
+              <b>Tests de comandos con el runtime simulado</b>
+            </a>
+            <a href="ta-plugins.html" class="next">
+              <small>Siguiente →</small>
+              <b>Plugins oficiales: diálogos, ficheros, preferencias y notificaciones</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

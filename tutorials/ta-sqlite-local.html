@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Datos locales con SQLite: que el almacén sobreviva al cierre — MentorAI</title>
+    <meta name="description" content="Guarda el inventario en SQLite desde Rust con sqlx, en el directorio de datos que cada sistema reserva a la app, con migraciones al arrancar y cada movimiento anotado en la misma transacción." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Datos locales con SQLite: que el almacén sobreviva al cierre</h1>
+        <p class="tutorial-hero__lead">
+          Cierra la ventana y el inventario vuelve a 12 cafés, 3 tazas y 5 teteras. Un almacén que olvida lo que pasó no sirve. Esta lección lleva los datos a un fichero SQLite que posee Rust, y explica por qué en este curso no los toca el JavaScript.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            34 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#donde">Dónde viven los datos de una app de escritorio</a></li>
+            <li><a href="#quien">Quién posee los datos: Rust o JavaScript</a></li>
+            <li><a href="#dependencias">sqlx con SQLite incluido</a></li>
+            <li><a href="#migraciones">La migración inicial</a></li>
+            <li><a href="#almacen">El almacén sobre SQLite</a></li>
+            <li><a href="#arranque">Abrir la base de datos al arrancar</a></li>
+            <li><a href="#probarlo">Probarlo: cerrar y volver a abrir</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Tras <a href="ta-eventos-y-canales.html">eventos y canales</a>, el almacén avisa del stock bajo e importa CSV con barra de progreso. Pero todo vive en un <code>HashMap</code> dentro de un <code>Mutex</code>: al cerrar la app se pierde. Ahora el inventario pasa a SQLite, cada retirada o reposición deja un movimiento anotado y la base de datos se crea y migra sola al arrancar.</p>
+<h2 id="donde">
+            Dónde viven los datos de una app de escritorio
+            <a href="#donde" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En un servidor eliges la ruta de la base de datos y ya está. En una app de escritorio no, por dos motivos. Primero, el ejecutable se instala en sitios donde el usuario no puede escribir: el <code>.deb</code> del almacén lo deja en <code>/usr/bin</code>. Segundo, cada sistema tiene su convención para los datos de usuario, y respetarla es lo que hace que las copias de seguridad, la desinstalación y los perfiles itinerantes funcionen.</p>
+<p>Tauri resuelve la convención con el <code>PathResolver</code>, accesible desde cualquier cosa que implemente <code>Manager</code> como <code>app.path()</code>. Para datos de la app, el método es <code>app_data_dir()</code>, que devuelve el directorio de datos del usuario más el <code>identifier</code> de <code>tauri.conf.json</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Sistema</th><th>Directorio de datos del usuario</th><th>El del almacén</th></tr>
+</thead>
+<tbody>
+<tr><td>Linux</td><td><code>$XDG_DATA_HOME</code> o <code>$HOME/.local/share</code></td><td><code>~/.local/share/com.tienda.almacen</code></td></tr>
+<tr><td>macOS</td><td><code>$HOME/Library/Application Support</code></td><td><code>~/Library/Application Support/com.tienda.almacen</code></td></tr>
+<tr><td>Windows</td><td><code>{FOLDERID_RoamingAppData}</code></td><td><code>%APPDATA%\com.tienda.almacen</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Las rutas de Linux y macOS salen de la documentación del propio crate (<code>tauri::path::PathResolver::data_dir</code>), y la de Linux la verás en el contenedor al final de la lección. El <code>identifier</code> forma parte de la ruta, así que cambiarlo en una versión nueva equivale a empezar con la base de datos vacía. Elígelo una vez y no lo toques.</p>
+<h2 id="quien">
+            Quién posee los datos: Rust o JavaScript
+            <a href="#quien" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tauri tiene un plugin oficial, <code>tauri-plugin-sql</code>, que expone SQLite, MySQL o PostgreSQL a la interfaz. Con él, el JavaScript abre la base de datos con <code>Database.load("sqlite:almacen.db")</code> y lanza SQL directamente. Sus permisos lo dejan claro: <code>sql:default</code> solo concede <code>allow-load</code>, <code>allow-select</code> y <code>allow-close</code>, y para escribir hay que añadir <code>sql:allow-execute</code>.</p>
+<p>Ese último permiso es el que inclina la balanza. <code>allow-execute</code> no distingue entre <code>UPDATE productos SET unidades = unidades - 2</code> y <code>DROP TABLE movimientos</code>: concede a la webview cualquier sentencia de escritura. Y las reglas del almacén (el stock nunca baja de cero, cada cambio deja un movimiento) quedarían repartidas entre el SQL que escribe el JavaScript y lo que acuerdes recordar.</p>
+<div class="compare">
+<div class="compare__col compare__col--good">
+<h4>Los datos en Rust (este curso)</h4>
+<ul>
+<li>La interfaz pide «retirar 2 cafés» y Rust decide cómo: las reglas viven en un único sitio</li>
+<li>Los permisos se conceden por operación de negocio (<code>retirar_stock</code>), no por «puede escribir SQL»</li>
+<li>Las transacciones y la sincronización de <a href="ta-sincronizar.html">la outbox</a> se hacen donde están los datos</li>
+</ul>
+</div>
+<div class="compare__col compare__col--bad">
+<h4>Los datos en JavaScript (plugin sql)</h4>
+<ul>
+<li>Cómodo para prototipos y apps donde la interfaz es toda la lógica</li>
+<li>Escribir exige <code>sql:allow-execute</code>, que vale para cualquier sentencia</li>
+<li>Las reglas de negocio acaban en el frontend, que es lo más fácil de manipular</li>
+</ul>
+</div>
+</div>
+<p>Por eso en este curso <strong>los datos los posee Rust</strong>: la interfaz solo habla con comandos, y la base de datos es un detalle de implementación del proceso core.</p>
+<h2 id="dependencias">
+            sqlx con SQLite incluido
+            <a href="#dependencias" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Usas sqlx, la misma librería de <a href="rust-serde-y-bd.html#sqlx">serde y bases de datos</a>, ahora con SQLite en lugar de PostgreSQL. El <code>Cargo.toml</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · src-tauri/Cargo.toml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">[package]
+name = "almacen"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "almacen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true</code></pre>
+</div>
+<p>Las features, una a una:</p>
+<ul>
+<li><code>default-features = false</code> quita lo que trae por defecto y no usas (el driver genérico <code>any</code> y el soporte JSON).</li>
+<li><code>sqlite</code> activa, entre otras, <code>sqlite-bundled</code>: SQLite se compila dentro del binario. No dependes de la versión de <code>libsqlite3</code> que tenga cada usuario, que en una app de escritorio no controlas.</li>
+<li><code>runtime-tokio</code> porque Tauri ya corre sobre Tokio: los comandos <code>async</code> se ejecutan en su runtime.</li>
+<li><code>migrate</code> y <code>macros</code> para <code>sqlx::migrate!()</code>, que mete las migraciones en el binario al compilar, y para <code>#[derive(sqlx::FromRow)]</code>.</li>
+</ul>
+<p>No usas las macros <code>query!</code> que comprueban el SQL al compilar: necesitan una base de datos o la caché de <code>cargo sqlx prepare</code> durante el build, y con <code>query_as</code> y <code>query_scalar</code> el ejemplo se mantiene sin pasos extra.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra Tauri 2.13 y sqlx 0.9.1. sqlx 0.9.1 declara <code>rust-version = "1.94.0"</code>, por encima de la versión mínima de Tauri 2.13 (1.92): con un Rust entre las dos, el proyecto deja de compilar al añadir sqlx. El contenedor del curso trae un Rust posterior y no te afecta.</p>
+  </div>
+</div>
+<h2 id="migraciones">
+            La migración inicial
+            <a href="#migraciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Dos tablas: <code>productos</code> con las existencias actuales y <code>movimientos</code> con el historial de cada cambio. Es el mismo reparto que un extracto bancario: el saldo y los apuntes que lo explican.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">sql · src-tauri/migrations/0001_inicial.sql</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="sql">CREATE TABLE productos (
+    sku TEXT PRIMARY KEY,
+    unidades INTEGER NOT NULL CHECK (unidades &gt;= 0)
+);
+
+CREATE TABLE movimientos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sku TEXT NOT NULL REFERENCES productos (sku),
+    cantidad INTEGER NOT NULL,
+    motivo TEXT NOT NULL CHECK (motivo IN ('retirada', 'reposicion', 'importacion')),
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+INSERT INTO productos (sku, unidades) VALUES
+    ('CAFE-1KG', 12),
+    ('TAZA-BLANCA', 3),
+    ('TETERA-1L', 5);</code></pre>
+</div>
+<p>El <code>CHECK (unidades &gt;= 0)</code> es la segunda línea de defensa: aunque un error en Rust intentara dejar stock negativo, SQLite rechazaría la escritura. Y el <code>INSERT</code> final pone los tres productos de partida que hasta ahora venían de <code>Almacen::con_stock</code>. En una app real ese stock llegaría de la API de la tienda, que es lo que harás al <a href="ta-sincronizar.html">sincronizar</a>.</p>
+<p><code>sqlx::migrate!()</code> busca por defecto la carpeta <code>migrations</code> junto al <code>Cargo.toml</code> y la incrusta en el binario. Al arrancar, <code>run</code> aplica las que falten y las apunta en una tabla <code>_sqlx_migrations</code>. Hay un detalle que su documentación explica: el compilador solo vigila los ficheros de migración que ya existían, no la carpeta. Si añades <code>0002_...sql</code> y nada más cambia, Cargo puede no recompilar y la migración nueva no entra. La solución en Rust estable es una línea en <code>build.rs</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/build.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">fn main() {
+    println!("cargo:rerun-if-changed=migrations");
+    tauri_build::build()
+}</code></pre>
+</div>
+<h2 id="almacen">
+            El almacén sobre SQLite
+            <a href="#almacen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El dominio sale de <code>lib.rs</code> a su propio módulo, <code>almacen.rs</code>, porque ahora tiene bastante más que contar. Este es entero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/almacen.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use std::error::Error;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use sqlx::{Sqlite, Transaction};
+
+use crate::importacion::Linea;
+
+const FICHERO_DE_DATOS: &amp;str = "almacen.db";
+const UMBRAL_STOCK_BAJO: u32 = 5;
+
+#[derive(Debug, Clone, Serialize, PartialEq, sqlx::FromRow)]
+pub struct Existencias {
+    pub sku: String,
+    pub unidades: u32,
+}
+
+impl Existencias {
+    pub fn es_stock_bajo(&amp;self) -&gt; bool {
+        self.unidades &lt; UMBRAL_STOCK_BAJO
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(tag = "tipo", content = "detalle")]
+pub enum ErrorAlmacen {
+    ProductoDesconocido(String),
+    StockInsuficiente { disponibles: u32 },
+    FilaInvalida { numero: usize },
+    BaseDeDatos(String),
+}
+
+impl From&lt;sqlx::Error&gt; for ErrorAlmacen {
+    fn from(error: sqlx::Error) -&gt; Self {
+        Self::BaseDeDatos(error.to_string())
+    }
+}
+
+pub struct Almacen {
+    pool: SqlitePool,
+}
+
+impl Almacen {
+    pub fn ruta_en(directorio: &amp;Path) -&gt; PathBuf {
+        directorio.join(FICHERO_DE_DATOS)
+    }
+
+    pub async fn abrir(directorio: &amp;Path) -&gt; Result&lt;Self, Box&lt;dyn Error&gt;&gt; {
+        std::fs::create_dir_all(directorio)?;
+        let opciones = SqliteConnectOptions::new()
+            .filename(Self::ruta_en(directorio))
+            .create_if_missing(true);
+
+        Self::conectar(opciones).await
+    }
+
+    pub async fn conectar(opciones: SqliteConnectOptions) -&gt; Result&lt;Self, Box&lt;dyn Error&gt;&gt; {
+        let pool = SqlitePoolOptions::new().connect_with(opciones).await?;
+        sqlx::migrate!().run(&amp;pool).await?;
+
+        Ok(Self { pool })
+    }
+
+    pub async fn listar(&amp;self) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+        let existencias = sqlx::query_as("SELECT sku, unidades FROM productos ORDER BY sku")
+            .fetch_all(&amp;self.pool)
+            .await?;
+
+        Ok(existencias)
+    }
+
+    pub async fn retirar(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+        let restantes: Option&lt;u32&gt; = sqlx::query_scalar(
+            "UPDATE productos SET unidades = unidades - ?1 \
+             WHERE sku = ?2 AND unidades &gt;= ?1 RETURNING unidades",
+        )
+        .bind(unidades)
+        .bind(sku)
+        .fetch_optional(&amp;mut *transaccion)
+        .await?;
+
+        let Some(restantes) = restantes else {
+            return Err(motivo_del_rechazo(&amp;mut transaccion, sku).await?);
+        };
+
+        anotar(&amp;mut transaccion, sku, -i64::from(unidades), "retirada").await?;
+        transaccion.commit().await?;
+
+        Ok(Existencias { sku: sku.to_string(), unidades: restantes })
+    }
+
+    pub async fn reponer(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+        let existencias = sumar(&amp;mut transaccion, sku, unidades, "reposicion").await?;
+        transaccion.commit().await?;
+
+        Ok(existencias)
+    }
+
+    pub async fn importar(
+        &amp;self,
+        lineas: &amp;[Linea],
+        al_importar_fila: impl Fn(usize, &amp;Linea),
+    ) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+
+        for (indice, linea) in lineas.iter().enumerate() {
+            sumar(&amp;mut transaccion, &amp;linea.sku, linea.unidades, "importacion").await?;
+            al_importar_fila(indice + 1, linea);
+        }
+
+        transaccion.commit().await?;
+
+        Ok(lineas.len())
+    }
+}
+
+async fn sumar(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+    unidades: u32,
+    motivo: &amp;str,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let total: Option&lt;u32&gt; = sqlx::query_scalar(
+        "UPDATE productos SET unidades = unidades + ?1 WHERE sku = ?2 RETURNING unidades",
+    )
+    .bind(unidades)
+    .bind(sku)
+    .fetch_optional(&amp;mut **transaccion)
+    .await?;
+
+    let total = total.ok_or_else(|| ErrorAlmacen::ProductoDesconocido(sku.to_string()))?;
+    anotar(transaccion, sku, i64::from(unidades), motivo).await?;
+
+    Ok(Existencias { sku: sku.to_string(), unidades: total })
+}
+
+async fn anotar(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+    cantidad: i64,
+    motivo: &amp;str,
+) -&gt; Result&lt;(), ErrorAlmacen&gt; {
+    sqlx::query("INSERT INTO movimientos (sku, cantidad, motivo) VALUES (?1, ?2, ?3)")
+        .bind(sku)
+        .bind(cantidad)
+        .bind(motivo)
+        .execute(&amp;mut **transaccion)
+        .await?;
+
+    Ok(())
+}
+
+async fn motivo_del_rechazo(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+) -&gt; Result&lt;ErrorAlmacen, ErrorAlmacen&gt; {
+    let disponibles: Option&lt;u32&gt; = sqlx::query_scalar("SELECT unidades FROM productos WHERE sku = ?1")
+        .bind(sku)
+        .fetch_optional(&amp;mut **transaccion)
+        .await?;
+
+    Ok(match disponibles {
+        Some(disponibles) =&gt; ErrorAlmacen::StockInsuficiente { disponibles },
+        None =&gt; ErrorAlmacen::ProductoDesconocido(sku.to_string()),
+    })
+}</code></pre>
+</div>
+<p>Lo que merece la pena mirar despacio:</p>
+<ul>
+<li><strong>Adiós al <code>Mutex</code>.</strong> En <a href="ta-estado.html">el estado compartido</a> el <code>Mutex</code> protegía el <code>HashMap</code>. Ahora el estado es un <code>SqlitePool</code>, que ya se puede compartir entre hilos sin envoltorio, y la consistencia la dan las transacciones de SQLite. <code>Almacen</code> sigue siendo lo que registras con <code>manage</code>.</li>
+<li><strong>Comprobar y descontar en una sola sentencia.</strong> <code>retirar</code> no lee el stock y luego lo actualiza: hace un <code>UPDATE ... WHERE sku = ?2 AND unidades &gt;= ?1 RETURNING unidades</code>. Si no devuelve fila, o el producto no existe o no hay bastante, y <code>motivo_del_rechazo</code> averigua cuál para devolver el error de siempre. Leer primero y escribir después deja un hueco en el que otra retirada simultánea lee el mismo valor.</li>
+<li><strong>El movimiento va en la misma transacción.</strong> Si anotar el movimiento falla, el <code>?</code> sale de la función, la transacción se suelta sin <code>commit</code> y se deshace sola, como ya viste en <a href="rust-serde-y-bd.html#transacciones">las transacciones de sqlx</a>. Nunca hay stock descontado sin su apunte.</li>
+<li><strong>Reponer un producto que no existe sigue fallando.</strong> <code>sumar</code> es un <code>UPDATE ... RETURNING</code>: si no devuelve fila, el SKU no existe y la respuesta es <code>ProductoDesconocido</code>, como en <a href="ta-estado.html">el estado compartido</a>.</li>
+<li><strong>La importación es todo o nada, ahora por la transacción.</strong> En la lección anterior <code>importar</code> comprobaba los SKU antes de sumar; aquí no hace falta: abre una sola transacción para todas las filas, y si la tercera tiene un SKU desconocido, el <code>?</code> sale y las dos primeras se deshacen. El aviso por fila sale a medida que se procesan, pero nada es visible para otros hasta el <code>commit</code> final.</li>
+<li><strong><code>conectar</code> separado de <code>abrir</code>.</strong> <code>abrir</code> crea el directorio y apunta al fichero; <code>conectar</code> recibe cualquier <code>SqliteConnectOptions</code>, aplica las migraciones y devuelve el almacén. Esa separación es la que usarás en <a href="ta-tests.html">los tests</a> para conectar con una base de datos en memoria.</li>
+</ul>
+<p>El error gana una variante, <code>BaseDeDatos(String)</code>, con un <code>From&lt;sqlx::Error&gt;</code> para que <code>?</code> funcione. Lleva el texto del error de sqlx hasta la interfaz. En una API web eso filtraría detalles internos a desconocidos; en una app de escritorio el usuario es dueño de la base de datos y el mensaje le ayuda a contar qué pasó.</p>
+<h2 id="arranque">
+            Abrir la base de datos al arrancar
+            <a href="#arranque" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El almacén ya no se puede crear en <code>construir</code>, porque necesita la ruta de datos y esa ruta solo existe cuando la app está montada. El sitio es el gancho <code>setup</code> del <code>Builder</code>, que recibe la <code>App</code> antes de que arranque el bucle de eventos. <code>lib.rs</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod almacen;
+mod importacion;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use almacen::{Almacen, ErrorAlmacen, Existencias};
+use importacion::ProgresoImportacion;
+
+const EVENTO_STOCK_BAJO: &amp;str = "stock-bajo";
+
+fn avisar_si_stock_bajo&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, existencias: &amp;Existencias) {
+    if !existencias.es_stock_bajo() {
+        return;
+    }
+
+    if let Err(error) = app.emit(EVENTO_STOCK_BAJO, existencias) {
+        eprintln!("no se pudo avisar del stock bajo: {error}");
+    }
+}
+
+#[tauri::command]
+async fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+    almacen.listar().await
+}
+
+#[tauri::command]
+async fn retirar_stock&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.retirar(&amp;sku, unidades).await?;
+    avisar_si_stock_bajo(&amp;app, &amp;existencias);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn reponer(
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    almacen.reponer(&amp;sku, unidades).await
+}
+
+#[tauri::command]
+async fn importar_csv(
+    contenido: String,
+    al_progresar: Channel&lt;ProgresoImportacion&gt;,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+    let lineas = importacion::leer_csv(&amp;contenido)?;
+    let _ = al_progresar.send(ProgresoImportacion::Iniciada { total: lineas.len() });
+
+    let importadas = almacen
+        .importar(&amp;lineas, |numero, linea| {
+            let _ = al_progresar.send(ProgresoImportacion::Fila { numero, sku: linea.sku.clone() });
+        })
+        .await?;
+
+    let _ = al_progresar.send(ProgresoImportacion::Terminada { importadas });
+
+    Ok(importadas)
+}
+
+fn construir&lt;R: Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder.invoke_handler(tauri::generate_handler![listar, retirar_stock, reponer, importar_csv])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    construir(tauri::Builder::default())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let directorio = app.path().app_data_dir()?;
+            let almacen = tauri::async_runtime::block_on(Almacen::abrir(&amp;directorio))?;
+            println!("Almacén abierto en {}", Almacen::ruta_en(&amp;directorio).display());
+            app.manage(almacen);
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}</code></pre>
+</div>
+<ul>
+<li><code>app.path()</code> viene del trait <code>Manager</code>, de ahí el <code>use</code>.</li>
+<li><code>setup</code> es síncrono, así que <code>tauri::async_runtime::block_on</code> espera a que la conexión y las migraciones terminen. Retrasa la aparición de la ventana lo que tarden, que con una migración pequeña es nada.</li>
+<li>Si <code>setup</code> devuelve un error, la app no llega a arrancar y el <code>expect</code> lo muestra. Es lo correcto: sin base de datos no hay almacén.</li>
+<li>Los cuatro comandos son ahora <code>async</code> y devuelven <code>Result</code>, porque todo acceso a la base de datos puede fallar. Como reciben <code>State&lt;'_, Almacen&gt;</code>, la regla de los comandos asíncronos con referencias también obliga.</li>
+<li><code>construir</code> ya no llama a <code>manage</code>: solo registra los comandos. Quien monte la app decide de dónde sale el almacén, el fichero en <code>run</code> o la memoria en los tests.</li>
+<li>El <code>println!</code> de <code>setup</code> cambia: ahora dice dónde está la base de datos, que es lo primero que querrás saber cuando algo no cuadre.</li>
+</ul>
+<p>El módulo <code>tests</code> que tenía <code>lib.rs</code> desaparece con el <code>HashMap</code>: probaba un almacén que ya no existe. Esos casos vuelven, sobre SQLite en memoria, en <a href="ta-tests.html">los tests de comandos</a>, junto con los que solo tienen sentido con base de datos.</p>
+<p><code>importacion.rs</code>, <code>index.html</code> y <code>main.js</code> no cambian: la interfaz sigue llamando a los mismos comandos con los mismos argumentos y recibe lo mismo. Es la ventaja de que la base de datos sea un detalle del core.</p>
+<h2 id="probarlo">
+            Probarlo: cerrar y volver a abrir
+            <a href="#probarlo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La prueba que importa es la del título: arrancar, retirar, cerrar y volver a arrancar. Con <code>ver.sh</code> de <a href="ta-primera-app.html">la primera app</a> y un guion nuevo, <code>retirar-ocho.xdo</code>, que solo retira 8 cafés (el <code>retirar.xdo</code> de <a href="ta-comandos.html">los comandos</a> se queda como estaba):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · retirar-ocho.xdo</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">mousemove 700 30 click 1
+key Tab Tab ctrl+a
+type 8
+key Tab Return</code></pre>
+</div>
+<p>Hay un detalle: cada <code>en_docker</code> es un contenedor nuevo, y lo que la app escribe en su directorio de datos se perdería al salir. Dentro del contenedor el usuario es <code>root</code>, así que el directorio es <code>/root/.local/share/com.tienda.almacen</code>; montando una carpeta del proyecto en <code>/root/.local/share</code>, la base de datos sobrevive entre arranques. Es el <code>en_docker</code> de siempre con un volumen más:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · dos arranques con el mismo directorio de datos</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker npm run tauri build -- --no-bundle
+mkdir -p datos
+
+con_datos() {
+  docker run --rm -v "$PWD":/app -v "$PWD/datos":/root/.local/share \
+    -v almacen-cargo:/usr/local/cargo/registry \
+    -v almacen-target:/target -e CARGO_TARGET_DIR=/target \
+    tauri-almacen "$@"
+}
+
+con_datos sh ver.sh retirar-ocho.xdo
+con_datos sh ver.sh</code></pre>
+</div>
+<p>Los dos arranques imprimen la misma línea, «Almacén abierto en /root/.local/share/com.tienda.almacen/almacen.db». En el primero, la retirada de 8 deja CAFE-1KG en 4. En la captura del segundo, el que solo abre la app sin tocar nada, la tabla sale ya con CAFE-1KG en 4, TAZA-BLANCA en 3 y TETERA-1L en 5: el stock sobrevivió al cierre. En la lección anterior ese mismo arranque habría vuelto a mostrar 12.</p>
+<p>Lo que quedó en el directorio de datos y dentro de la base de datos, consultado con el cliente <code>sqlite3</code> (que la imagen no trae: se instala en un contenedor de usar y tirar con <code>apt-get install sqlite3</code>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ~/.local/share/com.tienda.almacen y sqlite3</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">total 40
+drwxr-xr-x 1 root root    96 Dec 14 07:27 CacheStorage
+drwxr-xr-x 1 root root    96 Dec 14 07:27 WebKitCache
+-rw-r--r-- 1 root root 28672 Dec 14 07:28 almacen.db
+-rw-r--r-- 1 root root 12288 Dec 14 07:27 hsts-storage.sqlite
+drwxr-xr-x 1 root root    96 Dec 14 07:27 mediakeys
+drwxr-xr-x 1 root root    96 Dec 14 07:27 storage
+_sqlx_migrations  movimientos       productos
+1|inicial|1
+sku          unidades
+-----------  --------
+CAFE-1KG     4
+TAZA-BLANCA  3
+TETERA-1L    5
+id  sku       cantidad  motivo
+--  --------  --------  --------
+1   CAFE-1KG  -8        retirada</code></pre>
+</div>
+<p>Las dos tablas, la de migraciones con la versión 1 aplicada, el stock que quedó y el movimiento con su signo: <code>-8</code> por la retirada.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+<li><strong>Editar una migración ya aplicada.</strong> sqlx guarda la suma de comprobación de cada migración. Si cambias <code>0001_inicial.sql</code> después de que se aplicara, el siguiente arranque falla en <code>setup</code> con <code>migration 1 was previously applied but has been modified</code>, y la app no abre. Los cambios de esquema van siempre en una migración nueva.</li>
+<li><strong>Guardar la base de datos junto al ejecutable.</strong> En desarrollo funciona; instalada, la carpeta del binario no es escribible.</li>
+<li><strong>Cambiar el <code>identifier</code>.</strong> Cambia el directorio de datos, y la versión nueva arranca con el almacén vacío.</li>
+<li><strong>Olvidar <code>rerun-if-changed=migrations</code>.</strong> Una migración nueva puede no entrar en el binario hasta que otro cambio fuerce la recompilación.</li>
+<li><strong>Consultar con <code>&amp;self.pool</code> dentro de una transacción.</strong> Esa consulta va por otra conexión, fuera de la transacción, y no se deshace con ella.</li>
+</ul>
+  </div>
+</div>
+<p>La primera trampa no es teórica. Añadiendo una línea al final de <code>0001_inicial.sql</code> y arrancando sobre la base de datos de antes, esto es lo que sale:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · arrancar con la migración editada</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">
+
+thread 'main' (10) panicked at /usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-2.13.1/src/app.rs:1573:11:
+Failed to setup app: error encountered during setup hook: migration 1 was previously applied but has been modified
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit=134
+Aborted</code></pre>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+<div class="compare__col compare__col--good">
+<h4>SQLite en Rust cuando…</h4>
+<ul>
+<li>La app tiene que funcionar sin red y no perder nada al cerrarse</li>
+<li>Hay reglas que cumplir en cada escritura (stock no negativo, historial de movimientos)</li>
+<li>Los datos se sincronizarán con un servidor y necesitas transacciones donde están los datos</li>
+</ul>
+</div>
+<div class="compare__col compare__col--bad">
+<h4>Otra cosa cuando…</h4>
+<ul>
+<li>Solo guardas preferencias o unas pocas claves: el plugin <code>store</code> de <a href="ta-plugins.html">los plugins oficiales</a> es más sencillo</li>
+<li>La interfaz es toda la lógica y no hay reglas que proteger: el plugin <code>sql</code> desde JavaScript ahorra comandos</li>
+<li>Los datos no son del usuario sino de un servidor que siempre está disponible: no guardes una copia que luego tengas que reconciliar</li>
+</ul>
+</div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>app.path().app_data_dir()</code> da el directorio de datos del sistema más el <code>identifier</code>: ahí va la base de datos, nunca junto al ejecutable.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En este curso los datos los posee Rust; el plugin <code>sql</code> desde JavaScript existe, pero escribir exige <code>sql:allow-execute</code>, que vale para cualquier sentencia.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>sqlx con <code>sqlite</code> compila SQLite dentro del binario, y <code>migrate!()</code> incrusta las migraciones; <code>build.rs</code> vigila la carpeta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Comprueba y descuenta en una sola sentencia (<code>UPDATE ... WHERE unidades &gt;= ? RETURNING</code>) y anota el movimiento en la misma transacción.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La base de datos se abre en <code>setup</code>, con <code>block_on</code>, y se registra con <code>manage</code>; si falla, la app no arranca.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una migración aplicada no se edita: sqlx compara su suma de comprobación y se niega a arrancar.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-eventos-y-canales.html">
+              <small>← Anterior</small>
+              <b>Eventos y canales: cuando Rust habla primero</b>
+            </a>
+            <a href="ta-tests.html" class="next">
+              <small>Siguiente →</small>
+              <b>Tests de comandos con el runtime simulado</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

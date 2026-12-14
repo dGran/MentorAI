@@ -1371,4 +1371,60 @@ window.MENTORAI_COURSES = [
       },
     ],
   },
+  {
+    slug: "tauri",
+    title: "Tauri 2: apps de escritorio y móvil con Rust y tu web",
+    summary:
+      "Tauri 2.13 de punta a punta con una app real: el almacén de la tienda, que funciona sin conexión y sincroniza. Comandos Rust llamados desde una interfaz web sin framework, estado, eventos y SQLite local, el modelo de seguridad de capabilities y permisos, plugins oficiales, ventanas y bandeja, empaquetado y actualizaciones firmadas, el salto a Android y un plugin móvil propio en Kotlin y Swift. Con la comparativa honesta frente a Electron y Capacitor, y lo que aquí no se puede ejecutar (iOS, firmas reales, tiendas) dicho claramente.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "Qué es Tauri y la primera app",
+        summary: "Qué es, cómo se monta y el primer puente entre JavaScript y Rust.",
+        lessons: [
+          "ta-que-es-tauri",
+          "ta-primera-app",
+          "ta-comandos",
+        ],
+      },
+      {
+        title: "El backend en Rust",
+        summary: "Estado, eventos, SQLite local y tests de los comandos.",
+        lessons: [
+          "ta-estado",
+          "ta-eventos-y-canales",
+          "ta-sqlite-local",
+          "ta-tests",
+        ],
+      },
+      {
+        title: "Seguridad y sistema",
+        summary: "El modelo de capabilities, los plugins oficiales y lo propio del escritorio.",
+        lessons: [
+          "ta-capabilities",
+          "ta-plugins",
+          "ta-ventanas-y-escritorio",
+        ],
+      },
+      {
+        title: "Sin conexión y distribución",
+        summary: "La outbox que sincroniza, los paquetes por sistema y las actualizaciones firmadas.",
+        lessons: [
+          "ta-sincronizar",
+          "ta-empaquetar-y-firmar",
+          "ta-actualizador",
+        ],
+      },
+      {
+        title: "Al móvil, y elegir herramienta",
+        summary: "Android, un plugin nativo propio y la comparativa con Electron y Capacitor.",
+        lessons: [
+          "ta-android",
+          "ta-plugin-movil",
+          "ta-elegir",
+        ],
+      },
+    ],
+  },
 ];

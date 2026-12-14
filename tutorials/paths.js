@@ -172,13 +172,15 @@ window.MENTORAI_PATHS = [
   },
   {
     slug: "apps-de-escritorio-y-movil",
-    title: "Apps móviles con tecnología web",
+    title: "Apps de escritorio y móvil con tecnología web",
     summary:
-      "Lleva tu web a Android e iOS sin reescribirla: primero los tests de JavaScript que sostienen la lógica sin depender del dispositivo, y después Capacitor para empaquetarla, hablar con lo nativo, funcionar sin conexión y publicarla en las tiendas.",
+      "Lleva tu web a las tiendas y al escritorio sin reescribirla: primero los tests de JavaScript que sostienen la lógica sin depender del dispositivo, después Capacitor para Android e iOS, y por último Tauri 2 para escritorio y móvil, que pide Rust y por eso la ruta lo incluye. La última lección compara las dos con lo medido en los cursos.",
     icon: "code",
     steps: [
       { type: "course", ref: "tests-js-frontend" },
       { type: "course", ref: "capacitor" },
+      { type: "course", ref: "rust" },
+      { type: "course", ref: "tauri" },
     ],
   },
 ];

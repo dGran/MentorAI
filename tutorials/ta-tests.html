@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tests de comandos con el runtime simulado — MentorAI</title>
+    <meta name="description" content="Prueba el almacén por capas: el dominio con SQLite en memoria, los comandos por IPC con el runtime simulado de tauri::test y la interfaz con node --test y un doble de invoke. Con la trampa del origen que hace fallar en Linux el ejemplo oficial." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Tests de comandos con el runtime simulado</h1>
+        <p class="tutorial-hero__lead">
+          El almacén ya guarda datos, avisa y importa. Falta poder cambiarlo sin miedo. Aquí montas la suite entera en Docker, sin ventana: Rust para el dominio y los comandos, Node para la interfaz, y una trampa de origen que hace fallar en Linux el ejemplo de la propia documentación.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            32 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#capas">Tres capas, tres tipos de test</a></li>
+            <li><a href="#preparar">Preparar el proyecto</a></li>
+            <li><a href="#dominio">El dominio: tests de Rust normales</a></li>
+            <li><a href="#ipc">Los comandos por IPC con el runtime simulado</a></li>
+            <li><a href="#origen">La trampa del origen</a></li>
+            <li><a href="#interfaz">La interfaz con node --test y un doble de invoke</a></li>
+            <li><a href="#ejecutar">Ejecutar la suite en Docker</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="ta-sqlite-local.html">SQLite local</a>, el almacén tiene reglas que importan: no se retira más de lo que hay, cada cambio deja un movimiento, una importación es todo o nada. Los tests de dominio que tenías en <code>lib.rs</code> se fueron con el <code>HashMap</code>, y lo demás lo has comprobado mirando capturas de Xvfb. Esta lección monta la suite de nuevo, por capas, con tests que corren en segundos y sin ventana.</p>
+<h2 id="capas">
+            Tres capas, tres tipos de test
+            <a href="#capas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una app Tauri tiene una costura muy visible: el IPC entre la webview y el core. Esa costura marca dónde cortar los tests.</p>
+<div class="diagram">
+<div class="flow">
+<div class="flow__node flow__node--start">
+<span class="flow__num">1</span>
+<span><b>Dominio</b><small><code>Almacen</code> sobre SQLite en memoria. Tests de Rust normales, sin Tauri.</small></span>
+</div>
+<div class="flow__arrow" data-label="los comandos lo envuelven"></div>
+<div class="flow__node">
+<span class="flow__num">2</span>
+<span><b>Comandos por IPC</b><small>Runtime simulado de <code>tauri::test</code>: nombre del comando, JSON de entrada, JSON de salida.</small></span>
+</div>
+<div class="flow__arrow" data-label="la interfaz los llama con invoke"></div>
+<div class="flow__node flow__node--end">
+<span class="flow__num">3</span>
+<span><b>Interfaz</b><small><code>node --test</code> con un doble a mano de <code>invoke</code>. Sin webview y sin npm.</small></span>
+</div>
+</div>
+<p class="diagram__caption">Cada capa prueba lo suyo y confía en que la de abajo ya está probada.</p>
+</div>
+<p>Es el mismo reparto de <a href="rust-testing-y-produccion.html#tests-unitarios">los tests de Rust</a>, con una capa intermedia propia de Tauri: comprobar que el comando, tal como lo verá el JavaScript, recibe los argumentos con los nombres correctos y devuelve el JSON esperado, errores incluidos.</p>
+<h2 id="preparar">
+            Preparar el proyecto
+            <a href="#preparar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El runtime simulado vive en el módulo <code>tauri::test</code>, detrás de la feature <code>test</code>. Se activa solo para los tests, en <code>[dev-dependencies]</code>, para que el binario de producción no lo arrastre. <code>Cargo.toml</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · src-tauri/Cargo.toml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">[package]
+name = "almacen"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "almacen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }</code></pre>
+</div>
+<p>Los tests van en un módulo propio dentro del crate, así pueden usar lo privado (<code>construir</code>, <code>almacen</code>, <code>importacion</code>) sin hacerlo público. A <code>lib.rs</code> solo se le añaden las dos últimas líneas; aquí está completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod almacen;
+mod importacion;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use almacen::{Almacen, ErrorAlmacen, Existencias};
+use importacion::ProgresoImportacion;
+
+const EVENTO_STOCK_BAJO: &amp;str = "stock-bajo";
+
+fn avisar_si_stock_bajo&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, existencias: &amp;Existencias) {
+    if !existencias.es_stock_bajo() {
+        return;
+    }
+
+    if let Err(error) = app.emit(EVENTO_STOCK_BAJO, existencias) {
+        eprintln!("no se pudo avisar del stock bajo: {error}");
+    }
+}
+
+#[tauri::command]
+async fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+    almacen.listar().await
+}
+
+#[tauri::command]
+async fn retirar_stock&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.retirar(&amp;sku, unidades).await?;
+    avisar_si_stock_bajo(&amp;app, &amp;existencias);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn reponer(
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    almacen.reponer(&amp;sku, unidades).await
+}
+
+#[tauri::command]
+async fn importar_csv(
+    contenido: String,
+    al_progresar: Channel&lt;ProgresoImportacion&gt;,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+    let lineas = importacion::leer_csv(&amp;contenido)?;
+    let _ = al_progresar.send(ProgresoImportacion::Iniciada { total: lineas.len() });
+
+    let importadas = almacen
+        .importar(&amp;lineas, |numero, linea| {
+            let _ = al_progresar.send(ProgresoImportacion::Fila { numero, sku: linea.sku.clone() });
+        })
+        .await?;
+
+    let _ = al_progresar.send(ProgresoImportacion::Terminada { importadas });
+
+    Ok(importadas)
+}
+
+fn construir&lt;R: Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder.invoke_handler(tauri::generate_handler![listar, retirar_stock, reponer, importar_csv])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    construir(tauri::Builder::default())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let directorio = app.path().app_data_dir()?;
+            let almacen = tauri::async_runtime::block_on(Almacen::abrir(&amp;directorio))?;
+            println!("Almacén abierto en {}", Almacen::ruta_en(&amp;directorio).display());
+            app.manage(almacen);
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests;</code></pre>
+</div>
+<p>El módulo <code>tests</code> es una carpeta con tres ficheros: <code>mod.rs</code> con lo común, <code>dominio.rs</code> e <code>ipc.rs</code>. Lo común es una sola función, la que da un almacén limpio para cada test:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod dominio;
+mod ipc;
+
+use sqlx::sqlite::SqliteConnectOptions;
+
+use crate::almacen::Almacen;
+
+fn almacen_en_memoria() -&gt; Almacen {
+    let opciones: SqliteConnectOptions = "sqlite::memory:".parse().expect("la URL es válida");
+
+    tauri::async_runtime::block_on(Almacen::conectar(opciones)).expect("la base de datos arranca")
+}</code></pre>
+</div>
+<p>Aquí cobra sentido haber separado <code>conectar</code> de <code>abrir</code>: el test pasa unas opciones de memoria y recibe un almacén con las migraciones aplicadas, los tres productos de partida incluidos. Cada <code>"sqlite::memory:".parse()</code> crea una base de datos en memoria nueva, con nombre propio y caché compartida entre las conexiones de ese pool. sqlx lo hace así a propósito (lo puedes ver en su <code>options/parse.rs</code>): las conexiones del mismo almacén ven los mismos datos, y dos tests nunca comparten base de datos.</p>
+<h2 id="dominio">
+            El dominio: tests de Rust normales
+            <a href="#dominio" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/dominio.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use tauri::async_runtime::block_on;
+
+use super::almacen_en_memoria;
+use crate::almacen::{ErrorAlmacen, Existencias};
+use crate::importacion::Linea;
+
+fn existencias(sku: &amp;str, unidades: u32) -&gt; Existencias {
+    Existencias { sku: sku.into(), unidades }
+}
+
+fn linea(sku: &amp;str, unidades: u32) -&gt; Linea {
+    Linea { sku: sku.into(), unidades }
+}
+
+#[test]
+fn las_retiradas_se_acumulan() {
+    let almacen = almacen_en_memoria();
+
+    block_on(almacen.retirar("CAFE-1KG", 2)).unwrap();
+    let quedan = block_on(almacen.retirar("CAFE-1KG", 2)).unwrap();
+
+    assert_eq!(quedan, existencias("CAFE-1KG", 8));
+}
+
+#[test]
+fn retirar_de_mas_no_toca_el_stock() {
+    let almacen = almacen_en_memoria();
+
+    let error = block_on(almacen.retirar("TAZA-BLANCA", 4)).unwrap_err();
+
+    assert_eq!(error, ErrorAlmacen::StockInsuficiente { disponibles: 3 });
+    assert_eq!(
+        block_on(almacen.listar()).unwrap(),
+        vec![existencias("CAFE-1KG", 12), existencias("TAZA-BLANCA", 3), existencias("TETERA-1L", 5)]
+    );
+}
+
+#[test]
+fn reponer_un_producto_desconocido_falla() {
+    let almacen = almacen_en_memoria();
+
+    let error = block_on(almacen.reponer("TE-VERDE", 1)).unwrap_err();
+
+    assert_eq!(error, ErrorAlmacen::ProductoDesconocido("TE-VERDE".into()));
+}
+
+#[test]
+fn importar_suma_y_avisa_fila_a_fila() {
+    let almacen = almacen_en_memoria();
+    let avisos = std::sync::Mutex::new(Vec::new());
+
+    let importadas = block_on(almacen.importar(&amp;[linea("CAFE-1KG", 6), linea("TETERA-1L", 4)], |numero, linea| {
+        avisos.lock().unwrap().push((numero, linea.sku.clone()));
+    }))
+    .unwrap();
+
+    assert_eq!(importadas, 2);
+    assert_eq!(
+        avisos.into_inner().unwrap(),
+        vec![(1, "CAFE-1KG".to_string()), (2, "TETERA-1L".to_string())]
+    );
+    assert_eq!(
+        block_on(almacen.listar()).unwrap(),
+        vec![existencias("CAFE-1KG", 18), existencias("TAZA-BLANCA", 3), existencias("TETERA-1L", 9)]
+    );
+}
+
+#[test]
+fn una_importacion_que_falla_se_deshace_entera() {
+    let almacen = almacen_en_memoria();
+
+    let error = block_on(almacen.importar(&amp;[linea("CAFE-1KG", 6), linea("TE-VERDE", 2)], |_, _| {})).unwrap_err();
+
+    assert_eq!(error, ErrorAlmacen::ProductoDesconocido("TE-VERDE".into()));
+    assert_eq!(block_on(almacen.listar()).unwrap()[0], existencias("CAFE-1KG", 12));
+}</code></pre>
+</div>
+<p>Nada de Tauri aquí, salvo <code>tauri::async_runtime::block_on</code> para esperar a los métodos <code>async</code> desde un test síncrono. Podrías añadir <code>tokio</code> como dependencia de desarrollo y usar <code>#[tokio::test]</code>; <code>block_on</code> evita la dependencia y usa el mismo runtime que los comandos.</p>
+<p>Dos de ellos son los de <a href="ta-estado.html">el estado compartido</a> reescritos sobre la base de datos (<code>las_retiradas_se_acumulan</code> y <code>reponer_un_producto_desconocido_falla</code>). Los otros solo tienen sentido ahora. <code>retirar_de_mas_no_toca_el_stock</code> no se conforma con el error: comprueba que la lista sigue igual, que es lo que garantiza la condición <code>WHERE unidades &gt;= ?1</code> y lo que se rompería si alguien la cambiara por un <code>SELECT</code> seguido de un <code>UPDATE</code>. Y <code>una_importacion_que_falla_se_deshace_entera</code> fija la transacción: la primera fila suma 6 cafés, la segunda falla, y el café sigue en 12.</p>
+<h2 id="ipc">
+            Los comandos por IPC con el runtime simulado
+            <a href="#ipc" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El segundo nivel monta la app de verdad, con sus comandos, pero sobre <code>MockRuntime</code>: sin ventanas del sistema, sin WebKitGTK y sin bucle de eventos. Le mandas una petición IPC como la que mandaría la webview y miras la respuesta.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/ipc.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use std::sync::mpsc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
+use tauri::webview::InvokeRequest;
+use tauri::{App, Listener, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use super::almacen_en_memoria;
+use crate::construir;
+
+const ORIGEN_LOCAL: &amp;str = if cfg!(any(windows, target_os = "android")) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
+fn app_de_prueba() -&gt; (App&lt;MockRuntime&gt;, WebviewWindow&lt;MockRuntime&gt;) {
+    let app = construir(mock_builder())
+        .build(mock_context(noop_assets()))
+        .expect("la app de prueba arranca");
+    app.manage(almacen_en_memoria());
+    let ventana = WebviewWindowBuilder::new(&amp;app, "main", Default::default())
+        .build()
+        .expect("la ventana de prueba se crea");
+
+    (app, ventana)
+}
+
+fn invocar(ventana: &amp;WebviewWindow&lt;MockRuntime&gt;, comando: &amp;str, cuerpo: Value) -&gt; Result&lt;Value, Value&gt; {
+    get_ipc_response(
+        ventana,
+        InvokeRequest {
+            cmd: comando.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: ORIGEN_LOCAL.parse().unwrap(),
+            body: InvokeBody::Json(cuerpo),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+    .map(|respuesta| respuesta.deserialize::&lt;Value&gt;().unwrap())
+}
+
+#[test]
+fn retirar_responde_con_las_existencias() {
+    let (_app, ventana) = app_de_prueba();
+
+    let respuesta = invocar(&amp;ventana, "retirar_stock", json!({ "sku": "CAFE-1KG", "unidades": 2 }));
+
+    assert_eq!(respuesta, Ok(json!({ "sku": "CAFE-1KG", "unidades": 10 })));
+}
+
+#[test]
+fn el_error_llega_con_tipo_y_detalle() {
+    let (_app, ventana) = app_de_prueba();
+
+    let respuesta = invocar(&amp;ventana, "retirar_stock", json!({ "sku": "TAZA-BLANCA", "unidades": 4 }));
+
+    assert_eq!(
+        respuesta,
+        Err(json!({ "tipo": "StockInsuficiente", "detalle": { "disponibles": 3 } }))
+    );
+}
+
+#[test]
+fn los_argumentos_llegan_en_camel_case() {
+    let (_app, ventana) = app_de_prueba();
+
+    let respuesta = invocar(
+        &amp;ventana,
+        "importar_csv",
+        json!({ "contenido": "CAFE-1KG,1", "al_progresar": "__CHANNEL__:1" }),
+    );
+
+    assert_eq!(
+        respuesta,
+        Err(json!(
+            "invalid args `alProgresar` for command `importar_csv`: command importar_csv missing required key alProgresar"
+        ))
+    );
+}
+
+#[test]
+fn retirar_por_debajo_del_umbral_avisa() {
+    let (app, ventana) = app_de_prueba();
+    let (avisos, recibidos) = mpsc::channel();
+    app.listen("stock-bajo", move |evento| {
+        avisos.send(evento.payload().to_string()).unwrap();
+    });
+
+    invocar(&amp;ventana, "retirar_stock", json!({ "sku": "CAFE-1KG", "unidades": 8 })).unwrap();
+
+    let aviso = recibidos.recv_timeout(Duration::from_secs(1)).expect("llega el aviso");
+    assert_eq!(aviso, r#"{"sku":"CAFE-1KG","unidades":4}"#);
+}</code></pre>
+</div>
+<p>Las piezas de <code>tauri::test</code>:</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Pieza</th><th>Qué hace</th></tr>
+</thead>
+<tbody>
+<tr><td><code>mock_builder()</code></td><td>Un <code>Builder&lt;MockRuntime&gt;</code>. Por eso <code>construir</code> es genérico en <code>R: Runtime</code> desde <a href="ta-estado.html">el estado compartido</a>.</td></tr>
+<tr><td><code>mock_context(noop_assets())</code></td><td>Un contexto de prueba con configuración vacía y sin ficheros de interfaz, en lugar de <code>generate_context!()</code>.</td></tr>
+<tr><td><code>get_ipc_response</code></td><td>Entrega un <code>InvokeRequest</code> a la ventana y devuelve <code>Ok</code> con el cuerpo o <code>Err</code> con el valor del error.</td></tr>
+<tr><td><code>INVOKE_KEY</code></td><td>La clave que el runtime simulado espera en cada petición. Con otra, el core descarta el mensaje sin contestar.</td></tr>
+</tbody>
+</table>
+</div>
+<p>El almacén se registra con <code>app.manage(...)</code> después de construir la app, porque <code>App</code> también implementa <code>Manager</code>. Y cada test comprueba algo que solo se ve a este nivel:</p>
+<ul>
+<li><strong><code>el_error_llega_con_tipo_y_detalle</code></strong>: el JSON exacto que leerá el JavaScript, con el <code>#[serde(tag, content)]</code> de <a href="ta-comandos.html">los comandos</a> aplicado.</li>
+<li><strong><code>los_argumentos_llegan_en_camel_case</code></strong>: mandar <code>al_progresar</code> en vez de <code>alProgresar</code> falla, y el test fija el mensaje. Si un día alguien añade <code>rename_all = "snake_case"</code> al comando, este test lo cuenta.</li>
+<li><strong><code>retirar_por_debajo_del_umbral_avisa</code></strong>: el evento de <a href="ta-eventos-y-canales.html">eventos y canales</a>. <code>App</code> implementa <code>Listener</code>, así que Rust escucha el mismo <code>stock-bajo</code> que escucharía la interfaz, y la carga llega como el JSON serializado.</li>
+</ul>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca: el módulo es inestable</p>
+<p>La documentación del módulo <code>tauri::test</code> lo dice en su primera sección: «This module is unstable». Estos tests están escritos contra <code>tauri</code> 2.13.1; un cambio en <code>InvokeRequest</code> o en <code>get_ipc_response</code> en una versión posterior te obligará a retocar <code>invocar</code>. Por eso está en una sola función y no repetida en cada test.</p>
+  </div>
+</div>
+<h2 id="origen">
+            La trampa del origen
+            <a href="#origen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>InvokeRequest</code> lleva un campo <code>url</code>: la página desde la que, en teoría, se hace la llamada. El ejemplo de la cabecera del módulo <code>tauri::test</code>, el que monta una llamada con <code>get_ipc_response</code>, usa <code>http://tauri.localhost</code>. Copiado tal cual en Linux, los tests del comando fallan así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test con url: "http://tauri.localhost" en Linux</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">---- tests::ipc::retirar_responde_con_las_existencias stdout ----
+
+assertion `left == right` failed
+  left: Err(String("retirar_stock not allowed. Plugin not found"))
+ right: Ok(Object {"sku": String("CAFE-1KG"), "unidades": Number(10)})
+test result: FAILED. 7 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s</code></pre>
+</div>
+<p>«Plugin not found» despista, porque no hay ningún plugin implicado. La explicación está en cómo sirve Tauri la interfaz. El origen de la app depende del sistema: <code>http://tauri.localhost</code> en Windows y Android, <code>tauri://localhost</code> en Linux, macOS e iOS. Antes de ejecutar un comando, el core mira si la petición viene de ese origen local. Si no, la trata como contenido remoto, y el contenido remoto pasa por el ACL de permisos aunque el comando sea tuyo. Ninguna capability da permiso a un origen remoto, así que el comando se rechaza.</p>
+<p>En Linux, <code>http://tauri.localhost</code> es un origen remoto. Por eso el test usa una constante que depende del sistema en el que corre:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/tests/ipc.rs (extracto)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">const ORIGEN_LOCAL: &amp;str = if cfg!(any(windows, target_os = "android")) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};</code></pre>
+</div>
+<p>Curiosamente, los ejemplos de la documentación de las propias funciones, <code>assert_ipc_response</code> y <code>get_ipc_response</code>, ya hacen esta distinción con <code>cfg!</code>; el de la cabecera del módulo fija <code>http://tauri.localhost</code> y solo menciona la alternativa en un comentario («alternatively use "tauri://localhost"»). Y la trampa tiene una lectura buena: demuestra que una página remota cargada en tu webview no puede llamar a tus comandos sin una capability que lo permita. Lo verás de frente en <a href="ta-capabilities.html">capabilities y permisos</a>.</p>
+<h2 id="interfaz">
+            La interfaz con node --test y un doble de invoke
+            <a href="#interfaz" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La vía oficial para probar el frontend es <code>mockIPC</code>, de <code>@tauri-apps/api/mocks</code>: intercepta las llamadas IPC dentro de un entorno con DOM simulado. Pide npm, Vitest, jsdom y un polyfill de <code>crypto</code>, justo lo que la plantilla vanilla evita. Para un frontend sin build como este hay un camino más corto, el del curso de <a href="tj-dobles-a-mano.html">dobles a mano</a>: separar lo que decide de lo que pinta, y sustituir <code>invoke</code> por una función que apunta lo que recibe.</p>
+<p>Lo que decide sale a <code>acciones.js</code>: <code>describirError</code>, que ya existía desde <a href="ta-comandos.html">los comandos</a>, y las dos acciones. Cada acción recibe <code>invoke</code> como argumento en lugar de cogerlo de <code>window.__TAURI__</code>, y devuelve lo que la interfaz tiene que hacer: el texto y si salió bien, porque la tabla solo se repinta tras un movimiento correcto, como hasta ahora.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/acciones.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">export function describirError(error) {
+  if (error.tipo === "StockInsuficiente") {
+    return `Solo quedan ${error.detalle.disponibles} unidades`;
+  }
+
+  if (error.tipo === "ProductoDesconocido") {
+    return `No existe el producto ${error.detalle}`;
+  }
+
+  if (error.tipo === "FilaInvalida") {
+    return `No se entiende la fila ${error.detalle.numero} del CSV`;
+  }
+
+  return `Error inesperado: ${error}`;
+}
+
+export async function moverStock(invoke, { comando, sku, unidades }) {
+  try {
+    const existencias = await invoke(comando, { sku, unidades: Number(unidades) });
+    return { hecho: true, texto: `Quedan ${existencias.unidades} de ${existencias.sku}` };
+  } catch (error) {
+    return { hecho: false, texto: describirError(error) };
+  }
+}
+
+export async function importar(invoke, contenido, alProgresar) {
+  try {
+    const importadas = await invoke("importar_csv", { contenido, alProgresar });
+    return { hecho: true, texto: `Importadas ${importadas} filas` };
+  } catch (error) {
+    return { hecho: false, texto: describirError(error) };
+  }
+}</code></pre>
+</div>
+<p><code>main.js</code> se queda con lo que toca el DOM y la API global, y le pasa el <code>invoke</code> real a las acciones:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/main.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { importar, moverStock } from "./acciones.js";
+
+const { invoke, Channel } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+
+const formulario = document.querySelector("#movimiento");
+const importacion = document.querySelector("#importacion");
+const resultado = document.querySelector("#resultado");
+const inventario = document.querySelector("#inventario");
+const progreso = document.querySelector("#progreso");
+const aviso = document.querySelector("#aviso");
+
+function filaDe(existencias) {
+  const fila = document.createElement("tr");
+  const sku = document.createElement("td");
+  const unidades = document.createElement("td");
+
+  sku.textContent = existencias.sku;
+  unidades.textContent = existencias.unidades;
+  fila.append(sku, unidades);
+
+  return fila;
+}
+
+async function pintarInventario() {
+  const existencias = await invoke("listar");
+  inventario.replaceChildren(...existencias.map(filaDe));
+}
+
+async function mostrar({ hecho, texto }) {
+  resultado.textContent = texto;
+
+  if (hecho) {
+    await pintarInventario();
+  }
+}
+
+function mostrarProgreso(mensaje) {
+  if (mensaje.evento === "iniciada") {
+    progreso.max = mensaje.datos.total;
+    progreso.value = 0;
+    return;
+  }
+
+  if (mensaje.evento === "fila") {
+    progreso.value = mensaje.datos.numero;
+  }
+}
+
+formulario.addEventListener("submit", async (evento) =&gt; {
+  evento.preventDefault();
+
+  await mostrar(
+    await moverStock(invoke, {
+      comando: evento.submitter.value,
+      sku: formulario.querySelector("#sku").value,
+      unidades: formulario.querySelector("#unidades").value,
+    }),
+  );
+});
+
+importacion.addEventListener("submit", async (evento) =&gt; {
+  evento.preventDefault();
+
+  const alProgresar = new Channel();
+  alProgresar.onmessage = mostrarProgreso;
+
+  await mostrar(await importar(invoke, importacion.querySelector("#csv").value, alProgresar));
+});
+
+await listen("stock-bajo", (evento) =&gt; {
+  const { sku, unidades } = evento.payload;
+  aviso.textContent = `Stock bajo: quedan ${unidades} de ${sku}`;
+});
+
+pintarInventario();</code></pre>
+</div>
+<p>Y el test, con un doble de <code>invoke</code> que apunta cada llamada y falla alto si recibe un comando que no tiene en su tabla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/acciones.test.mjs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { describirError, importar, moverStock } from "../src/acciones.js";
+
+function invokeFalso(respuestas) {
+  const llamadas = [];
+  const invoke = async (comando, argumentos) =&gt; {
+    llamadas.push({ comando, argumentos });
+    const responder = respuestas[comando];
+
+    if (!responder) {
+      throw new Error(`invoke sin respuesta para ${comando}`);
+    }
+
+    return responder(argumentos);
+  };
+
+  return Object.assign(invoke, { llamadas });
+}
+
+test("mover stock manda las unidades como número", async () =&gt; {
+  const invoke = invokeFalso({ retirar_stock: () =&gt; ({ sku: "CAFE-1KG", unidades: 10 }) });
+
+  const respuesta = await moverStock(invoke, { comando: "retirar_stock", sku: "CAFE-1KG", unidades: "2" });
+
+  assert.deepEqual(respuesta, { hecho: true, texto: "Quedan 10 de CAFE-1KG" });
+  assert.deepEqual(invoke.llamadas, [
+    { comando: "retirar_stock", argumentos: { sku: "CAFE-1KG", unidades: 2 } },
+  ]);
+});
+
+test("un error de dominio se cuenta con su detalle", async () =&gt; {
+  const invoke = invokeFalso({
+    retirar_stock: () =&gt; {
+      throw { tipo: "StockInsuficiente", detalle: { disponibles: 3 } };
+    },
+  });
+
+  const respuesta = await moverStock(invoke, { comando: "retirar_stock", sku: "TAZA-BLANCA", unidades: "4" });
+
+  assert.deepEqual(respuesta, { hecho: false, texto: "Solo quedan 3 unidades" });
+});
+
+test("importar pasa el canal con la clave en camelCase", async () =&gt; {
+  const invoke = invokeFalso({ importar_csv: () =&gt; 3 });
+  const canal = { id: 7 };
+
+  const respuesta = await importar(invoke, "sku,unidades\nCAFE-1KG,6", canal);
+
+  assert.deepEqual(respuesta, { hecho: true, texto: "Importadas 3 filas" });
+  assert.equal(invoke.llamadas[0].argumentos.alProgresar, canal);
+});
+
+test("un rechazo que llega como texto se enseña tal cual", () =&gt; {
+  const rechazo = "retirar_stock not allowed. Plugin not found";
+
+  assert.equal(describirError(rechazo), `Error inesperado: ${rechazo}`);
+});</code></pre>
+</div>
+<p>El último test no es de relleno. Un rechazo de permisos no llega como <code>{ tipo, detalle }</code>, sino como un texto. Si <code>describirError</code> no tuviera su última línea, ese rechazo se mostraría como un mensaje vacío o con un <code>undefined</code> dentro. La rama existe desde <a href="ta-comandos.html">los comandos</a>; el test la fija para que nadie la quite por parecer inútil. El mensaje exacto de un rechazo lo verás en <a href="ta-capabilities.html">la próxima lección</a>.</p>
+<p>Lo que queda en <code>main.js</code> (pintar la lista, mover la barra) se puede probar también sin navegador con el <a href="tj-dom-minimo.html">DOM mínimo</a> del curso de tests de frontend. Para tres funciones de pintado, aquí no compensa.</p>
+<h2 id="ejecutar">
+            Ejecutar la suite en Docker
+            <a href="#ejecutar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tests de Rust corren con <code>cargo test</code> en el contenedor del curso, desde <code>src-tauri</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · los tests de Rust</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker sh -c "cd src-tauri &amp;&amp; cargo test"</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">     Running unittests src/lib.rs
+
+running 11 tests
+test importacion::tests::lee_las_filas_y_salta_la_cabecera ... ok
+test importacion::tests::senala_la_fila_que_no_se_entiende ... ok
+test tests::dominio::reponer_un_producto_desconocido_falla ... ok
+test tests::ipc::los_argumentos_llegan_en_camel_case ... ok
+test tests::dominio::una_importacion_que_falla_se_deshace_entera ... ok
+test tests::dominio::importar_suma_y_avisa_fila_a_fila ... ok
+test tests::dominio::retirar_de_mas_no_toca_el_stock ... ok
+test tests::ipc::retirar_responde_con_las_existencias ... ok
+test tests::ipc::el_error_llega_con_tipo_y_detalle ... ok
+test tests::ipc::retirar_por_debajo_del_umbral_avisa ... ok
+test tests::dominio::las_retiradas_se_acumulan ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s</code></pre>
+</div>
+<p>Y los de la interfaz, con el Node 22 que ya trae la imagen, desde la raíz del proyecto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · desde la raíz del proyecto</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker node --test</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · node --test</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ok 1 - mover stock manda las unidades como número
+ok 2 - un error de dominio se cuenta con su detalle
+ok 3 - importar pasa el canal con la clave en camelCase
+ok 4 - un rechazo que llega como texto se enseña tal cual
+# tests 4
+# pass 4
+# fail 0</code></pre>
+</div>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.5.5 1 1.5 1 2h6c0-.5.5-1.5 1-2a7 7 0 0 0-4-12z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que no prueba ninguna de las tres capas</p>
+<p>Que la webview real (WebKitGTK aquí, WebView2 en Windows, WKWebView en macOS) carga la página, que el <code>&lt;script type="module"&gt;</code> encuentra <code>acciones.js</code> y que el canal mueve la barra. Eso es terreno de los tests de extremo a extremo con WebDriver. Tauri los soporta con el servicio de WebdriverIO en Windows, Linux y macOS; a pelo, con <code>tauri-driver</code>, solo en Windows y Linux, porque en macOS no hay herramienta de WebDriver para WKWebView. Son lentos y frágiles: pocos, para los caminos principales, y el resto en las tres capas de arriba.</p>
+  </div>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+<li><strong>Copiar <code>http://tauri.localhost</code> del ejemplo.</strong> En Linux y macOS es un origen remoto, y el comando se rechaza con «Plugin not found». Usa la constante con <code>cfg!</code>.</li>
+<li><strong>Poner otra clave en <code>invoke_key</code>.</strong> El core descarta la petición sin contestar, escribe <code>__TAURI_INVOKE_KEY__ expected … but received …</code> en la salida de error y <code>get_ipc_response</code> falla con «Failed to receive result from command», que no dice nada del motivo.</li>
+<li><strong>Comandos que no son genéricos.</strong> Un comando que recibe <code>AppHandle</code> sin <code>&lt;R&gt;</code> está atado al runtime real y no compila con <code>mock_builder()</code>.</li>
+<li><strong>Compartir una base de datos entre tests.</strong> El orden de ejecución no está garantizado y corren en paralelo. Cada test pide su <code>almacen_en_memoria()</code>.</li>
+<li><strong>Dar por probado el ACL.</strong> <code>mock_context</code> no trae tus capabilities: estos tests pasan aunque la ventana no tenga permiso para el comando. La próxima lección lo arregla.</li>
+</ul>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+<div class="compare__col compare__col--good">
+<h4>Cada capa, para lo suyo</h4>
+<ul>
+<li>Dominio: todas las reglas de negocio y sus casos raros. Es la capa más barata y donde va la mayoría de los tests</li>
+<li>IPC: uno o dos tests por comando, para el contrato con el JavaScript: nombres de argumentos, forma del JSON, errores y eventos</li>
+<li>Interfaz: las decisiones del frontend (qué comando, con qué tipos, qué texto) con un doble de <code>invoke</code></li>
+</ul>
+</div>
+<div class="compare__col compare__col--bad">
+<h4>Evita…</h4>
+<ul>
+<li>Probar reglas de negocio a través del IPC: es más lento de escribir y el fallo dice menos</li>
+<li>Reproducir el SQL en los tests de la interfaz: el doble devuelve respuestas, no simula el almacén</li>
+<li>Confiar en WebDriver para todo: en macOS ni siquiera tiene cliente directo</li>
+</ul>
+</div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Corta los tests por la costura del IPC: dominio con tests normales, comandos con el runtime simulado e interfaz con <code>node --test</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>tauri::test</code> se activa con la feature <code>test</code> en <code>[dev-dependencies]</code>; <code>mock_builder</code>, <code>mock_context</code> y <code>get_ipc_response</code> prueban un comando por su nombre y su JSON.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El origen local es <code>tauri://localhost</code> en Linux, macOS e iOS y <code>http://tauri.localhost</code> en Windows y Android; con el equivocado, el comando se rechaza.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>"sqlite::memory:"</code> da a cada test una base de datos propia con las migraciones aplicadas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En el frontend sin build, saca las decisiones a funciones que reciben <code>invoke</code> y pruébalas con un doble a mano; <code>mockIPC</code> es la vía oficial si ya usas Vitest.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El módulo <code>tauri::test</code> es inestable: concentra su uso en una función de apoyo.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-sqlite-local.html">
+              <small>← Anterior</small>
+              <b>Datos locales con SQLite: que el almacén sobreviva al cierre</b>
+            </a>
+            <a href="ta-capabilities.html" class="next">
+              <small>Siguiente →</small>
+              <b>Capabilities, permisos y ACL: qué puede pedir cada ventana</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -8,12 +8,12 @@ const vm = require("node:vm");
 
 const { textoDelCuerpo } = require("../generar-indice.js");
 const { searchIn } = require("./buscador-sitio.js");
+const { MAXIMUM_RESULTS_FOR_COPY } = require("./buscador-consultas.js");
 
 const ROOT = path.join(__dirname, "..", "..");
 const DATA_IN_PAGE_ORDER = ["tutorials/manifest.js", "tutorials/courses.js", "tutorials/paths.js", "tutorials/search-index.js"];
 const MODULES_IN_PAGE_ORDER = ["ui-text.js", "search.js", "search-engine.js"].map((file) => `assets/js/modules/${file}`);
 
-const MAXIMUM_RESULTS_FOR_COPY = 50;
 const MAXIMUM_RESULTS_FOR_SUMMARY = 100;
 const LEFT_ARROW = "←";
 

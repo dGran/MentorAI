@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Funcionar sin red y sincronizar: la outbox en el escritorio — MentorAI</title>
+    <meta name="description" content="El almacén deja de depender de la red. Cada movimiento se guarda en SQLite junto a su entrada en una outbox, en la misma transacción, y una tarea de Tokio la vacía hacia la API de la tienda con clave de idempotencia, reintentos con espera creciente y el estado de la conexión a la vista." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Funcionar sin red y sincronizar: la outbox en el escritorio</h1>
+        <p class="tutorial-hero__lead">
+          En la trastienda la wifi se cae, y el inventario no puede esperar a que vuelva. La solución no es reintentar la petición en el botón: es guardar primero, en local, lo que hay que contar, y que otra pieza se encargue de contarlo cuando se pueda. Exactamente una vez a ojos de la tienda, aunque por el cable viaje dos.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            37 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#problema">El problema: dos escrituras que no pueden ir juntas</a></li>
+            <li><a href="#outbox">La outbox, en la misma transacción</a></li>
+            <li><a href="#sincronizador">El sincronizador: una tarea que no se rinde</a></li>
+            <li><a href="#api">La API de la tienda, entera</a></li>
+            <li><a href="#interfaz">Montarlo en la app</a></li>
+            <li><a href="#probar">Probarlo: los tests y un corte de red de verdad</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Desde <a href="ta-ventanas-y-escritorio.html">ventanas y bandeja</a>, el almacén tiene un «Sincronizar ahora» que todavía no hace nada. Ya guarda todo en <a href="ta-sqlite-local.html">SQLite local</a>, así que sin red sigue funcionando. Lo que no hace es contárselo a nadie: la API central de la tienda no se entera de que se han retirado doce cafés. En esta lección el almacén aprende a sincronizar sin perder ni duplicar movimientos, y lo comprobamos cortando la red del contenedor a mitad de la prueba.</p>
+
+<h2 id="problema">
+            El problema: dos escrituras que no pueden ir juntas
+            <a href="#problema" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La versión ingenua de «sincronizar» es añadir una petición HTTP al comando: retiras stock en SQLite y, acto seguido, haces <code>POST /movimientos</code>. Tiene tres finales posibles y dos son malos:</p>
+<ul>
+  <li><strong>SQLite sí, la API no</strong> (no hay red): el movimiento existe en local y la tienda nunca lo sabrá, salvo que guardes en algún sitio que falta enviarlo.</li>
+  <li><strong>La API sí, SQLite no</strong> (la app se cierra entre las dos): la tienda cuenta una retirada que el almacén no tiene.</li>
+  <li><strong>Las dos sí</strong>: el caso feliz, que es el que no necesita diseño.</li>
+</ul>
+<p>Es la <a href="sd-outbox.html#doble-escritura">doble escritura</a> de siempre, con un detalle que la empeora: en un servidor, la red hacia el broker falla de vez en cuando; en una trastienda, está caída a menudo y durante horas. No es un caso raro que reintentar: es el modo normal de trabajo.</p>
+<p>La salida es la misma que en un servidor, el <a href="sd-outbox.html">patrón outbox</a>: en la transacción local que guarda el movimiento escribes también «esto hay que enviarlo». Una pieza aparte lee esa tabla y la vacía hacia fuera. La transacción garantiza que no existe un movimiento sin su entrada pendiente ni al revés; el envío, que antes o después llega.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Comando <code>retirar_stock</code></b><small>una transacción: <code>productos</code>, <code>movimientos</code> y <code>outbox</code></small></span>
+    </div>
+    <div class="flow__arrow" data-label="commit"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Sincronizador (tarea de Tokio)</b><small>lee las pendientes en orden, cada pocos segundos o cuando le avisan</small></span>
+    </div>
+    <div class="flow__arrow" data-label="POST con Idempotency-Key"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>API de la tienda</b><small>aplica la clave una vez; si la repite, responde OK sin contarla</small></span>
+    </div>
+    <div class="flow__arrow" data-label="2xx"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>Marcar como enviada</b><small>si falla, la entrada sigue pendiente y se reintenta con espera creciente</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El comando no habla con la red. La red solo la toca el sincronizador.</p>
+</div>
+
+<h2 id="outbox">
+            La outbox, en la misma transacción
+            <a href="#outbox" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una migración nueva crea la tabla. Cada fila es un movimiento por enviar, con su clave de idempotencia ya generada:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">sql · src-tauri/migrations/0002_outbox.sql</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="sql">CREATE TABLE outbox (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    clave TEXT NOT NULL UNIQUE,
+    sku TEXT NOT NULL,
+    cantidad INTEGER NOT NULL,
+    motivo TEXT NOT NULL,
+    intentos INTEGER NOT NULL DEFAULT 0,
+    enviado_en TEXT
+);
+
+CREATE INDEX outbox_pendientes ON outbox (id) WHERE enviado_en IS NULL;</code></pre>
+          </div>
+<p>La clave se genera <strong>al escribir</strong>, no al enviar. Es lo que hace que un reenvío sea reconocible: si el primer <code>POST</code> llegó pero la respuesta se perdió, el segundo lleva la misma clave y la API sabe que es el mismo movimiento. Si la generaras al enviar, cada intento sería un movimiento distinto.</p>
+<p>El índice parcial (<code>WHERE enviado_en IS NULL</code>) solo contiene las pendientes, así que la consulta del sincronizador no recorre el histórico de todo lo que ya se envió.</p>
+<p>En <code>almacen.rs</code>, la función <code>anotar</code>, que ya escribía la fila de <code>movimientos</code> dentro de la transacción de cada retirada, reposición o importación, gana un segundo <code>INSERT</code> en la outbox. Como las tres operaciones pasan por ella, ninguna se queda sin sincronizar. Además, <code>Almacen</code> pasa a ser <code>Clone</code> y aparecen las consultas que necesita el sincronizador. Este es el fichero entero:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/almacen.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use std::error::Error;
+use std::path::{Path, PathBuf};
+
+use serde::Serialize;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
+use sqlx::{Sqlite, Transaction};
+use uuid::Uuid;
+
+use crate::importacion::Linea;
+
+const FICHERO_DE_DATOS: &amp;str = "almacen.db";
+
+#[derive(Debug, Clone, Serialize, PartialEq, sqlx::FromRow)]
+pub struct Existencias {
+    pub sku: String,
+    pub unidades: u32,
+}
+
+impl Existencias {
+    pub fn por_debajo_de(&amp;self, umbral: u32) -&gt; bool {
+        self.unidades &lt; umbral
+    }
+}
+
+#[derive(Debug, PartialEq, sqlx::FromRow)]
+pub struct Pendiente {
+    pub id: i64,
+    pub clave: String,
+    pub sku: String,
+    pub cantidad: i64,
+    pub motivo: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(tag = "tipo", content = "detalle")]
+pub enum ErrorAlmacen {
+    ProductoDesconocido(String),
+    StockInsuficiente { disponibles: u32 },
+    FilaInvalida { numero: usize },
+    BaseDeDatos(String),
+}
+
+impl From&lt;sqlx::Error&gt; for ErrorAlmacen {
+    fn from(error: sqlx::Error) -&gt; Self {
+        Self::BaseDeDatos(error.to_string())
+    }
+}
+
+#[derive(Clone)]
+pub struct Almacen {
+    pool: SqlitePool,
+}
+
+impl Almacen {
+    pub fn ruta_en(directorio: &amp;Path) -&gt; PathBuf {
+        directorio.join(FICHERO_DE_DATOS)
+    }
+
+    pub async fn abrir(directorio: &amp;Path) -&gt; Result&lt;Self, Box&lt;dyn Error&gt;&gt; {
+        std::fs::create_dir_all(directorio)?;
+        let opciones = SqliteConnectOptions::new()
+            .filename(Self::ruta_en(directorio))
+            .create_if_missing(true);
+
+        Self::conectar(opciones).await
+    }
+
+    pub async fn conectar(opciones: SqliteConnectOptions) -&gt; Result&lt;Self, Box&lt;dyn Error&gt;&gt; {
+        let pool = SqlitePoolOptions::new().connect_with(opciones).await?;
+        sqlx::migrate!().run(&amp;pool).await?;
+
+        Ok(Self { pool })
+    }
+
+    pub async fn listar(&amp;self) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+        let existencias = sqlx::query_as("SELECT sku, unidades FROM productos ORDER BY sku")
+            .fetch_all(&amp;self.pool)
+            .await?;
+
+        Ok(existencias)
+    }
+
+    pub async fn retirar(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+        let restantes: Option&lt;u32&gt; = sqlx::query_scalar(
+            "UPDATE productos SET unidades = unidades - ?1 \
+             WHERE sku = ?2 AND unidades &gt;= ?1 RETURNING unidades",
+        )
+        .bind(unidades)
+        .bind(sku)
+        .fetch_optional(&amp;mut *transaccion)
+        .await?;
+
+        let Some(restantes) = restantes else {
+            return Err(motivo_del_rechazo(&amp;mut transaccion, sku).await?);
+        };
+
+        anotar(&amp;mut transaccion, sku, -i64::from(unidades), "retirada").await?;
+        transaccion.commit().await?;
+
+        Ok(Existencias { sku: sku.to_string(), unidades: restantes })
+    }
+
+    pub async fn reponer(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+        let existencias = sumar(&amp;mut transaccion, sku, unidades, "reposicion").await?;
+        transaccion.commit().await?;
+
+        Ok(existencias)
+    }
+
+    pub async fn pendientes(&amp;self) -&gt; Result&lt;Vec&lt;Pendiente&gt;, ErrorAlmacen&gt; {
+        let pendientes = sqlx::query_as(
+            "SELECT id, clave, sku, cantidad, motivo FROM outbox \
+             WHERE enviado_en IS NULL ORDER BY id",
+        )
+        .fetch_all(&amp;self.pool)
+        .await?;
+
+        Ok(pendientes)
+    }
+
+    pub async fn contar_pendientes(&amp;self) -&gt; Result&lt;i64, ErrorAlmacen&gt; {
+        let pendientes = sqlx::query_scalar("SELECT COUNT(*) FROM outbox WHERE enviado_en IS NULL")
+            .fetch_one(&amp;self.pool)
+            .await?;
+
+        Ok(pendientes)
+    }
+
+    pub async fn marcar_enviado(&amp;self, id: i64) -&gt; Result&lt;(), ErrorAlmacen&gt; {
+        sqlx::query("UPDATE outbox SET enviado_en = datetime('now') WHERE id = ?1")
+            .bind(id)
+            .execute(&amp;self.pool)
+            .await?;
+
+        Ok(())
+    }
+
+    pub async fn anotar_intento(&amp;self, id: i64) -&gt; Result&lt;(), ErrorAlmacen&gt; {
+        sqlx::query("UPDATE outbox SET intentos = intentos + 1 WHERE id = ?1")
+            .bind(id)
+            .execute(&amp;self.pool)
+            .await?;
+
+        Ok(())
+    }
+
+    pub async fn importar(
+        &amp;self,
+        lineas: &amp;[Linea],
+        al_importar_fila: impl Fn(usize, &amp;Linea),
+    ) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+        let mut transaccion = self.pool.begin().await?;
+
+        for (indice, linea) in lineas.iter().enumerate() {
+            sumar(&amp;mut transaccion, &amp;linea.sku, linea.unidades, "importacion").await?;
+            al_importar_fila(indice + 1, linea);
+        }
+
+        transaccion.commit().await?;
+
+        Ok(lineas.len())
+    }
+}
+
+async fn sumar(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+    unidades: u32,
+    motivo: &amp;str,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let total: Option&lt;u32&gt; = sqlx::query_scalar(
+        "UPDATE productos SET unidades = unidades + ?1 WHERE sku = ?2 RETURNING unidades",
+    )
+    .bind(unidades)
+    .bind(sku)
+    .fetch_optional(&amp;mut **transaccion)
+    .await?;
+
+    let total = total.ok_or_else(|| ErrorAlmacen::ProductoDesconocido(sku.to_string()))?;
+    anotar(transaccion, sku, i64::from(unidades), motivo).await?;
+
+    Ok(Existencias { sku: sku.to_string(), unidades: total })
+}
+
+async fn anotar(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+    cantidad: i64,
+    motivo: &amp;str,
+) -&gt; Result&lt;(), ErrorAlmacen&gt; {
+    sqlx::query("INSERT INTO movimientos (sku, cantidad, motivo) VALUES (?1, ?2, ?3)")
+        .bind(sku)
+        .bind(cantidad)
+        .bind(motivo)
+        .execute(&amp;mut **transaccion)
+        .await?;
+    sqlx::query("INSERT INTO outbox (clave, sku, cantidad, motivo) VALUES (?1, ?2, ?3, ?4)")
+        .bind(Uuid::new_v4().to_string())
+        .bind(sku)
+        .bind(cantidad)
+        .bind(motivo)
+        .execute(&amp;mut **transaccion)
+        .await?;
+
+    Ok(())
+}
+
+async fn motivo_del_rechazo(
+    transaccion: &amp;mut Transaction&lt;'_, Sqlite&gt;,
+    sku: &amp;str,
+) -&gt; Result&lt;ErrorAlmacen, ErrorAlmacen&gt; {
+    let disponibles: Option&lt;u32&gt; = sqlx::query_scalar("SELECT unidades FROM productos WHERE sku = ?1")
+        .bind(sku)
+        .fetch_optional(&amp;mut **transaccion)
+        .await?;
+
+    Ok(match disponibles {
+        Some(disponibles) =&gt; ErrorAlmacen::StockInsuficiente { disponibles },
+        None =&gt; ErrorAlmacen::ProductoDesconocido(sku.to_string()),
+    })
+}</code></pre>
+          </div>
+<p>Fíjate en lo que <em>no</em> cambia: los comandos. <code>retirar_stock</code> sigue llamando a <code>almacen.retirar</code> y responde en cuanto SQLite confirma. La interfaz nunca espera a la red. Y una retirada rechazada por falta de stock sale antes de llegar a <code>anotar</code>: no deja ni movimiento ni entrada en la outbox.</p>
+
+<h2 id="sincronizador">
+            El sincronizador: una tarea que no se rinde
+            <a href="#sincronizador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Es una tarea de Tokio lanzada al arrancar con <code>tauri::async_runtime::spawn</code> (el runtime que Tauri ya trae; si necesitas repasar <code>spawn</code>, está en <a href="rust-async-tokio.html#spawn">async con Tokio</a>). Da vueltas para siempre: vacía la outbox, emite el estado a la interfaz y espera. Este es el módulo entero:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/sincronizar.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use std::sync::Arc;
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Runtime};
+use tokio::sync::Notify;
+
+use crate::almacen::{Almacen, ErrorAlmacen, Pendiente};
+
+pub const EVENTO_ESTADO: &amp;str = "estado-sincronizacion";
+const VARIABLE_URL: &amp;str = "ALMACEN_API_URL";
+const URL_POR_DEFECTO: &amp;str = "http://localhost:3000";
+const CABECERA_IDEMPOTENCIA: &amp;str = "Idempotency-Key";
+const TIEMPO_MAXIMO_PETICION: Duration = Duration::from_secs(5);
+const INTERVALO_EN_LINEA: Duration = Duration::from_secs(5);
+const ESPERA_INICIAL: Duration = Duration::from_secs(1);
+const ESPERA_MAXIMA: Duration = Duration::from_secs(60);
+
+#[derive(Debug, PartialEq)]
+pub enum Fallo {
+    Red(String),
+    Respuesta(u16),
+    Local(ErrorAlmacen),
+}
+
+impl From&lt;ErrorAlmacen&gt; for Fallo {
+    fn from(error: ErrorAlmacen) -&gt; Self {
+        Self::Local(error)
+    }
+}
+
+pub trait Api {
+    fn enviar(&amp;self, pendiente: &amp;Pendiente) -&gt; impl Future&lt;Output = Result&lt;(), Fallo&gt;&gt; + Send;
+}
+
+pub struct ApiHttp {
+    cliente: reqwest::Client,
+    url: String,
+}
+
+#[derive(Serialize)]
+struct CuerpoMovimiento&lt;'a&gt; {
+    sku: &amp;'a str,
+    cantidad: i64,
+    motivo: &amp;'a str,
+}
+
+impl ApiHttp {
+    pub fn desde_entorno() -&gt; Result&lt;Self, reqwest::Error&gt; {
+        let base = std::env::var(VARIABLE_URL).unwrap_or_else(|_| URL_POR_DEFECTO.to_string());
+        let cliente = reqwest::Client::builder().timeout(TIEMPO_MAXIMO_PETICION).build()?;
+
+        Ok(Self { cliente, url: format!("{base}/movimientos") })
+    }
+}
+
+impl Api for ApiHttp {
+    async fn enviar(&amp;self, pendiente: &amp;Pendiente) -&gt; Result&lt;(), Fallo&gt; {
+        let respuesta = self
+            .cliente
+            .post(&amp;self.url)
+            .header(CABECERA_IDEMPOTENCIA, &amp;pendiente.clave)
+            .json(&amp;CuerpoMovimiento {
+                sku: &amp;pendiente.sku,
+                cantidad: pendiente.cantidad,
+                motivo: &amp;pendiente.motivo,
+            })
+            .send()
+            .await
+            .map_err(|error| Fallo::Red(error.to_string()))?;
+
+        if !respuesta.status().is_success() {
+            return Err(Fallo::Respuesta(respuesta.status().as_u16()));
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EstadoSincronizacion {
+    pub en_linea: bool,
+    pub pendientes: i64,
+    pub reintento_en_segundos: Option&lt;u64&gt;,
+}
+
+pub async fn vaciar_outbox(almacen: &amp;Almacen, api: &amp;impl Api) -&gt; Result&lt;usize, Fallo&gt; {
+    let pendientes = almacen.pendientes().await?;
+
+    for pendiente in &amp;pendientes {
+        if let Err(fallo) = api.enviar(pendiente).await {
+            almacen.anotar_intento(pendiente.id).await?;
+            return Err(fallo);
+        }
+
+        almacen.marcar_enviado(pendiente.id).await?;
+    }
+
+    Ok(pendientes.len())
+}
+
+pub fn arrancar&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, almacen: Almacen) -&gt; Result&lt;(), reqwest::Error&gt; {
+    let api = ApiHttp::desde_entorno()?;
+    let despertador = Arc::new(Notify::new());
+
+    #[cfg(desktop)]
+    {
+        use tauri::Listener;
+
+        let despertador = Arc::clone(&amp;despertador);
+        app.listen(crate::escritorio::EVENTO_SINCRONIZAR, move |_| despertador.notify_one());
+    }
+
+    tauri::async_runtime::spawn(sincronizar_siempre(app.clone(), almacen, api, despertador));
+
+    Ok(())
+}
+
+async fn sincronizar_siempre&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    almacen: Almacen,
+    api: ApiHttp,
+    despertador: Arc&lt;Notify&gt;,
+) {
+    let mut espera = ESPERA_INICIAL;
+
+    loop {
+        let en_linea = vaciar_outbox(&amp;almacen, &amp;api).await.is_ok();
+        let pausa = if en_linea { INTERVALO_EN_LINEA } else { espera };
+        espera = if en_linea { ESPERA_INICIAL } else { (espera * 2).min(ESPERA_MAXIMA) };
+
+        let estado = EstadoSincronizacion {
+            en_linea,
+            pendientes: almacen.contar_pendientes().await.unwrap_or_default(),
+            reintento_en_segundos: (!en_linea).then(|| pausa.as_secs()),
+        };
+        let _ = app.emit(EVENTO_ESTADO, estado);
+
+        let _ = tokio::time::timeout(pausa, despertador.notified()).await;
+    }
+}</code></pre>
+          </div>
+<p>Las decisiones, una a una:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Decisión</th><th>Por qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Envía en orden de <code>id</code> y <strong>para en el primer fallo</strong></td><td>Una retirada y la reposición siguiente deben llegar en ese orden. Si saltaras la que falla, la API vería el stock en un orden que nunca ocurrió</td></tr>
+      <tr><td>Marca cada entrada en cuanto recibe un 2xx, no al final del lote</td><td>Si la red cae a mitad, lo enviado no se repite (y si se repitiera, la clave lo cubre)</td></tr>
+      <tr><td><code>timeout</code> de 5 s por petición</td><td>Sin él, una conexión colgada bloquea el bucle entero. Con él, un tiempo agotado cuenta como fallo y se reintenta (más en <a href="sd-timeouts-y-reintentos.html#timeout-primero">timeouts y reintentos</a>)</td></tr>
+      <tr><td>Espera creciente: 1, 2, 4, 8… hasta 60 s</td><td>Si la API está caída, reintentar cada segundo durante horas solo gasta batería y llena sus logs. Al primer éxito vuelve al intervalo normal de 5 s</td></tr>
+      <tr><td><code>tokio::time::timeout(pausa, despertador.notified())</code></td><td>Espera la pausa, pero se despierta antes si alguien pulsa «Sincronizar ahora» en la bandeja (el evento que dejamos preparado en la <a href="ta-ventanas-y-escritorio.html#menu-y-bandeja">lección de ventanas</a>)</td></tr>
+      <tr><td>Un trait <code>Api</code> entre el bucle y <code>reqwest</code></td><td>Para probar los fallos de red sin red: los tests usan una API falsa que se cae, o que recibe y «pierde» la respuesta</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Una cosa que este bucle no hace y deberías añadir si tienes cientos de almacenes: <strong>jitter</strong>, un poco de azar en la espera. Si la API se cae y vuelve, todos los almacenes con la misma espera reintentan en el mismo segundo. Con uno solo no importa; con cientos, es la <a href="sd-timeouts-y-reintentos.html#backoff">estampida que describe el backoff</a>.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">¿Por qué no hacer el <code>fetch</code> desde JavaScript?</p>
+    <p>Podrías: con el plugin <code>http</code> o con <code>fetch</code> y la CSP abierta a la API. Pero la outbox está en SQLite, que posee Rust, y el sincronizador tiene que seguir funcionando aunque no haya ninguna ventana abierta (el almacén puede vivir en la bandeja). Desde Rust, la petición no pasa por la webview, así que ni la CSP ni los permisos del plugin <code>http</code> entran en juego: no hay nada que abrir.</p>
+  </div>
+</div>
+
+<h2 id="api">
+            La API de la tienda, entera
+            <a href="#api" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Al otro lado, un servicio Axum mínimo. Si Axum es nuevo para ti, <a href="rust-axum.html">la lección de Axum</a> explica rutas, extractores y estado; aquí solo importa cómo trata la clave:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">toml · api-tienda/Cargo.toml</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="ini">[package]
+name = "api-tienda"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = "0.8"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · api-tienda/src/main.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use std::collections::{BTreeMap, HashSet};
+use std::sync::{Arc, Mutex};
+
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+
+const DIRECCION: &amp;str = "0.0.0.0:3000";
+const CABECERA_IDEMPOTENCIA: &amp;str = "idempotency-key";
+
+#[derive(Deserialize)]
+struct Movimiento {
+    sku: String,
+    cantidad: i64,
+    motivo: String,
+}
+
+#[derive(Default)]
+struct Tienda {
+    claves_vistas: HashSet&lt;String&gt;,
+    stock: BTreeMap&lt;String, i64&gt;,
+}
+
+type TiendaCompartida = Arc&lt;Mutex&lt;Tienda&gt;&gt;;
+
+async fn registrar_movimiento(
+    State(tienda): State&lt;TiendaCompartida&gt;,
+    cabeceras: HeaderMap,
+    Json(movimiento): Json&lt;Movimiento&gt;,
+) -&gt; StatusCode {
+    let Some(clave) = cabeceras
+        .get(CABECERA_IDEMPOTENCIA)
+        .and_then(|valor| valor.to_str().ok())
+    else {
+        return StatusCode::BAD_REQUEST;
+    };
+
+    let mut tienda = tienda.lock().unwrap();
+
+    if !tienda.claves_vistas.insert(clave.to_string()) {
+        println!("duplicado {clave}: ya aplicado, no se cuenta otra vez");
+        return StatusCode::OK;
+    }
+
+    *tienda.stock.entry(movimiento.sku.clone()).or_default() += movimiento.cantidad;
+    println!(
+        "aplicado {clave}: {} {:+} ({})",
+        movimiento.sku, movimiento.cantidad, movimiento.motivo
+    );
+
+    StatusCode::CREATED
+}
+
+async fn ver_stock(State(tienda): State&lt;TiendaCompartida&gt;) -&gt; Json&lt;BTreeMap&lt;String, i64&gt;&gt; {
+    Json(tienda.lock().unwrap().stock.clone())
+}
+
+#[tokio::main]
+async fn main() {
+    let tienda = TiendaCompartida::default();
+    let rutas = Router::new()
+        .route("/movimientos", post(registrar_movimiento))
+        .route("/stock", get(ver_stock))
+        .with_state(tienda);
+
+    let escucha = tokio::net::TcpListener::bind(DIRECCION).await.unwrap();
+    println!("API de la tienda escuchando en {DIRECCION}");
+    axum::serve(escucha, rutas).await.unwrap();
+}</code></pre>
+          </div>
+<p>La regla está en <code>registrar_movimiento</code>: sin cabecera <code>Idempotency-Key</code>, 400; con una clave nueva, aplica el movimiento y responde 201; con una clave ya vista, no lo aplica y responde <strong>200</strong>. Que el duplicado sea un éxito es lo importante: para el almacén, «ya lo tenías» y «lo acabas de apuntar» significan lo mismo, así que marca la entrada como enviada y sigue. Si respondiera con un error, el almacén reintentaría para siempre algo que ya está hecho.</p>
+<p>Es la idea de <a href="sd-garantias-de-entrega.html#idempotente">consumidores que aguantan duplicados</a>: el almacén garantiza <em>al menos una vez</em> y la API convierte eso en <em>efectivamente una vez</em>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Las claves en memoria son de juguete</p>
+    <p>Esta API guarda las claves vistas en un <code>HashSet</code>: si se reinicia, las olvida, y un reenvío posterior contaría doble. En una API real, la clave va en la base de datos, con una restricción <code>UNIQUE</code> y en la misma transacción que aplica el movimiento (lo cuenta <a href="idempotencia.html">idempotencia</a>). Para este curso basta con que se vea la regla.</p>
+  </div>
+</div>
+
+<h2 id="interfaz">
+            Montarlo en la app
+            <a href="#interfaz" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tres dependencias nuevas: <code>reqwest</code> para el cliente HTTP, <code>tokio</code> para <code>Notify</code> y <code>timeout</code> (es el mismo Tokio que ya usa Tauri; solo activamos dos features) y <code>uuid</code> para las claves:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">toml · src-tauri/Cargo.toml</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="ini">[package]
+name = "almacen"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "almacen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
+tauri-plugin-store = "2.5"
+tauri-plugin-notification = "2.8"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
+tokio = { version = "1", features = ["sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"</code></pre>
+          </div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title"><code>reqwest</code> sin TLS: solo para el laboratorio</p>
+    <p>Con <code>default-features = false</code> y solo <code>json</code>, <code>reqwest</code> 0.13 no sabe hablar HTTPS: compila más rápido y basta para la API del contenedor, que va por <code>http://</code>. Contra una API real, activa TLS (en la 0.13, la feature por defecto es <code>rustls</code>). No lo hemos compilado aquí.</p>
+  </div>
+</div>
+<p>En <code>lib.rs</code>, el <code>Almacen</code> se clona (es un <code>Clone</code> barato: dentro solo hay el pool de conexiones) para el estado de Tauri y para el sincronizador:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">mod almacen;
+#[cfg(desktop)]
+mod escritorio;
+mod exportar;
+mod importacion;
+mod preferencias;
+mod sincronizar;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use almacen::{Almacen, ErrorAlmacen, Existencias};
+use importacion::ProgresoImportacion;
+
+const EVENTO_STOCK_BAJO: &amp;str = "stock-bajo";
+const EVENTO_INVENTARIO_CAMBIADO: &amp;str = "inventario-cambiado";
+pub(crate) const VENTANA_INFORME: &amp;str = "informe";
+
+fn avisar_si_stock_bajo&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, existencias: &amp;Existencias) {
+    if !existencias.por_debajo_de(preferencias::umbral_stock_bajo(app)) {
+        return;
+    }
+
+    if let Err(error) = app.emit(EVENTO_STOCK_BAJO, existencias) {
+        eprintln!("no se pudo avisar del stock bajo: {error}");
+    }
+}
+
+fn avisar_al_informe&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) {
+    if let Err(error) = app.emit_to(VENTANA_INFORME, EVENTO_INVENTARIO_CAMBIADO, ()) {
+        eprintln!("no se pudo avisar al informe: {error}");
+    }
+}
+
+#[tauri::command]
+async fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+    almacen.listar().await
+}
+
+#[tauri::command]
+async fn retirar_stock&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.retirar(&amp;sku, unidades).await?;
+    avisar_si_stock_bajo(&amp;app, &amp;existencias);
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn reponer&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.reponer(&amp;sku, unidades).await?;
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn importar_csv&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    contenido: String,
+    al_progresar: Channel&lt;ProgresoImportacion&gt;,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+    let lineas = importacion::leer_csv(&amp;contenido)?;
+    let _ = al_progresar.send(ProgresoImportacion::Iniciada { total: lineas.len() });
+
+    let importadas = almacen
+        .importar(&amp;lineas, |numero, linea| {
+            let _ = al_progresar.send(ProgresoImportacion::Fila { numero, sku: linea.sku.clone() });
+        })
+        .await?;
+
+    let _ = al_progresar.send(ProgresoImportacion::Terminada { importadas });
+    avisar_al_informe(&amp;app);
+
+    Ok(importadas)
+}
+
+fn construir&lt;R: Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            listar,
+            retirar_stock,
+            reponer,
+            importar_csv,
+            exportar::inventario_csv,
+            #[cfg(desktop)]
+            escritorio::abrir_informe,
+        ])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _argumentos, _carpeta| {
+            escritorio::mostrar_principal(app);
+        }))
+        .plugin(tauri_plugin_window_state::Builder::new().build());
+
+    construir(builder)
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let directorio = app.path().app_data_dir()?;
+            let almacen = tauri::async_runtime::block_on(Almacen::abrir(&amp;directorio))?;
+            println!("Almacén abierto en {}", Almacen::ruta_en(&amp;directorio).display());
+            app.manage(almacen.clone());
+            preferencias::cargar(app.handle())?;
+            sincronizar::arrancar(app.handle(), almacen)?;
+            #[cfg(desktop)]
+            escritorio::instalar(app.handle())?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests;</code></pre>
+          </div>
+<p>La URL de la API sale de la variable <code>ALMACEN_API_URL</code>, con <code>http://localhost:3000</code> por defecto. En la interfaz, una línea de estado que escucha el evento del sincronizador:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/conexion.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">const { listen } = window.__TAURI__.event;
+
+const conexion = document.querySelector("#conexion");
+
+listen("estado-sincronizacion", ({ payload }) =&gt; {
+  if (payload.enLinea) {
+    conexion.textContent = `En línea · ${payload.pendientes} pendientes`;
+    return;
+  }
+
+  conexion.textContent =
+    `Sin conexión · ${payload.pendientes} pendientes · reintento en ${payload.reintentoEnSegundos} s`;
+});</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">html · src/index.html</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;link rel="stylesheet" href="styles.css" /&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+    &lt;title&gt;Almacén&lt;/title&gt;
+    &lt;script type="module" src="/main.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/exportar.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/preferencias.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/avisos.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/ventanas.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/conexion.js" defer&gt;&lt;/script&gt;
+  &lt;/head&gt;
+
+  &lt;body&gt;
+    &lt;main class="container"&gt;
+      &lt;h1&gt;Almacén de la tienda&lt;/h1&gt;
+      &lt;p id="conexion" role="status"&gt;Comprobando la conexión…&lt;/p&gt;
+      &lt;p id="aviso" role="alert"&gt;&lt;/p&gt;
+
+      &lt;form class="row" id="movimiento"&gt;
+        &lt;label&gt;SKU &lt;input id="sku" value="CAFE-1KG" required /&gt;&lt;/label&gt;
+        &lt;label&gt;Unidades &lt;input id="unidades" type="number" min="1" value="2" required /&gt;&lt;/label&gt;
+        &lt;button type="submit" value="retirar_stock"&gt;Retirar&lt;/button&gt;
+        &lt;button type="submit" value="reponer"&gt;Reponer&lt;/button&gt;
+      &lt;/form&gt;
+      &lt;p id="resultado" role="status"&gt;&lt;/p&gt;
+
+      &lt;table&gt;
+        &lt;caption&gt;Inventario&lt;/caption&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;&lt;th scope="col"&gt;SKU&lt;/th&gt;&lt;th scope="col"&gt;Unidades&lt;/th&gt;&lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody id="inventario"&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+
+      &lt;form id="importacion"&gt;
+        &lt;label for="csv"&gt;CSV del proveedor&lt;/label&gt;
+        &lt;textarea id="csv" rows="4"&gt;sku,unidades
+CAFE-1KG,6
+TAZA-BLANCA,12
+TETERA-1L,4&lt;/textarea&gt;
+        &lt;button type="submit"&gt;Importar&lt;/button&gt;
+        &lt;progress id="progreso" max="1" value="0"&gt;&lt;/progress&gt;
+      &lt;/form&gt;
+
+      &lt;div class="row"&gt;
+        &lt;button id="exportar" type="button"&gt;Exportar CSV…&lt;/button&gt;
+        &lt;button id="ver-informe" type="button"&gt;Ver informe&lt;/button&gt;
+        &lt;label&gt;Avisar por debajo de &lt;input id="umbral" type="number" min="0" /&gt; unidades&lt;/label&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+          </div>
+
+<h2 id="probar">
+            Probarlo: los tests y un corte de red de verdad
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tres tests del sincronizador no abren ningún puerto. Usan dos implementaciones de <code>Api</code> escritas para la prueba: <code>ApiCaida</code> siempre falla por red, y <code>ApiQuePierdeLaPrimeraRespuesta</code> apunta cada clave que recibe y simula que la primera respuesta se perdió. El primero comprueba que una retirada fallida (no hay stock) no deja nada en la outbox, el segundo que sin red la entrada sigue pendiente y el tercero que el reintento lleva la misma clave que el envío cuya respuesta se perdió:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/tests/sincronizar.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use std::sync::Mutex;
+
+use tauri::async_runtime::block_on;
+
+use super::almacen_en_memoria;
+use crate::almacen::Pendiente;
+use crate::sincronizar::{Api, Fallo, vaciar_outbox};
+
+struct ApiCaida;
+
+impl Api for ApiCaida {
+    async fn enviar(&amp;self, _pendiente: &amp;Pendiente) -&gt; Result&lt;(), Fallo&gt; {
+        Err(Fallo::Red("sin conexión".into()))
+    }
+}
+
+#[derive(Default)]
+struct ApiQuePierdeLaPrimeraRespuesta {
+    claves_recibidas: Mutex&lt;Vec&lt;String&gt;&gt;,
+}
+
+impl Api for ApiQuePierdeLaPrimeraRespuesta {
+    async fn enviar(&amp;self, pendiente: &amp;Pendiente) -&gt; Result&lt;(), Fallo&gt; {
+        let mut claves = self.claves_recibidas.lock().unwrap();
+        claves.push(pendiente.clave.clone());
+
+        if claves.len() == 1 {
+            return Err(Fallo::Red("tiempo de espera agotado".into()));
+        }
+
+        Ok(())
+    }
+}
+
+#[test]
+fn solo_los_movimientos_confirmados_entran_en_la_outbox() {
+    let almacen = almacen_en_memoria();
+
+    block_on(almacen.retirar("CAFE-1KG", 2)).unwrap();
+    block_on(almacen.retirar("TAZA-BLANCA", 9)).unwrap_err();
+
+    assert_eq!(block_on(almacen.contar_pendientes()).unwrap(), 1);
+}
+
+#[test]
+fn sin_red_el_movimiento_sigue_pendiente() {
+    let almacen = almacen_en_memoria();
+    block_on(almacen.retirar("CAFE-1KG", 2)).unwrap();
+
+    let resultado = block_on(vaciar_outbox(&amp;almacen, &amp;ApiCaida));
+
+    assert_eq!(resultado, Err(Fallo::Red("sin conexión".into())));
+    assert_eq!(block_on(almacen.contar_pendientes()).unwrap(), 1);
+}
+
+#[test]
+fn el_reintento_reenvia_la_misma_clave_de_idempotencia() {
+    let almacen = almacen_en_memoria();
+    block_on(almacen.reponer("TAZA-BLANCA", 4)).unwrap();
+    let api = ApiQuePierdeLaPrimeraRespuesta::default();
+
+    let primer_intento = block_on(vaciar_outbox(&amp;almacen, &amp;api));
+    let segundo_intento = block_on(vaciar_outbox(&amp;almacen, &amp;api));
+
+    let claves = api.claves_recibidas.lock().unwrap();
+    assert!(primer_intento.is_err());
+    assert_eq!(segundo_intento, Ok(1));
+    assert_eq!(claves.len(), 2);
+    assert_eq!(claves[0], claves[1]);
+    assert_eq!(block_on(almacen.contar_pendientes()).unwrap(), 0);
+}</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/tests/mod.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">mod acl;
+mod dominio;
+#[cfg(desktop)]
+mod escritorio;
+mod ipc;
+mod preferencias;
+mod sincronizar;
+
+use sqlx::sqlite::SqliteConnectOptions;
+
+use crate::almacen::Almacen;
+
+fn almacen_en_memoria() -&gt; Almacen {
+    let opciones: SqliteConnectOptions = "sqlite::memory:".parse().expect("la URL es válida");
+
+    tauri::async_runtime::block_on(Almacen::conectar(opciones)).expect("la base de datos arranca")
+}</code></pre>
+          </div>
+<p>En el contenedor:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · cargo test (salida recortada a los tests)</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">running 25 tests
+test exportar::tests::el_csv_lleva_la_cabecera_del_importador ... ok
+test exportar::tests::un_sku_con_coma_va_entre_comillas ... ok
+test importacion::tests::senala_la_fila_que_no_se_entiende ... ok
+test importacion::tests::lee_las_filas_y_salta_la_cabecera ... ok
+test tests::acl::una_ventana_sin_capability_no_llega_a_nada ... ok
+test tests::acl::el_informe_lee_pero_no_retira ... ok
+test tests::escritorio::abrir_el_informe_dos_veces_no_falla ... ok
+test tests::acl::un_origen_remoto_no_llega_a_los_comandos ... ok
+test tests::acl::la_ventana_principal_puede_retirar ... ok
+test tests::dominio::reponer_un_producto_desconocido_falla ... ok
+test tests::dominio::retirar_de_mas_no_toca_el_stock ... ok
+test tests::dominio::importar_suma_y_avisa_fila_a_fila ... ok
+test tests::dominio::una_importacion_que_falla_se_deshace_entera ... ok
+test tests::dominio::las_retiradas_se_acumulan ... ok
+test tests::preferencias::el_umbral_sale_de_las_preferencias ... ok
+test tests::ipc::los_argumentos_llegan_en_camel_case ... ok
+test tests::ipc::el_error_llega_con_tipo_y_detalle ... ok
+test tests::preferencias::el_inventario_se_exporta_en_csv ... ok
+test tests::ipc::retirar_responde_con_las_existencias ... ok
+test tests::escritorio::el_aviso_va_dirigido_al_informe ... ok
+test tests::preferencias::retirar_avisa_con_el_umbral_configurado ... ok
+test tests::ipc::retirar_por_debajo_del_umbral_avisa ... ok
+test tests::sincronizar::sin_red_el_movimiento_sigue_pendiente ... ok
+test tests::sincronizar::el_reintento_reenvia_la_misma_clave_de_idempotencia ... ok
+test tests::sincronizar::solo_los_movimientos_confirmados_entran_en_la_outbox ... ok
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s</code></pre>
+          </div>
+<p>Los tests prueban la lógica. El corte de red hay que verlo con la app de verdad. Montamos una red de Docker con dos contenedores: <code>api-tienda</code>, con el binario de la API, y <code>app-almacen</code>, con el almacén bajo Xvfb, los dos en la red <code>tienda-red</code> y <code>ALMACEN_API_URL=http://api-tienda:3000</code>. Lo manejamos con <code>xdotool</code>, como en las lecciones anteriores.</p>
+<ol>
+  <li><strong>Con red.</strong> Al arrancar, la línea de estado dice «En línea · 0 pendientes». Retiramos 2 cafés tres veces. En menos de cinco segundos la API escribe la primera línea de su log, y acaba con una por retirada.</li>
+  <li><strong>Sin red.</strong> <code>docker network disconnect tienda-red app-almacen</code> desconecta el contenedor del almacén. Retiramos dos veces más, y la app responde igual de rápido que antes («Quedan 2 de CAFE-1KG»), porque el comando no toca la red. A los pocos segundos, la línea de estado cambia a «Sin conexión · 2 pendientes · reintento en 4 s». Así está la outbox en ese momento:</li>
+</ol>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">bash · dentro del contenedor del almacén, sin red</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">$ sqlite3 ~/.local/share/com.tienda.almacen/almacen.db \
+    "SELECT id, sku, cantidad, motivo, intentos, enviado_en IS NOT NULL FROM outbox"
+1|CAFE-1KG|-2|retirada|0|1
+2|CAFE-1KG|-2|retirada|0|1
+3|CAFE-1KG|-2|retirada|0|1
+4|CAFE-1KG|-2|retirada|3|0
+5|CAFE-1KG|-2|retirada|0|0</code></pre>
+          </div>
+<p>La 4 lleva tres intentos fallidos y la 5 ninguno: el sincronizador para en la primera que falla y no prueba las siguientes. Esa es la regla del orden.</p>
+<ol start="3">
+  <li><strong>Vuelve la red.</strong> <code>docker network connect tienda-red app-almacen</code>. En el siguiente reintento se envían las dos en orden, la línea vuelve a «En línea · 0 pendientes» y la columna <code>enviado_en</code> se rellena. Este es el log de la API al terminar todo el recorrido (las dos últimas líneas son del <code>curl</code> que viene después):</li>
+</ol>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · docker logs api-tienda</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">API de la tienda escuchando en 0.0.0.0:3000
+aplicado 95a60177-aea4-42ab-8e9c-43a2d26008b4: CAFE-1KG -2 (retirada)
+aplicado 57910436-bcff-4f4a-9b75-86640d5fcd56: CAFE-1KG -2 (retirada)
+aplicado 5704d652-a99c-4e46-b696-2337c1487ea1: CAFE-1KG -2 (retirada)
+aplicado f8531afd-09ee-462f-b672-175496ba2b39: CAFE-1KG -2 (retirada)
+aplicado d007788b-aff5-4226-8979-55b9d727857d: CAFE-1KG -2 (retirada)
+aplicado prueba-1: TAZA-BLANCA -1 (retirada)
+duplicado prueba-1: ya aplicado, no se cuenta otra vez</code></pre>
+          </div>
+<p>Las cinco retiradas del almacén llegan una sola vez y en orden, con la clave que se generó al guardarlas. La de la 4 no cambió entre el primer intento y el que funcionó.</p>
+<p>Queda por ver el duplicado, que en este recorrido no ha ocurrido porque ninguna respuesta se perdió. Lo forzamos con <code>curl</code> desde el contenedor del almacén:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">bash · dentro del contenedor del almacén</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="bash">$ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://api-tienda:3000/movimientos \
+    -H "Content-Type: application/json" -H "Idempotency-Key: prueba-1" \
+    -d '{"sku":"TAZA-BLANCA","cantidad":-1,"motivo":"retirada"}'
+201
+$ # la misma petición, otra vez
+200
+$ # sin cabecera Idempotency-Key
+400
+$ curl -s http://api-tienda:3000/stock
+{"CAFE-1KG":-10,"TAZA-BLANCA":-1}</code></pre>
+          </div>
+<p>La misma clave dos veces: 201 y luego 200. La API anota en su log «duplicado prueba-1: ya aplicado, no se cuenta otra vez», y <code>/stock</code> cuenta la taza una sola vez. Sin clave, 400. Los números de <code>/stock</code> son negativos porque esta API de juguete arranca a cero y solo suma los movimientos que recibe, no el stock real de cada almacén.</p>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con la outbox</p>
+    <p><strong>Escribir la outbox fuera de la transacción</strong> del movimiento: vuelves a tener dos escrituras que pueden quedar a medias. <strong>Generar la clave al enviar</strong>: cada reintento es un movimiento nuevo para la API. <strong>Tratar el duplicado como error</strong> en la API: el cliente reintenta para siempre. <strong>Saltar la entrada que falla</strong> para enviar las siguientes: rompes el orden. Y uno que este código tiene a propósito: un movimiento que la API rechace siempre (un 400 porque el SKU no existe allí) bloquea la cola, porque cuenta como fallo y se reintenta para siempre. En producción, separa los fallos temporales (red, 5xx, 429) de los definitivos (el resto de 4xx) y aparta estos últimos con su motivo para que alguien los revise; la columna <code>intentos</code> te dice cuáles llevan demasiados.</p>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Tauri 2.13.1, <code>reqwest</code> 0.13, <code>sqlx</code> 0.9.1, <code>uuid</code> 1 y <code>axum</code> 0.8. El patrón no caduca; los nombres de features (sobre todo las de TLS de <code>reqwest</code>) sí cambian entre versiones.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Outbox local cuando…</h4>
+    <ul>
+      <li>La app tiene que seguir trabajando sin red y lo que hace debe acabar contándose fuera</li>
+      <li>Perder o duplicar un movimiento cuesta dinero (stock, cobros, pedidos)</li>
+      <li>El orden de los cambios importa para quien los recibe</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Sobra cuando…</h4>
+    <ul>
+      <li>Sin red la app no tiene sentido (un chat en vivo, un panel de métricas): basta con avisar de que no hay conexión</li>
+      <li>Los datos son solo locales y nadie más los necesita</li>
+      <li>Hay ediciones concurrentes del mismo dato en varios dispositivos: eso ya no es una cola de envíos, es resolución de conflictos, y pide otro diseño (versiones, CRDT o un servidor que decida)</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Guardar en local y llamar a la API en el mismo comando es una doble escritura; la outbox en la misma transacción SQLite la convierte en una sola.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La clave de idempotencia se genera al escribir el movimiento, para que todos los reintentos lleven la misma.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El sincronizador es una tarea de Tokio que envía en orden, para en el primer fallo, espera de forma creciente y se despierta antes si se lo pides.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La API responde 200 a una clave repetida, sin aplicarla: al menos una vez por el cable, efectivamente una vez en la tienda.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La red la toca solo Rust: ni CSP ni permisos que abrir, y funciona aunque no haya ninguna ventana abierta.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-ventanas-y-escritorio.html">
+              <small>← Anterior</small>
+              <b>Ventanas, menú y bandeja del sistema</b>
+            </a>
+            <a href="ta-empaquetar-y-firmar.html" class="next">
+              <small>Siguiente →</small>
+              <b>Empaquetar para cada sistema y firmar</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

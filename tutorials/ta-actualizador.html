@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Actualizaciones firmadas con el plugin updater — MentorAI</title>
+    <meta name="description" content="Cómo el almacén pasa solo de la 0.1.0 a la 0.2.0: claves de firma, artefactos de actualización, un latest.json servido por nginx en Docker y el ciclo check, downloadAndInstall y relaunch, ejecutado de verdad con un AppImage." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Actualizaciones firmadas con el plugin updater</h1>
+        <p class="tutorial-hero__lead">
+          Ya sabes empaquetar el almacén. El problema llega con la segunda versión: nadie de la trastienda va a descargar un AppImage nuevo a mano cada mes. El plugin updater hace que la app pregunte, descargue, compruebe la firma y se reinicie sola, y aquí lo vas a ver ocurrir dentro de Docker.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            46 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#modelo">Cómo funciona: un JSON, un binario y una firma</a></li>
+            <li><a href="#claves">Las claves: la privada no sale de tu control</a></li>
+            <li><a href="#plugin">Añadir el plugin, y moverlo a su sitio</a></li>
+            <li><a href="#configuracion">La configuración: clave pública, endpoint y artefactos</a></li>
+            <li><a href="#interfaz">La interfaz: comprobar, descargar y reiniciar</a></li>
+            <li><a href="#tls">Antes de compilar: el updater cambia tu cliente HTTP</a></li>
+            <li><a href="#publicar">Publicar la 0.2.0</a></li>
+            <li><a href="#probar">Probarlo: nginx, el AppImage y Xvfb</a></li>
+            <li><a href="#dinamico">Un servidor dinámico: 204 si no hay nada</a></li>
+            <li><a href="#errores">Errores que rompen las actualizaciones</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="ta-empaquetar-y-firmar.html">la lección de empaquetado</a> sacaste el <code>.deb</code> y el AppImage del almacén. Eso resuelve la primera instalación. Esta lección resuelve todas las demás: publicas la 0.2.0 en un servidor y cada almacén instalado la encuentra, la descarga, comprueba que la firmaste tú y se reinicia en la versión nueva. Lo montarás entero en Docker, con nginx haciendo de servidor de actualizaciones, y verás el cambio de versión en una captura.</p>
+<h2 id="modelo">
+            Cómo funciona: un JSON, un binario y una firma
+            <a href="#modelo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El updater no necesita un servicio especial. Le basta con una URL que devuelva un JSON diciendo cuál es la última versión, dónde está su paquete y cuál es su firma. Todo lo demás pasa dentro de la app:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>check()</b><small>La app pide latest.json y compara su versión con la anunciada</small></span>
+    </div>
+    <div class="flow__arrow" data-label="hay una más nueva"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Descarga</b><small>Baja el paquete de su plataforma, por ejemplo el AppImage de linux-aarch64</small></span>
+    </div>
+    <div class="flow__arrow" data-label="bytes descargados"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Verifica la firma</b><small>Con la clave pública que va dentro de la app; si no cuadra, no instala nada</small></span>
+    </div>
+    <div class="flow__arrow" data-label="firma válida"></div>
+    <div class="flow__node">
+      <span class="flow__num">4</span>
+      <span><b>Instala</b><small>En Linux sustituye el AppImage en su sitio, guardando una copia por si falla</small></span>
+    </div>
+    <div class="flow__arrow" data-label="relaunch()"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">5</span>
+      <span><b>Reinicia</b><small>La app vuelve a arrancar, ya en la versión nueva</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El servidor solo sirve ficheros estáticos. La seguridad está en el paso 3, no en el servidor.</p>
+</div>
+<p>La pieza que lo hace seguro es la firma. El JSON no va firmado, así que cualquiera que controle el servidor (o se ponga en medio) puede anunciar lo que quiera. Lo que no puede hacer es firmar un paquete con tu clave privada. Por eso la documentación de Tauri lo deja claro: la firma es obligatoria y no se puede desactivar.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Sistema</th><th>Qué instala el updater</th><th>Cómo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Linux</td><td>AppImage, <code>.deb</code> o RPM, según cómo se instaló la app</td><td>El AppImage se sustituye en su ruta; el <code>.deb</code> y el RPM necesitan privilegios</td></tr>
+      <tr><td>macOS</td><td>El <code>.app</code></td><td>Sustituye el bundle</td></tr>
+      <tr><td>Windows</td><td>El instalador NSIS o MSI</td><td>Lanza el instalador y cierra la app</td></tr>
+      <tr><td>Android e iOS</td><td>Nada</td><td>El plugin no existe en móvil: ahí actualiza la tienda de aplicaciones</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El tipo de paquete lo escribe el CLI dentro del binario al empaquetar («Patching … with bundle type information: appimage» en la salida). Aquí todo va con el AppImage, que el updater sustituye sin permisos de administrador.</p>
+<h2 id="claves">
+            Las claves: la privada no sale de tu control
+            <a href="#claves" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Desde esta lección los comandos se lanzan desde la raíz del curso, <code>tauri-curso/</code>, la carpeta que contiene <code>almacen/</code>: la montan en <code>/work</code> y trabajan en <code>/work/almacen</code>, porque las claves, la copia «instalada» y el servidor de actualizaciones viven fuera del proyecto. El CLI genera el par de claves dentro del contenedor del curso, con una carpeta del anfitrión montada en <code>/claves</code> para que la clave privada no se quede en el proyecto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · generar el par de claves</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/work -w /work/almacen \
+  -v "$HOME/.tauri":/claves \
+  tauri-almacen npm run tauri signer generate -- --ci -p "almacen-demo" -w /claves/almacen.key</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">
+&gt; almacen@0.1.0 tauri
+&gt; tauri signer generate --ci -p almacen-demo -w /claves/almacen.key
+
+
+Your keypair was generated successfully:
+Private: /claves/almacen.key (Keep it secret!)
+Public: /claves/almacen.key.pub
+---------------------------
+
+Environment variables used to sign:
+- `TAURI_SIGNING_PRIVATE_KEY`: Your private key. For the `build` and `bundle` command it can be either a string or a path to the file, for the `signer sign` command it must be the literal key string
+- `TAURI_SIGNING_PRIVATE_KEY_PATH`: Path to your private key file, used by the `signer sign` command
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`:  Your private key password (optional if key has no password)
+
+ATTENTION: If you lose your private key OR password, you'll not be able to sign your update package and updates will not work</code></pre>
+</div>
+<p>Tres decisiones que no conviene tomar a la ligera:</p>
+<ul>
+  <li><strong>Guarda la clave privada fuera del repositorio</strong> y en un gestor de secretos. En CI se pasa por la variable <code>TAURI_SIGNING_PRIVATE_KEY</code> (la ruta o el contenido) y la contraseña por <code>TAURI_SIGNING_PRIVATE_KEY_PASSWORD</code>, como cualquier otro secreto del <a href="despliegue-continuo.html#secretos">despliegue continuo</a>.</li>
+  <li><strong>Si la pierdes, no hay vuelta atrás.</strong> Las apps instaladas solo aceptan paquetes firmados con esa clave; con una nueva, ninguna podrá actualizarse y tendrás que reinstalarlas a mano. El propio CLI lo avisa al final de la salida.</li>
+  <li><strong>La contraseña de esta lección es de juguete.</strong> <code>-p "almacen-demo"</code> la deja en el historial del shell; en tu máquina, omite <code>--ci</code> y <code>-p</code> y el CLI te la pedirá.</li>
+</ul>
+<h2 id="plugin">
+            Añadir el plugin, y moverlo a su sitio
+            <a href="#plugin" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Hacen falta dos plugins: <code>updater</code>, que comprueba, descarga e instala, y <code>process</code>, que da a la interfaz la función <code>relaunch()</code> para reiniciar la app:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · añadir los dos plugins</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/work -w /work/almacen \
+  -v almacen-cargo:/usr/local/cargo/registry \
+  tauri-almacen sh -c "npm run tauri add updater &amp;&amp; npm run tauri add process"</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">&gt; almacen@0.1.0 tauri
+&gt; tauri add updater
+
+        Info Installing Cargo dependency "tauri-plugin-updater"...
+        Info Installing NPM dependency "@tauri-apps/plugin-updater@~2"...
+        Info Capability matching platforms ["macOS", "windows", "linux"] not found, creating /work/almacen/src-tauri/capabilities/desktop.json
+       Added permission `updater:default` to `desktop-capability` at /work/almacen/src-tauri/capabilities/desktop.json
+        Info Enabled `plugins &gt; updater &gt; requireSignedVersion` in /work/almacen/src-tauri/tauri.conf.json
+        Info Remember to set `plugins &gt; updater &gt; pubkey` and `endpoints`.
+        Info Adding plugin to /work/almacen/src-tauri/src/lib.rs
+        Info Running `cargo fmt`...
+
+&gt; almacen@0.1.0 tauri
+&gt; tauri add process
+
+        Info Installing Cargo dependency "tauri-plugin-process"...
+        Info Installing NPM dependency "@tauri-apps/plugin-process@~2"...
+        Info Adding plugin to /work/almacen/src-tauri/src/lib.rs
+        Info Running `cargo fmt`...</code></pre>
+</div>
+<p>Lee la salida con calma, porque cuenta todo lo que ha tocado. En <code>Cargo.toml</code>, el CLI sabe que el updater es solo de escritorio (lo declara el propio crate) y lo pone en la sección de dependencias que no se compila para Android ni iOS. El plugin <code>process</code> va a las dependencias normales porque su crate no pone ninguna condición de plataforma, así que compila en todas. Eso no quiere decir que funcione en todas: su <code>Cargo.toml</code> declara <code>none</code> para Android e iOS en <code>package.metadata.platforms.support</code>, el mismo campo del que sale la <a href="ta-plugins.html#soporte">tabla de soporte de los plugins</a>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · src-tauri/Cargo.toml, las líneas que añade tauri add</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">[dependencies]
+tauri-plugin-process = "2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"</code></pre>
+</div>
+<p>En <code>lib.rs</code> es menos fino. Inserta los dos plugins pegados a <code>tauri::Builder::default()</code>, sin ninguna condición de plataforma:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/lib.rs, la línea que deja tauri add</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">    let builder = tauri::Builder::default().plugin(tauri_plugin_process::init()).plugin(tauri_plugin_updater::Builder::new().build());</code></pre>
+</div>
+<p>En el escritorio compila y funciona. Pero <code>tauri_plugin_updater</code> no existe cuando compilas para Android, porque su dependencia está fuera de esa plataforma, y esa línea rompería el build móvil de la <a href="ta-android.html">lección siguiente</a>. El sitio del updater es la asignación con <code>#[cfg(desktop)]</code> donde ya viven la instancia única y el estado de las ventanas; <code>process</code> se queda donde lo puso el CLI, porque compila en todas; su permiso irá solo en la capability de escritorio, como verás más abajo. Este es <code>lib.rs</code> completo después de moverlo, con todo lo que ya tenía (comandos, sincronización, ventanas y notificaciones). Las dos líneas nuevas del principio de <code>run()</code> no las pide el updater, sino tu cliente de sincronización, y tienen <a href="#tls">su propia sección</a> más abajo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod almacen;
+#[cfg(desktop)]
+mod escritorio;
+mod exportar;
+mod importacion;
+mod preferencias;
+mod sincronizar;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use almacen::{Almacen, ErrorAlmacen, Existencias};
+use importacion::ProgresoImportacion;
+
+const EVENTO_STOCK_BAJO: &amp;str = "stock-bajo";
+const EVENTO_INVENTARIO_CAMBIADO: &amp;str = "inventario-cambiado";
+pub(crate) const VENTANA_INFORME: &amp;str = "informe";
+
+fn avisar_si_stock_bajo&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, existencias: &amp;Existencias) {
+    if !existencias.por_debajo_de(preferencias::umbral_stock_bajo(app)) {
+        return;
+    }
+
+    if let Err(error) = app.emit(EVENTO_STOCK_BAJO, existencias) {
+        eprintln!("no se pudo avisar del stock bajo: {error}");
+    }
+}
+
+fn avisar_al_informe&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) {
+    if let Err(error) = app.emit_to(VENTANA_INFORME, EVENTO_INVENTARIO_CAMBIADO, ()) {
+        eprintln!("no se pudo avisar al informe: {error}");
+    }
+}
+
+#[tauri::command]
+async fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+    almacen.listar().await
+}
+
+#[tauri::command]
+async fn retirar_stock&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.retirar(&amp;sku, unidades).await?;
+    avisar_si_stock_bajo(&amp;app, &amp;existencias);
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn reponer&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.reponer(&amp;sku, unidades).await?;
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn importar_csv&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    contenido: String,
+    al_progresar: Channel&lt;ProgresoImportacion&gt;,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+    let lineas = importacion::leer_csv(&amp;contenido)?;
+    let _ = al_progresar.send(ProgresoImportacion::Iniciada { total: lineas.len() });
+
+    let importadas = almacen
+        .importar(&amp;lineas, |numero, linea| {
+            let _ = al_progresar.send(ProgresoImportacion::Fila { numero, sku: linea.sku.clone() });
+        })
+        .await?;
+
+    let _ = al_progresar.send(ProgresoImportacion::Terminada { importadas });
+    avisar_al_informe(&amp;app);
+
+    Ok(importadas)
+}
+
+fn construir&lt;R: Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            listar,
+            retirar_stock,
+            reponer,
+            importar_csv,
+            exportar::inventario_csv,
+            #[cfg(desktop)]
+            escritorio::abrir_informe,
+        ])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    #[cfg(desktop)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+
+    let builder = tauri::Builder::default().plugin(tauri_plugin_process::init());
+
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _argumentos, _carpeta| {
+            escritorio::mostrar_principal(app);
+        }))
+        .plugin(tauri_plugin_window_state::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+
+    construir(builder)
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let directorio = app.path().app_data_dir()?;
+            let almacen = tauri::async_runtime::block_on(Almacen::abrir(&amp;directorio))?;
+            println!("Almacén abierto en {}", Almacen::ruta_en(&amp;directorio).display());
+            app.manage(almacen.clone());
+            preferencias::cargar(app.handle())?;
+            sincronizar::arrancar(app.handle(), almacen)?;
+            #[cfg(desktop)]
+            escritorio::instalar(app.handle())?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests;</code></pre>
+</div>
+<p>Con los permisos pasa lo mismo. <code>tauri add updater</code> creó <code>desktop.json</code>, con <code>platforms</code> de escritorio y <code>updater:default</code> (comprobar, descargar e instalar). Faltan dos: <code>process:allow-restart</code> para <code>relaunch()</code>, solo ese y no <code>process:default</code>, que también deja cerrar la app; y <code>core:app:allow-version</code> para <code>getVersion()</code>, porque la capability <code>default</code> de <a href="ta-capabilities.html">la lección de capabilities</a> no lleva <code>core:default</code>. <code>desktop.json</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/capabilities/desktop.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "identifier": "desktop-capability",
+  "description": "Lo que solo existe en escritorio: buscar e instalar versiones nuevas.",
+  "platforms": [
+    "macOS",
+    "windows",
+    "linux"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:app:allow-version",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}</code></pre>
+</div>
+<h2 id="configuracion">
+            La configuración: clave pública, endpoint y artefactos
+            <a href="#configuracion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tres cambios en <code>tauri.conf.json</code>, uno en <code>bundle</code> y dos en el bloque <code>plugins.updater</code> que abrió el CLI. Es el fichero completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · src-tauri/tauri.conf.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "almacen",
+  "version": "0.1.0",
+  "identifier": "com.tienda.almacen",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Almacén",
+        "width": 800,
+        "height": 600
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "ipc: http://ipc.localhost"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Tienda",
+    "category": "Business",
+    "shortDescription": "Inventario de la trastienda",
+    "copyright": "© 2026 Tienda",
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "requireSignedVersion": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc3NTlGRDc0MzQ2QjdGMjAKUldRZ2YyczBkUDFaZDBrdExyTzVOZHJQZ3NlVjJKWUtJVitRYk5HN1QrUUUxRmdQa3JjQ2w3ZFoK",
+      "endpoints": ["http://actualizaciones/latest.json"],
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}</code></pre>
+</div>
+<ul>
+  <li><strong><code>bundle.createUpdaterArtifacts: true</code></strong> hace que <code>tauri build</code> firme cada paquete actualizable y deje a su lado un <code>.sig</code>. Sin ello no hay firma que publicar.</li>
+  <li><strong><code>plugins.updater.pubkey</code></strong> es el contenido de <code>almacen.key.pub</code>, tal cual. La clave pública va dentro de la app; no es secreta. La del fichero de arriba es la del laboratorio: pon la tuya, o tus paquetes firmados no pasarán la verificación.</li>
+  <li><strong><code>endpoints</code></strong>: URLs que se prueban en orden. Aquí, <code>http://actualizaciones/latest.json</code>, el nombre de nginx en la red de Docker.</li>
+  <li><strong><code>requireSignedVersion: true</code></strong> lo puso <code>tauri add</code>. Exige que la versión del JSON sea la que va dentro de la firma; sin ello, quien controle el servidor podría anunciar «0.3.0» y servir tu 0.1.0 firmada, con un fallo ya corregido.</li>
+</ul>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">dangerousInsecureTransportProtocol: solo en el laboratorio</p>
+<p>Un build de release rechaza cualquier endpoint que no sea <code>https</code>: el código del plugin (<code>validate_endpoints</code>, en <code>tauri-plugin-updater</code> 2.14.1) devuelve el error <code>InsecureTransportProtocol</code> salvo que actives esta opción, y lo hace al leer la configuración del plugin, así que la app ni siquiera arranca. En un build de desarrollo solo avisa. Aquí está activada porque nginx sirve por HTTP dentro de una red de Docker que no sale de tu máquina. En producción, el endpoint es <code>https</code> y esta línea no existe: la firma protege el paquete, pero el JSON viaja en claro y un atacante en medio podría, por ejemplo, esconderte las actualizaciones.</p>
+  </div>
+</div>
+<h2 id="interfaz">
+            La interfaz: comprobar, descargar y reiniciar
+            <a href="#interfaz" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con <code>withGlobalTauri</code>, cada plugin cuelga su API de <code>window.__TAURI__</code>: <code>window.__TAURI__.updater</code> y <code>window.__TAURI__.process</code>, sin npm ni bundler. El almacén comprueba al arrancar y, si hay versión nueva, la ofrece con un botón. Es un módulo nuevo, <code>src/actualizador.js</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/actualizador.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { getVersion } = window.__TAURI__.app;
+
+const aviso = document.querySelector("#actualizacion");
+
+function porcentaje(descargados, total) {
+  if (!total) {
+    return `${Math.round(descargados / 1024)} KB`;
+  }
+
+  return `${Math.round((descargados / total) * 100)} %`;
+}
+
+async function instalar(actualizacion) {
+  const { relaunch } = window.__TAURI__.process;
+  let total = 0;
+  let descargados = 0;
+
+  await actualizacion.downloadAndInstall((evento) =&gt; {
+    if (evento.event === "Started") {
+      total = evento.data.contentLength ?? 0;
+    }
+
+    if (evento.event === "Progress") {
+      descargados += evento.data.chunkLength;
+      aviso.textContent = `Descargando la ${actualizacion.version}: ${porcentaje(descargados, total)}`;
+    }
+
+    if (evento.event === "Finished") {
+      aviso.textContent = "Descarga verificada. Instalando…";
+    }
+  });
+
+  aviso.textContent = "Instalada. Reiniciando…";
+  await relaunch();
+}
+
+function ofrecer(actualizacion, actual) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.textContent = "Instalar y reiniciar";
+  boton.addEventListener("click", () =&gt; {
+    boton.disabled = true;
+    instalar(actualizacion).catch((error) =&gt; {
+      aviso.textContent = `No se pudo instalar: ${error}`;
+    });
+  });
+
+  aviso.replaceChildren(`Hay una versión nueva: ${actualizacion.version} (tienes la ${actual}). `, boton);
+  boton.focus();
+}
+
+async function buscarActualizacion() {
+  if (!window.__TAURI__.updater) {
+    return;
+  }
+
+  const actual = await getVersion();
+  aviso.textContent = `Versión ${actual}. Buscando actualizaciones…`;
+
+  try {
+    const actualizacion = await window.__TAURI__.updater.check();
+
+    if (!actualizacion) {
+      aviso.textContent = `Versión ${actual}: estás al día.`;
+      return;
+    }
+
+    ofrecer(actualizacion, actual);
+  } catch (error) {
+    aviso.textContent = `No se pudo comprobar si hay versión nueva: ${error}`;
+  }
+}
+
+buscarActualizacion();</code></pre>
+</div>
+<p>Lo que importa del código:</p>
+<ul>
+  <li><strong><code>check()</code> devuelve <code>null</code> si no hay nada nuevo</strong>, o un objeto con <code>version</code>, <code>body</code> y <code>downloadAndInstall()</code>. Si el servidor falla, lanza un error: por eso va en un <code>try</code>.</li>
+  <li><strong><code>downloadAndInstall()</code> informa del progreso</strong> por un canal con tres eventos: <code>Started</code> (con <code>contentLength</code>, que puede faltar), <code>Progress</code> (con <code>chunkLength</code>, los bytes de ese trozo) y <code>Finished</code>. Es el mismo mecanismo de <code>Channel</code> que usaste para importar el CSV en <a href="ta-eventos-y-canales.html">la lección de eventos y canales</a>.</li>
+  <li><strong>La firma se comprueba antes de instalar</strong>; si no cuadra, se lanza un error y no se toca nada.</li>
+  <li><strong>El primer <code>if</code> no es decorativo:</strong> en Android no existe <code>window.__TAURI__.updater</code> y el módulo sale sin romper la página.</li>
+</ul>
+<p>La página carga el módulo junto a los demás y le reserva un hueco con <code>role="status"</code> bajo el título, para que un lector de pantalla anuncie los cambios. <code>index.html</code> completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · src/index.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;link rel="stylesheet" href="styles.css" /&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+    &lt;title&gt;Almacén&lt;/title&gt;
+    &lt;script type="module" src="/main.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/exportar.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/preferencias.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/avisos.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/ventanas.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/conexion.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/actualizador.js" defer&gt;&lt;/script&gt;
+  &lt;/head&gt;
+
+  &lt;body&gt;
+    &lt;main class="container"&gt;
+      &lt;h1&gt;Almacén de la tienda&lt;/h1&gt;
+      &lt;p id="actualizacion" role="status"&gt;&lt;/p&gt;
+      &lt;p id="conexion" role="status"&gt;Comprobando la conexión…&lt;/p&gt;
+      &lt;p id="aviso" role="alert"&gt;&lt;/p&gt;
+
+      &lt;form class="row" id="movimiento"&gt;
+        &lt;label&gt;SKU &lt;input id="sku" value="CAFE-1KG" required /&gt;&lt;/label&gt;
+        &lt;label&gt;Unidades &lt;input id="unidades" type="number" min="1" value="2" required /&gt;&lt;/label&gt;
+        &lt;button type="submit" value="retirar_stock"&gt;Retirar&lt;/button&gt;
+        &lt;button type="submit" value="reponer"&gt;Reponer&lt;/button&gt;
+      &lt;/form&gt;
+      &lt;p id="resultado" role="status"&gt;&lt;/p&gt;
+
+      &lt;table&gt;
+        &lt;caption&gt;Inventario&lt;/caption&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;&lt;th scope="col"&gt;SKU&lt;/th&gt;&lt;th scope="col"&gt;Unidades&lt;/th&gt;&lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody id="inventario"&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+
+      &lt;form id="importacion"&gt;
+        &lt;label for="csv"&gt;CSV del proveedor&lt;/label&gt;
+        &lt;textarea id="csv" rows="4"&gt;sku,unidades
+CAFE-1KG,6
+TAZA-BLANCA,12
+TETERA-1L,4&lt;/textarea&gt;
+        &lt;button type="submit"&gt;Importar&lt;/button&gt;
+        &lt;progress id="progreso" max="1" value="0"&gt;&lt;/progress&gt;
+      &lt;/form&gt;
+
+      &lt;div class="row"&gt;
+        &lt;button id="exportar" type="button"&gt;Exportar CSV…&lt;/button&gt;
+        &lt;button id="ver-informe" type="button"&gt;Ver informe&lt;/button&gt;
+        &lt;label&gt;Avisar por debajo de &lt;input id="umbral" type="number" min="0" /&gt; unidades&lt;/label&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<h2 id="tls">
+            Antes de compilar: el updater cambia tu cliente HTTP
+            <a href="#tls" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La primera vez que montamos esta lección, los tests pasaron, las dos versiones compilaron y la 0.1.0 murió al arrancar en la prueba de más abajo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · el almacén 0.1.0 al arrancar, sin el arreglo (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Almacén abierto en /root/.local/share/com.tienda.almacen/almacen.db
+
+thread 'main' (185) panicked at /usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/reqwest-0.13.5/src/async_impl/client.rs:2501:5:
+No rustls crypto provider is configured. When using the `rustls-no-provider` feature you must install a crypto provider before building a Client. For example: `rustls::crypto::aws_lc_rs::default_provider().install_default().unwrap();` See https://docs.rs/rustls/latest/rustls/#cryptography-providers for details.</code></pre>
+</div>
+<p>La sincronización usa <code>reqwest</code> sin TLS (<code>default-features = false</code>). El updater también usa <code>reqwest</code> y le activa <code>rustls-no-provider</code>: TLS sin motor criptográfico elegido. Cargo compila <strong>una sola copia</strong> de cada crate con la unión de las features que piden todos, así que tu <code>reqwest</code> pasa a tener TLS sin proveedor. El updater instala el suyo (<code>ring</code>) justo antes de crear su propio cliente, en <code>check()</code>; pero la sincronización crea el suyo al arrancar, antes que nadie, y <code>reqwest</code> se niega a seguir.</p>
+<p>El arreglo es el que propone el mensaje: instalar un proveedor antes de que nadie cree un cliente, con el mismo <code>ring</code> del updater. La dependencia va en la sección de escritorio, porque solo allí hay updater:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · src-tauri/Cargo.toml, en [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">rustls = { version = "0.23", default-features = false, features = ["ring"] }</code></pre>
+</div>
+<p>Y las dos líneas del principio de <code>run()</code> que ya has visto en <code>lib.rs</code>. <code>install_default()</code> devuelve un error si ya había un proveedor; aquí se ignora a propósito, porque en ese caso no hay nada que arreglar. Al compilar verás el aviso <code>use of deprecated function `rustls::crypto::ring::default_provider`</code>: rustls 0.23.49 prefiere <code>aws-lc-rs</code>. Lo dejamos a sabiendas, porque es la misma llamada que hace el updater 2.14.1 (<code>updater.rs</code>, línea 581) y otro motor sería un segundo motor criptográfico en el binario.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Por qué los tests no lo vieron</p>
+<p>Los 25 tests pasaron sin el arreglo: ninguno pasa por <code>run()</code> ni crea el cliente HTTP real (los de sincronización usan una <code>Api</code> falsa). Si un plugin trae dependencias que ya usas, arranca la app antes de dar el cambio por bueno.</p>
+  </div>
+</div>
+<h2 id="publicar">
+            Publicar la 0.2.0
+            <a href="#publicar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El orden es el de un despliegue real: compilas la 0.1.0 y la «instalas», cambias la versión, compilas la 0.2.0 y la publicas. La 0.1.0 tiene que llevar ya el updater configurado: una app sin él no puede actualizarse a ninguna parte.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · compilar la 0.1.0 con firma</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/work -w /work/almacen \
+  -v almacen-cargo:/usr/local/cargo/registry -v almacen-target:/target \
+  -e CARGO_TARGET_DIR=/target -v "$HOME/.tauri":/claves \
+  -e TAURI_SIGNING_PRIVATE_KEY=/claves/almacen.key \
+  -e TAURI_SIGNING_PRIVATE_KEY_PASSWORD=almacen-demo \
+  tauri-almacen npm run tauri build -- --bundles appimage</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real (sin las líneas Compiling)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Info Looking up installed tauri packages to check mismatched versions...
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --&gt; src/lib.rs:106:35
+    |
+106 |     let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                   ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: `almacen` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 2m 09s
+       Built application at: /target/release/almacen
+        Info Patching /target/release/almacen with bundle type information: appimage
+    Bundling almacen_0.1.0_aarch64.AppImage (/target/release/bundle/appimage/almacen_0.1.0_aarch64.AppImage)
+    Finished 1 bundle at:
+        /target/release/bundle/appimage/almacen_0.1.0_aarch64.AppImage (92.75 MiB)
+
+    Finished 1 updater signature at:
+        /target/release/bundle/appimage/almacen_0.1.0_aarch64.AppImage.sig</code></pre>
+</div>
+<p>Junto al AppImage aparece su firma:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ls -l /target/release/bundle/appimage, salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">total 94984
+drwxr-xr-x 1 root root      138 Dec 14 08:25 almacen.AppDir
+-rwxr-xr-x 1 root root 97257992 Dec 14 08:25 almacen_0.1.0_aarch64.AppImage
+-rw-r--r-- 1 root root      440 Dec 14 08:25 almacen_0.1.0_aarch64.AppImage.sig
+drwxr-xr-x 1 root root      284 Dec 14 08:24 tools</code></pre>
+</div>
+<p>Copia <code>almacen_0.1.0_aarch64.AppImage</code> a una carpeta <code>instalada/</code> de la raíz del curso: es la app que «tiene» la trastienda. El AppImage está en el volumen de Docker, así que la copia la hace un contenedor:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · «instalar» la 0.1.0</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">mkdir -p instalada
+docker run --rm -v "$PWD":/work -v almacen-target:/target tauri-almacen \
+  cp /target/release/bundle/appimage/almacen_0.1.0_aarch64.AppImage /work/instalada/</code></pre>
+</div>
+<p>Después cambia una sola línea de <code>tauri.conf.json</code>, <code>"version": "0.1.0"</code> por <code>"version": "0.2.0"</code>, y vuelve a lanzar el mismo comando. La versión de <code>tauri.conf.json</code> manda sobre la de <code>Cargo.toml</code>, que solo se usa si la del JSON falta.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real de la 0.2.0</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Info Looking up installed tauri packages to check mismatched versions...
+warning: use of deprecated function `rustls::crypto::ring::default_provider`: no support for post-quantum algorithms
+   --&gt; src/lib.rs:106:35
+    |
+106 |     let _ = rustls::crypto::ring::default_provider().install_default();
+    |                                   ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(deprecated)]` on by default
+
+warning: `almacen` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 55s
+       Built application at: /target/release/almacen
+        Info Patching /target/release/almacen with bundle type information: appimage
+    Bundling almacen_0.2.0_aarch64.AppImage (/target/release/bundle/appimage/almacen_0.2.0_aarch64.AppImage)
+    Finished 1 bundle at:
+        /target/release/bundle/appimage/almacen_0.2.0_aarch64.AppImage (92.75 MiB)
+
+    Finished 1 updater signature at:
+        /target/release/bundle/appimage/almacen_0.2.0_aarch64.AppImage.sig</code></pre>
+</div>
+<p>Falta el JSON. Este script lo escribe a partir del paquete y su firma, y deja los dos ficheros en <code>servidor/</code>, la carpeta que servirá nginx. Va en la raíz del curso, fuera de <code>almacen/</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · publicar.sh</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">#!/bin/sh
+set -eu
+
+VERSION="$1"
+ARCH="$(uname -m)"
+APPIMAGE="almacen_${VERSION}_${ARCH}.AppImage"
+ORIGEN="/target/release/bundle/appimage"
+
+mkdir -p servidor
+cp "$ORIGEN/$APPIMAGE" servidor/
+FIRMA="$(cat "$ORIGEN/$APPIMAGE.sig")"
+
+cat &gt; servidor/latest.json &lt;&lt;EOF
+{
+  "version": "$VERSION",
+  "notes": "Avisos de stock bajo más claros",
+  "pub_date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "platforms": {
+    "linux-$ARCH": {
+      "signature": "$FIRMA",
+      "url": "http://actualizaciones/$APPIMAGE"
+    }
+  }
+}
+EOF
+
+ls -l servidor</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · publicar la 0.2.0</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/work -w /work -v almacen-target:/target tauri-almacen sh publicar.sh 0.2.0</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · servidor/latest.json, generado (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">{
+  "version": "0.2.0",
+  "notes": "Avisos de stock bajo más claros",
+  "pub_date": "2026-12-14T08:28:47Z",
+  "platforms": {
+    "linux-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRZ2YyczBkUDFaZDVQQkJWSmJ0WktMUXQzaTYxWHk5VzVqUE5ncjJYTXo1R0tsdllycmZMVDRsWFJ5SXN0eGNPZUFZZ0tDK0hNdDZOVit3TUFmMHBJK2Fkejc4UjMwUVFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjM2OTI3CWZpbGU6YWxtYWNlbl8wLjIuMF9hYXJjaDY0LkFwcEltYWdlCXZlcnNpb246MC4yLjAKY1pvSXpMcVo5R0Q4V210VFkzQ0pkK3RoQkl3clluQjJPYkJvN3puK2ExMityR2w1UTNFdW5QMmhMQXA4Y1BPVkxlVURXT0V1cnczR3AvZkNCUG9ZQnc9PQo=",
+      "url": "http://actualizaciones/almacen_0.2.0_aarch64.AppImage"
+    }
+  }
+}</code></pre>
+</div>
+<p>La firma es texto en base64. Si la decodificas, se ve qué protege <code>requireSignedVersion</code>: el comentario de confianza, cubierto por la firma, lleva el nombre del fichero y la versión.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · base64 -d de la firma de la 0.2.0, salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">untrusted comment: signature from tauri secret key
+RUQgf2s0dP1Zd5PBBVJbtZKLQt3i61Xy9W5jPNgr2XMz5GKlvYrrfLT4lXRyIstxcOeAYgKC+HMt6NV+wMAf0pI+adz78R30QQc=
+trusted comment: timestamp:1797236927	file:almacen_0.2.0_aarch64.AppImage	version:0.2.0
+cZoIzLqZ9GD8WmtTY3CJd+thBIwrYnB2ObBo7zn+a12+rGl5Q3EunP2hLAp8cPOVLeUDWOEurw3Gp/fCBPoYBw==</code></pre>
+</div>
+<p>La clave de <code>platforms</code> es <code>&lt;sistema&gt;-&lt;arquitectura&gt;</code> (<code>linux</code>, <code>darwin</code> o <code>windows</code>; <code>x86_64</code>, <code>aarch64</code>…). El updater busca antes la clave con el tipo de paquete, <code>linux-aarch64-appimage</code>, y luego la genérica, así que puedes publicar un AppImage y un <code>.deb</code> a la vez.</p>
+<h2 id="probar">
+            Probarlo: nginx, el AppImage y Xvfb
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Dos contenedores en una red propia: nginx sirviendo <code>servidor/</code> con el nombre <code>actualizaciones</code>, y el almacén 0.1.0 arrancado en Xvfb, el mismo truco de pantalla virtual de <a href="ta-primera-app.html">la primera app</a>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · levantar el servidor de actualizaciones</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker network create almacen-red
+docker run -d --name actualizaciones --network almacen-red \
+  -v "$PWD/servidor":/usr/share/nginx/html:ro nginx:alpine</code></pre>
+</div>
+<p>Este script hace de usuario: arranca la 0.1.0, espera, captura la pantalla, pulsa Intro sobre el botón (el módulo le da el foco) y vuelve a capturar cuando la app se ha reiniciado. Las sumas SHA-256 del principio y del final dicen qué fichero hay instalado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · probar-actualizacion.sh</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">#!/bin/bash
+set -u
+apt-get update -qq &gt;/dev/null 2&gt;&amp;1 &amp;&amp; apt-get install -y -qq xdotool &gt;/dev/null 2&gt;&amp;1
+mkdir -p /opt/almacen
+cp /work/instalada/almacen_0.1.0_aarch64.AppImage /opt/almacen/almacen.AppImage
+chmod +x /opt/almacen/almacen.AppImage
+sha256sum /opt/almacen/almacen.AppImage /work/servidor/almacen_0.2.0_aarch64.AppImage
+
+Xvfb :99 -screen 0 1024x768x24 &gt;/dev/null 2&gt;&amp;1 &amp;
+export DISPLAY=:99 APPIMAGE_EXTRACT_AND_RUN=1
+eval "$(dbus-launch --sh-syntax)"
+sleep 2
+
+/opt/almacen/almacen.AppImage &gt;/work/logs/13-app.log 2&gt;&amp;1 &amp;
+sleep 20
+import -window root /work/captura-0.1.0.png
+VENTANA=$(xdotool search --name "Almacén" | head -1)
+xdotool windowactivate --sync "$VENTANA" 2&gt;/dev/null
+xdotool key Return
+sleep 40
+import -window root /work/captura-0.2.0.png
+ps -eo pid,args | grep -v grep | grep -i almacen
+sha256sum /opt/almacen/almacen.AppImage
+cat /work/logs/13-app.log</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · ejecutarlo en la misma red</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">mkdir -p logs
+docker run --rm --network almacen-red -v "$PWD":/work tauri-almacen bash /work/probar-actualizacion.sh</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">7656e14273860b020142ad6b285863642f1c404a6dc64b75d8a06af766ec8e75  /opt/almacen/almacen.AppImage
+60d04814f4b8ea0d731185b426dc5437e7fb94bead4c97aa44cc09a3c8b2dc99  /work/servidor/almacen_0.2.0_aarch64.AppImage
+    347 /opt/almacen/almacen.AppImage
+    354 almacen
+60d04814f4b8ea0d731185b426dc5437e7fb94bead4c97aa44cc09a3c8b2dc99  /opt/almacen/almacen.AppImage
+
+(almacen:185): dbind-WARNING **: 08:29:08.991: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+Almacén abierto en /root/.local/share/com.tienda.almacen/almacen.db
+
+(almacen:354): dbind-WARNING **: 08:29:29.319: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+Almacén abierto en /root/.local/share/com.tienda.almacen/almacen.db</code></pre>
+</div>
+<p>Antes, el instalado (<code>7656e1…</code>) y el publicado (<code>60d048…</code>) difieren; al final, el instalado tiene la suma de la 0.2.0: el updater lo ha sustituido en su sitio. El registro muestra dos arranques, el PID 185 (la 0.1.0) y el 354 (la 0.2.0); los avisos de AT-SPI solo dicen que el contenedor no tiene bus de accesibilidad.</p>
+<p>En las capturas, la 0.1.0 muestra «Hay una versión nueva: 0.2.0 (tienes la 0.1.0).» con el botón enfocado, y tras el reinicio, «Versión 0.2.0: estás al día.». El inventario sigue en 12 cafés, 3 tazas y 5 teteras: SQLite vive en el directorio de datos de la app, no dentro del AppImage.</p>
+<p>El registro de nginx confirma el otro lado: una petición al JSON por cada arranque y una sola descarga del AppImage.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · docker logs actualizaciones, salida real (solo las peticiones)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">192.168.155.3 - - [14/Dec/2026:08:29:09 +0000] "GET /latest.json HTTP/1.1" 200 693 "-" "tauri-plugin-updater/2.14.1" "-"
+192.168.155.3 - - [14/Dec/2026:08:29:28 +0000] "GET /almacen_0.2.0_aarch64.AppImage HTTP/1.1" 200 97257992 "-" "tauri-plugin-updater/2.14.1" "-"
+192.168.155.3 - - [14/Dec/2026:08:29:29 +0000] "GET /latest.json HTTP/1.1" 200 693 "-" "tauri-plugin-updater/2.14.1" "-"</code></pre>
+</div>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Por qué APPIMAGE_EXTRACT_AND_RUN</p>
+<p>Un contenedor sin privilegios no tiene FUSE para montar el AppImage. Con <code>APPIMAGE_EXTRACT_AND_RUN=1</code> se extrae y se ejecuta, y aun así define <code>APPIMAGE</code> con la ruta del fichero original, que es la que usan el updater para saber qué sustituir y <code>relaunch()</code> para saber qué arrancar. En un escritorio Linux normal no hace falta.</p>
+  </div>
+</div>
+<h2 id="dinamico">
+            Un servidor dinámico: 204 si no hay nada
+            <a href="#dinamico" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un <code>latest.json</code> estático manda a todos a la misma versión. Para despliegues graduales o para bloquear una versión rota, el endpoint puede llevar variables que el updater sustituye, <code>{{current_version}}</code>, <code>{{target}}</code>, <code>{{arch}}</code> y <code>{{bundle_type}}</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · un endpoint dinámico en tauri.conf.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">"endpoints": [
+  "https://actualizaciones.tienda.example/almacen/{{target}}/{{arch}}/{{current_version}}"
+]</code></pre>
+</div>
+<p>El servidor contesta <strong>204</strong> si esa instalación no debe actualizarse (<code>check()</code> devuelve <code>null</code>) o <strong>200</strong> con un JSON de una sola plataforma, con <code>url</code> y <code>signature</code> en la raíz. Sale del código del plugin (<code>updater.rs</code>); aquí solo hemos ejecutado el JSON estático.</p>
+<h2 id="errores">
+            Errores que rompen las actualizaciones
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas que vas a encontrarte</p>
+<ul>
+  <li><strong>La 0.1.0 sin updater.</strong> Si la primera versión que repartes no lleva el plugin y la clave pública, no hay forma de que se actualice sola. El updater va desde el primer paquete.</li>
+  <li><strong>Copiar a mano la firma del paquete equivocado</strong> a <code>latest.json</code>. La descarga falla al verificar, que es lo correcto, pero nadie se actualiza. Genera el JSON con un script, como <code>publicar.sh</code>.</li>
+  <li><strong>Endpoint <code>http</code> en release</strong> sin la opción peligrosa: la app <strong>no llega a arrancar</strong>. No es <code>check()</code> lo que falla: el plugin valida los endpoints al deserializar su configuración de <code>tauri.conf.json</code>, cuando Tauri lo inicializa al construir la app, y el error vuelve como <code>PluginInitialization</code> con <code>InsecureTransportProtocol</code> dentro; el <code>expect</code> de <code>run()</code> lo convierte en un <em>panic</em>. En desarrollo solo sale un aviso por la consola, así que se descubre con el primer build de release.</li>
+  <li><strong>Dar por bueno un plugin sin arrancar la app.</strong> El updater cambió las features de <code>reqwest</code> y los tests no lo vieron.</li>
+  <li><strong>Esperar que el <code>.deb</code> se actualice igual que el AppImage.</strong> Instalar un paquete del sistema necesita privilegios; no lo hemos probado aquí.</li>
+</ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra <code>tauri-plugin-updater</code> 2.14.1, <code>tauri-plugin-process</code> 2.4.0 y el CLI 2.13.1, en diciembre de 2026. <code>requireSignedVersion</code> es reciente: las firmas de CLIs anteriores no llevan la versión y, con la opción activada, se rechazan. Si vienes de una versión antigua del CLI, vuelve a firmar y publicar antes de activarla.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Esto no lo hemos ejecutado aquí</p>
+<p>La actualización del <code>.deb</code> y del RPM, y las de macOS y Windows. Solo se ha ejecutado la del AppImage en Linux arm64, dentro de Docker. La lógica de los otros formatos está en el código del plugin, pero no hemos visto ninguna de esas instalaciones completarse.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>El updater te conviene cuando…</h4>
+    <ul>
+      <li>Distribuyes la app fuera de las tiendas (AppImage, instalador de Windows, DMG) y quieres que todas las instalaciones estén al día</li>
+      <li>Corriges fallos con frecuencia y no puedes depender de que cada usuario descargue la versión nueva</li>
+      <li>Necesitas poder parar una versión rota: con un endpoint dinámico, respondes 204 y nadie la instala</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No es para…</h4>
+    <ul>
+      <li>Android e iOS: actualiza la tienda de aplicaciones y el plugin no existe allí</li>
+      <li>Apps publicadas en Microsoft Store o Mac App Store, que tienen su propio mecanismo</li>
+      <li>Linux instalado con <code>.deb</code> desde un repositorio: el gestor de paquetes ya actualiza, y mejor</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El updater pide un JSON, descarga el paquete de su plataforma, verifica la firma con la clave pública que lleva dentro y lo instala; la firma es obligatoria.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La clave privada se genera con <code>tauri signer generate</code>, vive fuera del repositorio y no se puede perder: sin ella, ninguna instalación vuelve a actualizarse.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>createUpdaterArtifacts</code> produce los <code>.sig</code>; <code>pubkey</code>, <code>endpoints</code> y <code>requireSignedVersion</code> van en <code>plugins.updater</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>tauri add updater</code> declara la dependencia solo para escritorio pero registra el plugin sin condición: muévelo a <code>#[cfg(desktop)]</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El updater activa TLS en el <code>reqwest</code> que ya usaba la sincronización; sin un proveedor de rustls instalado al arrancar, la app muere antes de abrir la ventana, y los tests no lo ven.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En la interfaz, <code>check()</code>, <code>downloadAndInstall()</code> con su canal de progreso y <code>relaunch()</code> del plugin process, con <code>process:allow-restart</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Probado de verdad en Docker: nginx sirve <code>latest.json</code> y el AppImage, y la 0.1.0 se sustituye por la 0.2.0 (misma suma SHA-256) y se reinicia en la versión nueva sin perder los datos.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-empaquetar-y-firmar.html">
+              <small>← Anterior</small>
+              <b>Empaquetar para cada sistema y firmar</b>
+            </a>
+            <a href="ta-android.html" class="next">
+              <small>Siguiente →</small>
+              <b>"Del escritorio a Android: qué cambia y qué no existe"</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
