@@ -54,6 +54,12 @@ el diff crece). No se limpian en bloque fuera de un issue propio.
   de los módulos de `assets/js/modules/`. Si un dato pesa demasiado para cargarlo
   siempre —el índice de búsqueda son ~3 MB— se **inyecta el `<script>` bajo
   demanda**, que sí funciona por `file://` (ver `assets/js/modules/search.js`).
+- **`tutorials/catalog.json` es para fuera, no para las páginas.** Lo genera
+  `scripts/generar-catalogo.js` (tutoriales, cursos con sus módulos y examen, y
+  rutas) para quien lee el catálogo desde otra app, como el módulo de Formación
+  de Nexo, por GitHub Pages. Ninguna página lo carga. Su forma es un contrato:
+  quitar o renombrar un campo sube `VERSION_DEL_ESQUEMA`; añadir uno, no.
+  `validar.js` da ERROR si está desfasado.
 - **Una vista = una página.** Inicio (`index.html`), Rutas (`rutas.html`), Cursos
   (`cursos.html`) y Artículos (`articulos.html`) son páginas HTML reales con
   navegación por `<a href>`, **no** pestañas conmutadas por JS sobre una sola
