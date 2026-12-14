@@ -23,6 +23,7 @@
   const WORD_CHARACTERS = "\\p{L}\\p{N}_";
   const IDENTIFIER_JOINERS = ".:/\\-";
   const IDENTIFIER_PREFIXES = "$>";
+  const FILE_EXTENSION_MARK = ".";
   const SPEECH_LANGUAGE = "es-ES";
   const SPEECH_RATE = 1;
   const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
@@ -38,9 +39,17 @@
 
     const start = `(^|[^${WORD_CHARACTERS}${IDENTIFIER_JOINERS}${IDENTIFIER_PREFIXES}])`;
     const end = `(?![${WORD_CHARACTERS}]|[${IDENTIFIER_JOINERS}][${WORD_CHARACTERS}])`;
-    const pattern = new RegExp(`${start}(${terms.map(escapeForRegExp).join("|")})${end}`, "gu");
+    const extensions = terms.filter((term) => term.startsWith(FILE_EXTENSION_MARK));
+    const anyTerm = `${start}(${terms.map(escapeForRegExp).join("|")})${end}`;
+    const extensionEnd = `(?![${WORD_CHARACTERS}])`;
+    const extensionAfterFileName = `([${WORD_CHARACTERS}])(${extensions.map(escapeForRegExp).join("|")})${extensionEnd}`;
+    const alternatives = extensions.length === 0 ? [anyTerm] : [anyTerm, extensionAfterFileName];
+    const pattern = new RegExp(alternatives.join("|"), "gu");
 
-    return (text) => text.replace(pattern, (match, before, term) => before + dictionary[term]);
+    return (text) =>
+      text.replace(pattern, (match, before, term, fileName, extension) =>
+        term === undefined ? `${fileName} ${dictionary[extension]}` : before + dictionary[term],
+      );
   }
 
   function audibleText(node) {

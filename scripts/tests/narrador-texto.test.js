@@ -92,6 +92,15 @@ test("a term that is part of a command, a path or a variable is not replaced", a
   assert.deepEqual(texts, ["Ejecuta cache:clear", "Edita config/cache.php", "Lee $request->input()", "Instala build-essential"]);
 });
 
+test("a file extension in the dictionary is replaced after any file name", async () => {
+  const texts = await readTexts({
+    nodes: paragraphs("Abre cupones.feature y envio.feature:7", "Guarda los .feature", "Edita config/cache.php"),
+    dictionary: { ".feature": "punto fícher", cache: "caché" },
+  });
+
+  assert.deepEqual(texts, ["Abre cupones punto fícher y envio punto fícher:7", "Guarda los punto fícher", "Edita config/cache.php"]);
+});
+
 test("a term at the end of a sentence is still replaced", async () => {
   const texts = await readTexts({ nodes: paragraphs("Vacía la cache. Y sigue."), dictionary: { cache: "caché" } });
 
