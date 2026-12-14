@@ -1315,4 +1315,60 @@ window.MENTORAI_COURSES = [
       },
     ],
   },
+  {
+    slug: "capacitor",
+    title: "Capacitor 9: tu webapp como app de Android e iOS",
+    summary:
+      "Capacitor 9.2 de punta a punta con la app de la tienda: qué es y cuándo elegirlo frente a una PWA, Tauri, React Native o Flutter, cómo carga tu web y habla con lo nativo, el APK compilado en Docker sin Android Studio, iOS con Xcode y Swift Package Manager, plugins oficiales, cámara y escáner, la tienda sin conexión, un plugin propio en Kotlin y Swift, push, deep links, seguridad del puente, tests, firma y publicación, y cómo mantenerla al día. Con lo que aquí no se puede ejecutar (iOS, dispositivo, tiendas) dicho claramente.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "Qué es Capacitor",
+        summary: "Qué problema resuelve, el primer proyecto y cómo funciona por dentro.",
+        lessons: [
+          "cp-que-es-capacitor",
+          "cp-primer-proyecto",
+          "cp-por-dentro",
+        ],
+      },
+      {
+        title: "El ciclo de trabajo",
+        summary: "Compilar, recargar en caliente y lo que pide cada plataforma.",
+        lessons: [
+          "cp-ciclo-de-desarrollo",
+          "cp-android-sin-android-studio",
+          "cp-ios-xcode-y-spm",
+        ],
+      },
+      {
+        title: "Las APIs nativas en la tienda",
+        summary: "Plugins oficiales, cámara, modo sin conexión y un plugin propio.",
+        lessons: [
+          "cp-plugins-oficiales",
+          "cp-camara-y-escaner",
+          "cp-sin-conexion",
+          "cp-plugin-propio",
+        ],
+      },
+      {
+        title: "Notificaciones, enlaces y seguridad",
+        summary: "Lo que conecta la app con el mundo y lo que la protege.",
+        lessons: [
+          "cp-notificaciones-push",
+          "cp-deep-links",
+          "cp-seguridad",
+        ],
+      },
+      {
+        title: "Calidad, publicación y mantenimiento",
+        summary: "Tests, firma, tiendas y cómo seguir al día con cada versión.",
+        lessons: [
+          "cp-testing",
+          "cp-publicar",
+          "cp-mantener-la-app",
+        ],
+      },
+    ],
+  },
 ];

@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Escanear códigos de barras y hacer fotos — MentorAI</title>
+    <meta name="description" content="Añade al carrito escaneando el código de barras y adjunta una foto a una devolución con @capacitor/barcode-scanner y @capacitor/camera: permisos en Android e iOS, cancelaciones que no son errores, qué pasa en la web y por qué el escáner se carga bajo demanda." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Capacitor</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Escanear códigos de barras y hacer fotos</h1>
+        <p class="tutorial-hero__lead">
+          La cámara es el primer recurso de la tienda que el usuario puede negarte. Aquí la usas dos veces, para escanear y para fotografiar, y aprendes lo que no sale en el ejemplo de la documentación: quién declara los permisos, qué devuelve cada plataforma al cancelar y cuánto pesa el escáner en tu web.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            42 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Capacitor
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#instalar">Los dos plugins</a></li>
+            <li><a href="#permisos">Permisos: quién los declara y quién los pide</a></li>
+            <li><a href="#escaner">El escáner: opciones y la traducción a producto</a></li>
+            <li><a href="#web">Qué pasa en la web, y lo que pesa</a></li>
+            <li><a href="#camara">La cámara: una foto para la devolución</a></li>
+            <li><a href="#app-js">La tienda con escáner y devoluciones</a></li>
+            <li><a href="#test">Los tests del escáner y de la devolución</a></li>
+            <li><a href="#apk">Lo que pesa en el APK</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="cp-plugins-oficiales.html">Preferences, App y Share</a> la tienda aprendió a guardar el carrito con un almacén que recibe el plugin por parámetro. Esta lección repite ese patrón con dos plugins que tocan la cámara: <code>@capacitor/barcode-scanner</code> para añadir un producto escaneando su código, y <code>@capacitor/camera</code> para adjuntar una foto a una devolución. La novedad son los permisos: hasta ahora ningún plugin necesitaba preguntar nada al usuario.</p>
+
+<h2 id="instalar">
+            Los dos plugins
+            <a href="#instalar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · instalar escáner y cámara</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">npm install @capacitor/barcode-scanner@^4.0.1 @capacitor/camera@^9.0.1
+npm run build
+npx cap sync</code></pre>
+</div>
+<p>El escáner tiene su propia numeración: la rama 4.x es la que funciona con Capacitor 9, y para un proyecto en la 8 tocaría la 3.x. La cámara sigue la numeración del núcleo. Tras el sync, Android e iOS ven los cinco plugins de la tienda:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npx cap sync (parte de Android)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">[info] Found 5 Capacitor plugins for android:
+       @capacitor/app@9.0.2
+       @capacitor/barcode-scanner@4.0.1
+       @capacitor/camera@9.0.1
+       @capacitor/preferences@9.0.2
+       @capacitor/share@9.0.2</code></pre>
+</div>
+<p>Los dos plugins quedan apuntados en las dependencias del <code>package.json</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">json · package.json</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="json">{
+  "name": "tienda",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/",
+    "android": "vite build &amp;&amp; cap run android",
+    "dev:android": "cap run android --forwardPorts 5173:5173 --url http://localhost:5173"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/barcode-scanner": "^4.0.1",
+    "@capacitor/camera": "^9.0.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "vite": "^7.3.1"
+  }
+}</code></pre>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra <code>@capacitor/barcode-scanner</code> 4.0.1 (que exige <code>@capacitor/core</code> 9 o superior) y <code>@capacitor/camera</code> 9.0.1, en diciembre de 2026. En Android, el escáner se apoya en <code>io.ionic.libs:ionbarcode-android</code> 2.1.3 y la cámara en <code>io.ionic.libs:ioncamera-android</code> 1.0.5; los códigos de error que usa esta lección salen de esas versiones y pueden cambiar.</p>
+  </div>
+</div>
+
+<h2 id="permisos">
+            Permisos: quién los declara y quién los pide
+            <a href="#permisos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un permiso de cámara tiene dos mitades, y cada plataforma las reparte a su manera:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>Android</th><th>iOS</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Declararlo</td><td><code>&lt;uses-permission android:name="android.permission.CAMERA" /&gt;</code> en el manifiesto</td><td>Una frase en <code>Info.plist</code> (<code>NSCameraUsageDescription</code>) que el sistema enseña al preguntar</td></tr>
+      <tr><td>Pedirlo</td><td>En tiempo de ejecución, cuando hace falta</td><td>En tiempo de ejecución, con tu frase en el diálogo</td></tr>
+      <tr><td>Quién lo pide en la tienda</td><td>El propio plugin, al escanear o al hacer la foto</td><td>El propio plugin</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>En Android hay un detalle que no se ve en ningún fichero tuyo. El manifiesto final de la app es la <strong>fusión</strong> del tuyo con los de todas las librerías, y la librería del escáner (<code>ionbarcode-android</code>) ya declara <code>android.permission.CAMERA</code> en el suyo. Instalar el escáner basta para que tu app pida cámara. Lo confirma el APK compilado, leído con <code>aapt2 dump badging</code> sin haber tocado todavía el manifiesto de la tienda:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · aapt2 dump badging app-debug.apk, sin tocar el manifiesto (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='com.ejemplo.tienda.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+  uses-feature: name='android.hardware.camera'
+  uses-implied-feature: name='android.hardware.camera' reason='requested android.permission.CAMERA permission'
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'</code></pre>
+</div>
+<p>El informe de la fusión (<code>android/app/build/intermediates/manifest_merge_blame_file/debug/…/manifest-merger-blame-debug-report.txt</code>) dice de dónde sale cada línea: <code>CAMERA</code> viene de <code>io.ionic.libs:ionbarcode-android:2.1.3</code>, y <code>ACCESS_NETWORK_STATE</code> de <code>androidx.media3:media3-common</code>, que llega con la cámara. Ninguna de las dos está en tu código. Y fíjate en la línea <code>uses-implied-feature</code>: como la app pide <code>CAMERA</code>, aapt2 deduce que la app <em>exige</em> tener cámara.</p>
+<p>Y esa fusión cambia el comportamiento de <em>otro</em> plugin. La documentación de <code>@capacitor/camera</code> dice que en Android no necesita permisos, porque hace la foto con la app de cámara del sistema. Pero su código comprueba si el manifiesto declara <code>CAMERA</code>, y si lo declara, pide el permiso antes de abrirla. En la tienda lo declara (por el escáner), así que la cámara también preguntará. No es un fallo: es la razón de que la tienda trate «sin permiso» en los dos sitios.</p>
+<p>La tienda declara el permiso en su propio manifiesto de todas formas. No cambia el resultado de la fusión, pero deja escrito en tu código que la app usa la cámara, en vez de depender de lo que declare hoy una librería. Y añade la línea que sí cambia algo: <code>uses-feature</code> con <code>required="false"</code> sustituye a esa característica deducida y dice que la cámara es opcional, para que la tienda pueda instalarse en un dispositivo sin cámara y comprar con los botones.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">xml · android/app/src/main/AndroidManifest.xml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="xml">&lt;?xml version="1.0" encoding="utf-8"?&gt;
+&lt;manifest xmlns:android="http://schemas.android.com/apk/res/android"&gt;
+
+    &lt;application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"&gt;
+
+        &lt;activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true"&gt;
+
+            &lt;intent-filter&gt;
+                &lt;action android:name="android.intent.action.MAIN" /&gt;
+                &lt;category android:name="android.intent.category.LAUNCHER" /&gt;
+            &lt;/intent-filter&gt;
+
+        &lt;/activity&gt;
+
+        &lt;provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true"&gt;
+            &lt;meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"&gt;&lt;/meta-data&gt;
+        &lt;/provider&gt;
+    &lt;/application&gt;
+
+    &lt;!-- Permissions --&gt;
+
+    &lt;uses-permission android:name="android.permission.INTERNET" /&gt;
+    &lt;uses-permission android:name="android.permission.CAMERA" /&gt;
+    &lt;uses-feature android:name="android.hardware.camera" android:required="false" /&gt;
+&lt;/manifest&gt;</code></pre>
+</div>
+<p>Con estas dos líneas, el mismo <code>aapt2 dump badging</code> cambia justo donde importa: la cámara deja de ser una característica exigida.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · aapt2 dump badging app-debug.apk, con el manifiesto de la tienda (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='com.ejemplo.tienda.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+  uses-feature-not-required: name='android.hardware.camera'
+  uses-feature: name='android.hardware.faketouch'
+  uses-implied-feature: name='android.hardware.faketouch' reason='default feature for all apps'</code></pre>
+</div>
+<p><code>aapt2</code> está en <code>build-tools</code>, el paquete que instaló el script de <a href="cp-android-sin-android-studio.html">la lección del APK</a>; se ejecuta en el mismo contenedor amd64: <code>/sdk/build-tools/36.0.0/aapt2 dump badging android/app/build/outputs/apk/debug/app-debug.apk</code>.</p>
+<p>En iOS no hay fusión que te salve: sin la clave en <code>Info.plist</code>, la app no puede usar la cámara. El escáner pide <code>NSCameraUsageDescription</code>, y la documentación de la cámara pide además las dos de la fototeca. Las tres frases las lee el usuario en el diálogo del sistema, así que deben decir para qué, no solo qué:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">xml · ios/App/App/Info.plist (fragmento)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="xml">	&lt;key&gt;NSCameraUsageDescription&lt;/key&gt;
+	&lt;string&gt;La tienda usa la cámara para escanear el código de barras de un producto y para fotografiar lo que devuelves.&lt;/string&gt;
+	&lt;key&gt;NSPhotoLibraryAddUsageDescription&lt;/key&gt;
+	&lt;string&gt;La tienda puede guardar en tu fototeca la foto de una devolución si se lo pides.&lt;/string&gt;
+	&lt;key&gt;NSPhotoLibraryUsageDescription&lt;/key&gt;
+	&lt;string&gt;La tienda puede adjuntar a una devolución una foto que ya tengas.&lt;/string&gt;</code></pre>
+</div>
+
+<h2 id="escaner">
+            El escáner: opciones y la traducción a producto
+            <a href="#escaner" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El plugin exporta una clase, <code>CapacitorBarcodeScanner</code>, con un único método: <code>scanBarcode(opciones)</code>. Abre una pantalla nativa con la cámara y resuelve con <code>{ ScanResult, format }</code>: el texto leído y el formato como número. Las opciones que usa la tienda:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Valor en la tienda</th><th>Para qué</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>hint</code> (obligatoria)</td><td><code>CapacitorBarcodeScannerTypeHint.EAN_13</code></td><td>Qué formato buscar; <code>ALL</code> acepta cualquiera. Los productos llevan EAN-13</td></tr>
+      <tr><td><code>scanInstructions</code></td><td>«Apunta al código de barras del producto»</td><td>El texto sobre la cámara</td></tr>
+      <tr><td><code>cameraDirection</code></td><td><code>BACK</code></td><td>Cámara trasera (es el valor por defecto)</td></tr>
+      <tr><td><code>cancelButtonAccessibilityLabel</code></td><td>«Cancelar el escaneo»</td><td>Lo que lee el lector de pantalla en el botón de cancelar; sin ella, nada</td></tr>
+      <tr><td><code>android.scanningLibrary</code></td><td><code>ZXING</code></td><td>Qué motor lee el código en Android</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Sobre ZXing y ML Kit, lo verificable es esto: la documentación del plugin dice que ZXing lee todos los formatos y ML Kit todos menos <code>MAXICODE</code>, <code>RSS_14</code>, <code>RSS_EXPANDED</code> y <code>UPC_EAN_EXTENSION</code>; en el código compilado de <code>ionbarcode-android</code> 2.1.3, ML Kit solo se usa si pasas <code>mlkit</code>, y en cualquier otro caso se usa ZXing. Las dos librerías van dentro del APK elijas la que elijas, porque el plugin depende de ambas. Para EAN-13 valen las dos; la tienda fija ZXing para que la elección quede escrita.</p>
+<p>El resultado del escáner es un texto, no un producto. Traducirlo es lógica pura de la tienda, y va en su propio módulo, que recibe el lector por parámetro como el almacén de la lección anterior:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/js/escaner.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const CODIGO_CANCELADO = "OS-PLUG-BARC-0006";
+const CODIGO_SIN_PERMISO = "OS-PLUG-BARC-0007";
+const MENSAJE_CANCELADO_EN_WEB = "Couldn’t scan because the process was cancelled.";
+
+export const CODIGOS_DE_BARRAS = new Map([
+  ["2000000000015", "taza"],
+  ["2000000000022", "camiseta"],
+  ["2000000000039", "pegatinas"],
+]);
+
+export function idProductoPorCodigo(codigo, codigos = CODIGOS_DE_BARRAS) {
+  return codigos.get(codigo.trim()) ?? null;
+}
+
+function esCancelacion(error) {
+  return error.code === CODIGO_CANCELADO || error.message === MENSAJE_CANCELADO_EN_WEB;
+}
+
+export function crearEscaner(lector, opciones) {
+  return {
+    async escanear() {
+      try {
+        const { ScanResult } = await lector.scanBarcode(opciones);
+        const idProducto = idProductoPorCodigo(ScanResult);
+
+        if (idProducto === null) {
+          return { estado: "desconocido", codigo: ScanResult };
+        }
+
+        return { estado: "encontrado", idProducto };
+      } catch (error) {
+        if (esCancelacion(error)) {
+          return { estado: "cancelado" };
+        }
+
+        if (error.code === CODIGO_SIN_PERMISO) {
+          return { estado: "sin-permiso" };
+        }
+
+        throw error;
+      }
+    },
+  };
+}</code></pre>
+</div>
+<p><code>escanear()</code> devuelve siempre un objeto con un <code>estado</code>, en vez de lanzar para todo, porque la interfaz necesita distinguir cuatro situaciones que no son igual de graves: producto encontrado, código ajeno a la tienda, cancelación y permiso denegado. Solo lo inesperado se propaga como error.</p>
+<p>Los códigos de error no son una invención: salen del código de los plugins. En iOS, el plugin del escáner define <code>scanningCancelled = 6</code> y <code>cameraAccessDenied = 7</code> con el prefijo <code>OS-PLUG-BARC-</code>; la librería de Android usa los mismos números. La web es la excepción: su implementación rechaza la cancelación con un <code>Error</code> sin <code>code</code>, solo con el mensaje. Por eso <code>esCancelacion</code> mira las dos cosas.</p>
+
+<h2 id="web">
+            Qué pasa en la web, y lo que pesa
+            <a href="#web" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El escáner tiene implementación web: usa la librería <code>html5-qrcode</code> y la cámara del navegador con <code>getUserMedia</code>, dentro de un diálogo que el plugin inserta en tu página. Con <code>npm start</code> puedes probar el flujo en el navegador, sin móvil.</p>
+<p>Esa implementación tiene un coste que solo se ve al compilar. La primera versión de la tienda importaba el plugin arriba de <code>app.js</code>, como los demás, y este fue el build:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm run build con import estático del escáner (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">../dist/index.html                        1.31 kB │ gzip:   0.61 kB
+../dist/assets/index-CBdiHnCW.js         17.96 kB │ gzip:   4.61 kB
+../dist/assets/tienda-BdbtifRC.js        31.99 kB │ gzip:   7.79 kB
+../dist/assets/definitions-Dvi3YkGT.js  983.78 kB │ gzip: 173.91 kB
+✓ built in 4.13s</code></pre>
+</div>
+<p>Casi un mega de JavaScript (sin minificar, que es como viene configurado Vite en la plantilla de Capacitor). La causa está en el paquete: sus definiciones construyen la lista de formatos a partir de <code>html5-qrcode</code>, así que importar el plugin arrastra la librería entera aunque la app corra en nativo y nunca la use. Y como era un import estático, <code>index.html</code> lo precargaba al abrir la tienda: <code>&lt;link rel="modulepreload" href="/assets/definitions-Dvi3YkGT.js"&gt;</code>.</p>
+<p>La solución es cargar el plugin cuando el usuario pulsa «Escanear», con <code>import()</code> dinámico. Vite lo separa en su propio fichero y deja de precargarlo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm run build con import dinámico (salida real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">&gt; tienda@1.0.0 build
+&gt; vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 56 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist/diagnostico.html                     0.75 kB │ gzip:   0.40 kB
+../dist/index.html                           1.32 kB │ gzip:   0.61 kB
+../dist/assets/style-DfKfbDVD.css            0.42 kB │ gzip:   0.27 kB
+../dist/assets/web-CDF5NE7e.js               0.58 kB │ gzip:   0.30 kB
+../dist/assets/style-C06LRv7p.js             1.19 kB │ gzip:   0.50 kB
+../dist/assets/web-BiJNAo-P.js               1.23 kB │ gzip:   0.47 kB
+../dist/assets/diagnostico-DN-e9ZCv.js       1.43 kB │ gzip:   0.66 kB
+../dist/assets/web-bLOW1KJL.js               1.99 kB │ gzip:   0.69 kB
+../dist/assets/preload-helper-DPb_hSpc.js    2.02 kB │ gzip:   0.89 kB
+../dist/assets/web-DJJ202x2.js               6.72 kB │ gzip:   1.93 kB
+../dist/assets/index-CBdiHnCW.js            17.96 kB │ gzip:   4.61 kB
+../dist/assets/tienda-Br2-eyEv.js           27.77 kB │ gzip:   6.44 kB
+../dist/assets/index-3MtQRMvO.js           986.94 kB │ gzip: 174.98 kB
+✓ built in 8.53s</code></pre>
+</div>
+<p>El mega sigue en el APK (está en <code>dist</code>), pero ya no se carga al arrancar: <code>index.html</code> precarga <code>style</code>, <code>preload-helper</code> e <code>index-CBdiHnCW.js</code> (el núcleo de Capacitor), y el fichero grande, <code>index-3MtQRMvO.js</code>, llega la primera vez que alguien escanea.</p>
+
+<h2 id="camara">
+            La cámara: una foto para la devolución
+            <a href="#camara" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En <code>@capacitor/camera</code> 9 el método para hacer una foto es <code>takePhoto(opciones)</code>. El clásico <code>getPhoto</code> sigue existiendo, pero está marcado como obsoleto: la documentación pide <code>takePhoto</code> para la cámara y <code>chooseFromGallery</code> para elegir de la galería. <code>takePhoto</code> resuelve con un objeto que trae, entre otras cosas, <code>webPath</code>: una ruta que la WebView puede usar directamente como <code>src</code> de una imagen.</p>
+<p>La tienda usa dos opciones:</p>
+<ul>
+  <li><strong><code>quality: 70</code></strong>: calidad JPEG de 0 a 100 (por defecto 100). Una foto de devolución no necesita más, y pesa menos al subirla.</li>
+  <li><strong><code>webUseInput: true</code></strong>: solo afecta a la web. Sin ella, el plugin intenta usar el componente de cámara de PWA Elements, y si no está registrado escribe un error en consola y cae a un <code>&lt;input type="file"&gt;</code>. La tienda quitó PWA Elements en <a href="cp-primer-proyecto.html">el primer proyecto</a> porque se cargaba desde unpkg y rompía el modo sin conexión, así que va directa al <code>input</code>.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/js/devolucion.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const CODIGO_CANCELADA = "OS-PLUG-CAMR-0006";
+const CODIGO_SIN_PERMISO = "OS-PLUG-CAMR-0003";
+const MENSAJE_CANCELADA_EN_WEB = "User cancelled photos app";
+const CALIDAD_JPEG = 70;
+
+function esCancelacion(error) {
+  return error.code === CODIGO_CANCELADA || error.message === MENSAJE_CANCELADA_EN_WEB;
+}
+
+export function crearFotoDevolucion(camara) {
+  return {
+    async hacerFoto() {
+      try {
+        const foto = await camara.takePhoto({ quality: CALIDAD_JPEG, webUseInput: true });
+
+        return { estado: "hecha", ruta: foto.webPath };
+      } catch (error) {
+        if (esCancelacion(error)) {
+          return { estado: "cancelada" };
+        }
+
+        if (error.code === CODIGO_SIN_PERMISO) {
+          return { estado: "sin-permiso" };
+        }
+
+        throw error;
+      }
+    },
+  };
+}</code></pre>
+</div>
+<p>La forma es la del escáner, con los códigos de la cámara: <code>OS-PLUG-CAMR-0006</code> al cancelar y <code>OS-PLUG-CAMR-0003</code> sin permiso (en Android, comprobados en <code>ioncamera-android</code> 1.0.5; en iOS, los que documenta el enum <code>CameraErrorCode</code> del plugin). En la web, cancelar el selector de archivos rechaza con el mensaje «User cancelled photos app» y sin código.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Si Android cierra la tienda mientras haces la foto</p>
+<p>La foto se hace en otra actividad, y con poca memoria Android puede terminar la tuya mientras tanto. La documentación del plugin recomienda escuchar <code>appRestoredResult</code> del plugin App para recuperar el resultado al volver. No lo hemos podido comprobar con <code>takePhoto</code>, cuyo código en Android usa el nuevo sistema de resultados de actividad, así que la tienda no lo incluye todavía; pruébalo en un dispositivo antes de fiarte de él.</p>
+  </div>
+</div>
+
+<h2 id="app-js">
+            La tienda con escáner y devoluciones
+            <a href="#app-js" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La página gana un botón para escanear, una sección de devoluciones y dos párrafos con <code>role="status"</code>, para que los lectores de pantalla anuncien el resultado sin mover el foco:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · src/index.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;title&gt;Tienda&lt;/title&gt;
+    &lt;meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" /&gt;
+    &lt;link rel="stylesheet" href="./css/style.css" /&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main&gt;
+      &lt;h1&gt;Tienda&lt;/h1&gt;
+      &lt;ul id="catalogo"&gt;&lt;/ul&gt;
+      &lt;button id="escanear" type="button"&gt;Escanear para añadir&lt;/button&gt;
+      &lt;p id="mensaje-escaner" role="status"&gt;&lt;/p&gt;
+      &lt;h2&gt;Carrito (&lt;span id="unidades"&gt;0&lt;/span&gt;)&lt;/h2&gt;
+      &lt;p&gt;Total: &lt;strong id="total"&gt;0,00 €&lt;/strong&gt;&lt;/p&gt;
+      &lt;button id="vaciar" type="button"&gt;Vaciar carrito&lt;/button&gt;
+      &lt;h2&gt;Devoluciones&lt;/h2&gt;
+      &lt;button id="foto-devolucion" type="button"&gt;Foto del producto que devuelves&lt;/button&gt;
+      &lt;p id="mensaje-devolucion" role="status"&gt;&lt;/p&gt;
+      &lt;img id="vista-devolucion" alt="Foto adjunta a la devolución" width="240" hidden /&gt;
+      &lt;p&gt;&lt;a href="./diagnostico.html"&gt;Diagnóstico&lt;/a&gt;&lt;/p&gt;
+    &lt;/main&gt;
+    &lt;script src="./js/app.js" type="module"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<p>Y <code>app.js</code> completo. Respecto a la lección anterior: importa <code>Camera</code> y los dos módulos nuevos, carga el escáner bajo demanda en <code>obtenerEscaner</code>, comparte <code>anadirAlCarrito</code> entre el botón y el escáner, y traduce cada estado a un mensaje. El aviso sin permiso remite a los ajustes del sistema, porque cuando el usuario ya denegó el permiso es el único sitio donde puede cambiarlo.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/js/app.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { App } from "@capacitor/app";
+import { Camera } from "@capacitor/camera";
+import { Preferences } from "@capacitor/preferences";
+import { Share } from "@capacitor/share";
+import { PRODUCTOS, anadir, carritoVacio, formatearEuros, totalCentimos, unidades } from "./carrito.js";
+import { crearAlmacenCarrito } from "./almacen-carrito.js";
+import { crearEscaner } from "./escaner.js";
+import { crearFotoDevolucion } from "./devolucion.js";
+
+const URL_PRODUCTOS = "https://tienda.example/productos/";
+const AVISO_SIN_PERMISO = "Sin permiso de cámara. Puedes activarlo en los ajustes del sistema, en Tienda.";
+
+const almacen = crearAlmacenCarrito(Preferences);
+let carrito = await almacen.cargar();
+const { value: sePuedeCompartir } = await Share.canShare();
+
+const fotoDevolucion = crearFotoDevolucion(Camera);
+
+let escaner = null;
+
+async function obtenerEscaner() {
+  if (escaner !== null) {
+    return escaner;
+  }
+
+  const plugin = await import("@capacitor/barcode-scanner");
+  escaner = crearEscaner(plugin.CapacitorBarcodeScanner, {
+    hint: plugin.CapacitorBarcodeScannerTypeHint.EAN_13,
+    scanInstructions: "Apunta al código de barras del producto",
+    cameraDirection: plugin.CapacitorBarcodeScannerCameraDirection.BACK,
+    cancelButtonAccessibilityLabel: "Cancelar el escaneo",
+    android: { scanningLibrary: plugin.CapacitorBarcodeScannerAndroidScanningLibrary.ZXING },
+  });
+
+  return escaner;
+}
+
+function pintar() {
+  document.querySelector("#unidades").textContent = unidades(carrito);
+  document.querySelector("#total").textContent = formatearEuros(totalCentimos(carrito));
+}
+
+function nombreDe(idProducto) {
+  return PRODUCTOS.find((producto) =&gt; producto.id === idProducto).nombre;
+}
+
+async function anadirAlCarrito(idProducto) {
+  carrito = anadir(carrito, idProducto);
+  await almacen.guardar(carrito);
+  pintar();
+}
+
+async function compartir(producto) {
+  try {
+    await Share.share({
+      title: producto.nombre,
+      text: `${producto.nombre} por ${formatearEuros(producto.precioCentimos)} en la tienda`,
+      url: `${URL_PRODUCTOS}${producto.id}`,
+      dialogTitle: "Compartir producto",
+    });
+  } catch (error) {
+    console.info(`No se compartió ${producto.id}: ${error.message}`);
+  }
+}
+
+async function escanearParaAnadir() {
+  const mensaje = document.querySelector("#mensaje-escaner");
+
+  try {
+    const resultado = await (await obtenerEscaner()).escanear();
+
+    if (resultado.estado === "cancelado") {
+      mensaje.textContent = "";
+      return;
+    }
+
+    if (resultado.estado === "sin-permiso") {
+      mensaje.textContent = AVISO_SIN_PERMISO;
+      return;
+    }
+
+    if (resultado.estado === "desconocido") {
+      mensaje.textContent = `El código ${resultado.codigo} no es de ningún producto de la tienda.`;
+      return;
+    }
+
+    await anadirAlCarrito(resultado.idProducto);
+    mensaje.textContent = `Añadido: ${nombreDe(resultado.idProducto)}.`;
+  } catch (error) {
+    mensaje.textContent = `No se ha podido escanear: ${error.message}`;
+  }
+}
+
+async function fotografiarDevolucion() {
+  const mensaje = document.querySelector("#mensaje-devolucion");
+  const vista = document.querySelector("#vista-devolucion");
+
+  try {
+    const resultado = await fotoDevolucion.hacerFoto();
+
+    if (resultado.estado === "cancelada") {
+      return;
+    }
+
+    if (resultado.estado === "sin-permiso") {
+      mensaje.textContent = AVISO_SIN_PERMISO;
+      return;
+    }
+
+    vista.src = resultado.ruta;
+    vista.hidden = false;
+    mensaje.textContent = "Foto lista para adjuntarla a la devolución.";
+  } catch (error) {
+    mensaje.textContent = `No se ha podido hacer la foto: ${error.message}`;
+  }
+}
+
+function crearBoton(texto, alPulsar) {
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.textContent = texto;
+  boton.addEventListener("click", alPulsar);
+
+  return boton;
+}
+
+const lista = document.querySelector("#catalogo");
+
+for (const producto of PRODUCTOS) {
+  const elemento = document.createElement("li");
+  const etiqueta = `${producto.nombre} (${formatearEuros(producto.precioCentimos)})`;
+
+  elemento.append(crearBoton(`Añadir ${etiqueta}`, () =&gt; anadirAlCarrito(producto.id)));
+
+  if (sePuedeCompartir) {
+    elemento.append(crearBoton(`Compartir ${producto.nombre}`, () =&gt; compartir(producto)));
+  }
+
+  lista.append(elemento);
+}
+
+document.querySelector("#escanear").addEventListener("click", escanearParaAnadir);
+document.querySelector("#foto-devolucion").addEventListener("click", fotografiarDevolucion);
+
+document.querySelector("#vaciar").addEventListener("click", async () =&gt; {
+  carrito = carritoVacio();
+  await almacen.vaciar();
+  pintar();
+});
+
+await App.addListener("backButton", ({ canGoBack }) =&gt; {
+  if (canGoBack) {
+    window.history.back();
+    return;
+  }
+
+  App.minimizeApp();
+});
+
+await App.addListener("resume", async () =&gt; {
+  carrito = await almacen.cargar();
+  pintar();
+});
+
+pintar();</code></pre>
+</div>
+
+<h2 id="test">
+            Los tests del escáner y de la devolución
+            <a href="#test" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Como <code>escaner.js</code> y <code>devolucion.js</code> no importan Capacitor, se prueban en Node con dobles de tres líneas: un lector que «lee» un código fijo y un plugin que falla con el código que le digas. Van en un fichero nuevo; el resto de tests no cambia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · test/escaner.test.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">import { test } from "node:test";
+import assert from "node:assert/strict";
+import { crearEscaner, idProductoPorCodigo } from "../src/js/escaner.js";
+import { crearFotoDevolucion } from "../src/js/devolucion.js";
+
+function lectorQueLee(codigo) {
+  return {
+    async scanBarcode() {
+      return { ScanResult: codigo, format: 9 };
+    },
+  };
+}
+
+function pluginQueFalla(code, message = "fallo simulado") {
+  const fallar = async () =&gt; {
+    throw Object.assign(new Error(message), { code });
+  };
+
+  return { scanBarcode: fallar, takePhoto: fallar };
+}
+
+test("traduce un código de barras conocido al producto", () =&gt; {
+  assert.equal(idProductoPorCodigo("2000000000022"), "camiseta");
+});
+
+test("ignora los espacios que a veces llegan alrededor del código", () =&gt; {
+  assert.equal(idProductoPorCodigo(" 2000000000015\n"), "taza");
+});
+
+test("un código que no es de la tienda no es ningún producto", () =&gt; {
+  assert.equal(idProductoPorCodigo("8410000000000"), null);
+});
+
+test("escanear un producto de la tienda lo encuentra", async () =&gt; {
+  const escaner = crearEscaner(lectorQueLee("2000000000039"), {});
+
+  assert.deepEqual(await escaner.escanear(), { estado: "encontrado", idProducto: "pegatinas" });
+});
+
+test("escanear un código ajeno devuelve el código para explicárselo al usuario", async () =&gt; {
+  const escaner = crearEscaner(lectorQueLee("8410000000000"), {});
+
+  assert.deepEqual(await escaner.escanear(), { estado: "desconocido", codigo: "8410000000000" });
+});
+
+test("cancelar el escaneo no es un error, ni en nativo ni en la web", async () =&gt; {
+  const nativo = crearEscaner(pluginQueFalla("OS-PLUG-BARC-0006"), {});
+  const web = crearEscaner(pluginQueFalla(undefined, "Couldn’t scan because the process was cancelled."), {});
+
+  assert.deepEqual(await nativo.escanear(), { estado: "cancelado" });
+  assert.deepEqual(await web.escanear(), { estado: "cancelado" });
+});
+
+test("sin permiso de cámara el escáner lo dice en vez de fallar", async () =&gt; {
+  const escaner = crearEscaner(pluginQueFalla("OS-PLUG-BARC-0007"), {});
+
+  assert.deepEqual(await escaner.escanear(), { estado: "sin-permiso" });
+});
+
+test("cualquier otro fallo del escáner se propaga", async () =&gt; {
+  const escaner = crearEscaner(pluginQueFalla("OS-PLUG-BARC-0004"), {});
+
+  await assert.rejects(escaner.escanear(), /fallo simulado/);
+});
+
+test("la foto de la devolución devuelve la ruta que la web puede pintar", async () =&gt; {
+  const camara = {
+    async takePhoto() {
+      return { type: 0, webPath: "https://localhost/_capacitor_file_/foto.jpg", saved: false };
+    },
+  };
+
+  const resultado = await crearFotoDevolucion(camara).hacerFoto();
+
+  assert.deepEqual(resultado, { estado: "hecha", ruta: "https://localhost/_capacitor_file_/foto.jpg" });
+});
+
+test("cancelar la foto de la devolución no es un error", async () =&gt; {
+  const resultado = await crearFotoDevolucion(pluginQueFalla("OS-PLUG-CAMR-0006")).hacerFoto();
+
+  assert.deepEqual(resultado, { estado: "cancelada" });
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · npm test</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">&gt; tienda@1.0.0 test
+&gt; node --test test/
+
+✔ añadir dos veces el mismo producto suma unidades y total (5.05643ms)
+✔ un producto que ya no está en el catálogo no suma (0.142377ms)
+✔ formatea en euros con coma decimal (132.10579ms)
+✔ el almacén guarda y recupera el carrito como JSON (2.227025ms)
+✔ sin nada guardado el carrito arranca vacío (0.261711ms)
+✔ el carrito sobrevive a cerrar y abrir la app (0.41763ms)
+✔ vaciar borra la clave y el siguiente arranque empieza de cero (0.229545ms)
+✔ fuera de la app la plataforma es web (0.804509ms)
+✔ en la web solo cuentan los plugins con implementación web (1.379432ms)
+✔ basta con que exista androidBridge para que Capacitor diga android (0.167793ms)
+✔ traduce un código de barras conocido al producto (1.710893ms)
+✔ ignora los espacios que a veces llegan alrededor del código (0.147835ms)
+✔ un código que no es de la tienda no es ningún producto (0.145668ms)
+✔ escanear un producto de la tienda lo encuentra (0.81055ms)
+✔ escanear un código ajeno devuelve el código para explicárselo al usuario (0.241669ms)
+✔ cancelar el escaneo no es un error, ni en nativo ni en la web (0.362546ms)
+✔ sin permiso de cámara el escáner lo dice en vez de fallar (0.142835ms)
+✔ cualquier otro fallo del escáner se propaga (0.408463ms)
+✔ la foto de la devolución devuelve la ruta que la web puede pintar (21.416112ms)
+✔ cancelar la foto de la devolución no es un error (0.489214ms)
+✔ sin nativo, la llamada va a la implementación web (1.866145ms)
+✔ sin nativo ni implementación web, la llamada rechaza con UNIMPLEMENTED (0.526256ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 802.346559</code></pre>
+</div>
+<p>Estos tests fijan el contrato que esperas de los plugins (qué devuelven, con qué códigos fallan), no que la cámara funcione. Si una versión nueva cambia un código de error, el test sigue en verde y la app se equivoca: por eso los códigos están en constantes con nombre, en un solo sitio, y por eso el callout «Dato que caduca» dice de qué versión salen. Qué se prueba en Node y qué solo en un dispositivo se reparte en <a href="cp-testing.html">la lección de testing</a>.</p>
+<h2 id="apk">
+            Lo que pesa en el APK
+            <a href="#apk" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El mismo <code>scripts/build-apk.sh</code> de la lección del APK compila la tienda con los cinco plugins sin cambiar nada. El resultado ya no se parece al de antes:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>APK de debug</th><th>Tamaño</th><th>Ficheros</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Sin plugins (lección del APK)</td><td>4 755 392 bytes</td><td>Un <code>classes.dex</code> y la web</td></tr>
+      <tr><td>Con escáner y cámara</td><td>42 786 808 bytes</td><td>1193, con varios <code>classesN.dex</code> y librerías nativas</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Casi nueve veces más. Parte es código Java y Kotlin (CameraX y Compose, de los que depende el escáner) que en un build de release recorta R8. Pero lo que no recorta nadie es esto, que sale al listar el APK con <code>unzip -l</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · unzip -l app-debug.apk, lo nativo de ML Kit (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">  6122368  lib/x86/libbarhopper_v3.so
+  5909280  lib/x86_64/libbarhopper_v3.so
+  4946720  lib/arm64-v8a/libbarhopper_v3.so
+  3244440  lib/armeabi-v7a/libbarhopper_v3.so
+   390456  assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite
+   276552  assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite
+   213880  assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite</code></pre>
+</div>
+<p>Es el motor de ML Kit con sus modelos, para cuatro arquitecturas: unos 21 MB sin comprimir. Y está ahí aunque la tienda haya elegido ZXing, porque el plugin depende de las dos librerías y elegir una en <code>scanningLibrary</code> solo decide cuál se usa, no cuál se empaqueta. Si el tamaño importa, la palanca está al publicar: un Android App Bundle permite que la tienda de aplicaciones entregue a cada móvil solo su arquitectura. Eso se ve en <a href="cp-publicar.html">la lección de publicar</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Esto no lo hemos ejecutado aquí</p>
+<p>No se ha escaneado ningún código ni se ha hecho ninguna foto: el laboratorio de este curso no tiene un móvil ni un emulador con cámara, y la parte de iOS no se ha compilado. Lo comprobado es el código de los plugins (opciones, códigos de error, manifiestos), los tests, el build web y el APK, con sus permisos leídos por <code>aapt2</code>. Para verlo funcionar necesitas un móvil Android con <code>adb</code> y <code>npx cap run android</code>, o un Mac con Xcode y un iPhone (el simulador de iOS no tiene cámara). En la web puedes probar el escáner y el selector de fotos con <code>npm start</code> en un navegador con cámara.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas de cámara y permisos</p>
+<ul>
+  <li><strong>Olvidar <code>NSCameraUsageDescription</code>.</strong> En Android la fusión de manifiestos te tapa el olvido; en iOS no hay nada que lo tape. Añade la clave el mismo día que instalas el plugin.</li>
+  <li><strong>Tratar la cancelación como un error.</strong> Cerrar el escáner es lo normal. Y no llega igual en todas partes: en nativo con <code>code</code>, en la web solo con el mensaje.</li>
+  <li><strong>Importar el escáner de forma estática.</strong> Arrastra <code>html5-qrcode</code>, casi un mega sin minificar, a la carga inicial. Cárgalo con <code>import()</code> al escanear.</li>
+  <li><strong>Seguir con <code>getPhoto</code>.</strong> Funciona, pero está obsoleto en la 9; el código nuevo va con <code>takePhoto</code> y <code>chooseFromGallery</code>.</li>
+  <li><strong>Creer que la cámara no pide permisos en Android porque lo dice su documentación.</strong> Los pide en cuanto otra librería declara <code>CAMERA</code> en el manifiesto fusionado.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Usa estos plugins cuando…</h4>
+    <ul>
+      <li>Necesitas leer códigos de barras o QR dentro del flujo de la app, con la pantalla de escaneo nativa</li>
+      <li>Quieres una foto puntual (una devolución, un justificante) sin construir tu propia vista de cámara</li>
+      <li>Te basta la interfaz que trae cada plugin y lo que personalizas son textos y opciones</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Piénsatelo cuando…</h4>
+    <ul>
+      <li>La app solo vive en la web: <code>getUserMedia</code> y un <code>&lt;input type="file" capture&gt;</code> no necesitan Capacitor</li>
+      <li>Necesitas una vista de cámara integrada en tu propia pantalla, con tus controles: estos plugins abren la suya, y lo tuyo sería <a href="cp-plugin-propio.html">un plugin propio</a></li>
+      <li>Vas a escanear en bucle muchos códigos seguidos: cada <code>scanBarcode</code> abre y cierra la pantalla, y conviene medirlo en un dispositivo antes de decidir</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El escáner (<code>@capacitor/barcode-scanner</code> 4.x, solo con Capacitor 9) devuelve <code>{ ScanResult, format }</code>; traducir el código a producto es lógica pura en <code>escaner.js</code>, testeable con un doble.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En Android, la librería del escáner ya declara <code>CAMERA</code> en el manifiesto fusionado, y eso hace que la cámara también pida permiso; en iOS cada uso necesita su clave en <code>Info.plist</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Cancelar no es un error y no llega igual en todas partes: <code>OS-PLUG-BARC-0006</code> y <code>OS-PLUG-CAMR-0006</code> en nativo, solo un mensaje en la web.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>takePhoto</code> sustituye a <code>getPhoto</code>; con <code>webUseInput: true</code> la web usa un <code>input</code> de archivo sin depender de PWA Elements.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Importar el escáner arrastra <code>html5-qrcode</code>, casi un mega: cárgalo con <code>import()</code> cuando el usuario vaya a escanear.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="cp-plugins-oficiales.html">
+              <small>← Anterior</small>
+              <b>Preferences, App y Share: los primeros plugins de la tienda</b>
+            </a>
+            <a href="cp-sin-conexion.html" class="next">
+              <small>Siguiente →</small>
+              <b>La tienda sin conexión: cola de pedidos y reintento</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

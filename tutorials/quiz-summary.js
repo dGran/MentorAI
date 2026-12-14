@@ -166,5 +166,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "laravel-rust": {
     "total": 51,
     "passingScore": null
+  },
+  "capacitor": {
+    "total": 48,
+    "passingScore": null
   }
 };

@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>El APK de debug en Docker, sin Android Studio — MentorAI</title>
+    <meta name="description" content="Compila el APK de la tienda con Gradle dentro de un contenedor: qué SDK necesita Capacitor 9, por qué el nuevo Android CLI cambia cómo se aceptan las licencias, la trampa de aapt2 en ARM y qué cachear para que el segundo build no vuelva a descargarlo todo." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Capacitor</span>
+        </nav>
+        <h1 class="tutorial-hero__title">El APK de debug en Docker, sin Android Studio</h1>
+        <p class="tutorial-hero__lead">
+          Android Studio es cómodo, pero no es lo que compila tu app: lo hace Gradle, y Gradle cabe en un contenedor. Montar ese build a mano es la forma más rápida de entender qué necesita de verdad un APK, y es exactamente lo que va a ejecutar tu CI.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            27 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Capacitor
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#que-necesita">Qué necesita Gradle para compilar la tienda</a></li>
+            <li><a href="#licencias">El fallo que enseña más: licencias y el nuevo Android CLI</a></li>
+            <li><a href="#arquitectura">aapt2 y la arquitectura: por qué linux/amd64</a></li>
+            <li><a href="#script">El script y el comando</a></li>
+            <li><a href="#salida">La salida real, con el SDK vacío</a></li>
+            <li><a href="#caches">Qué cachear y qué te ahorra</a></li>
+            <li><a href="#apk">Qué hay dentro del APK</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="cp-ciclo-de-desarrollo.html">el ciclo de desarrollo</a> lanzabas la tienda en un emulador con <code>npx cap run android</code>, que por debajo llama a Gradle con el SDK que instaló Android Studio. Aquí quitas Android Studio de la ecuación: un script compila el APK de debug dentro de un contenedor con solo un JDK, descarga el SDK que falta y deja el resultado en el proyecto. Es la base de cualquier pipeline de CI para la app, y de paso enseña qué piezas tiene un build de Android.</p>
+
+<h2 id="que-necesita">
+            Qué necesita Gradle para compilar la tienda
+            <a href="#que-necesita" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El proyecto <code>android/</code> que generó <code>npx cap add android</code> ya dice casi todo. Capacitor 9.2.0 trae estas versiones en su plantilla:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Pieza</th><th>Versión</th><th>Dónde se fija</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Gradle</td><td>9.8.2</td><td><code>android/gradle/wrapper/gradle-wrapper.properties</code>: <code>./gradlew</code> lo descarga solo</td></tr>
+      <tr><td>Android Gradle Plugin (AGP)</td><td>9.4.1</td><td><code>android/build.gradle</code></td></tr>
+      <tr><td>JDK</td><td>21</td><td><code>android/app/capacitor.build.gradle</code> compila con <code>JavaVersion.VERSION_21</code></td></tr>
+      <tr><td><code>minSdkVersion</code></td><td>26 (Android 8.0)</td><td><code>android/variables.gradle</code></td></tr>
+      <tr><td><code>compileSdkVersion</code> y <code>targetSdkVersion</code></td><td>37</td><td><code>android/variables.gradle</code></td></tr>
+      <tr><td>Paquetes del SDK</td><td><code>platforms/android-37.0</code> y <code>build-tools/36.0.0</code></td><td>Los pide AGP; <code>platform-tools</code> lo instala él solo</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Hay una dependencia menos obvia: Gradle compila los plugins de Capacitor desde <code>node_modules</code> (lo viste en <code>capacitor.settings.gradle</code>), y la web que se empaqueta sale de <code>dist</code> vía <code>npx cap sync</code>. Así que el build tiene <strong>dos etapas</strong>, cada una con su imagen:</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>Web, en node:lts-bookworm-slim</b><small>npm ci, npm run build, npx cap sync android</small></span>
+    </div>
+    <div class="flow__arrow" data-label="node_modules y android/app/src/main/assets en el disco"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>Nativo, en eclipse-temurin:21-jdk</b><small>SDK de Android y ./gradlew assembleDebug</small></span>
+    </div>
+    <div class="flow__arrow"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>app-debug.apk</b><small>android/app/build/outputs/apk/debug/</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El JDK no necesita Node: todo lo que Gradle lee de la web ya está en disco cuando arranca.</p>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Versiones de la plantilla de <code>@capacitor/cli</code> 9.2.0 (diciembre de 2026): Gradle 9.8.2, AGP 9.4.1, JDK 21, SDK 37, build-tools 36.0.0. El Android CLI que se describe abajo es el que trae <code>commandlinetools-linux-17093898</code> (versión 1.1.17205650). Cuando suba Capacitor o Google publique otras herramientas, revisa la tabla y las dos variables del script.</p>
+  </div>
+</div>
+
+<h2 id="licencias">
+            El fallo que enseña más: licencias y el nuevo Android CLI
+            <a href="#licencias" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La receta clásica para un SDK sin Android Studio era descargar las <em>command-line tools</em> y ejecutar <code>yes | sdkmanager --licenses</code> para aceptar las licencias; después Gradle se descargaba solo los paquetes que le faltaran. Con las herramientas actuales esa receta falla, y el primer intento del laboratorio de este curso lo demostró. <code>sdkmanager</code> ya es solo un envoltorio de una herramienta nueva, el Android CLI:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · sdkmanager --licenses con commandlinetools 17093898 (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Android CLI will be used instead.
+The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+
+Warning: The --licenses option is no longer needed.</code></pre>
+</div>
+<p>«No longer needed» no significa que Gradle deje de exigirlas. Ese comando no escribió nada en <code>/sdk/licenses</code>, y cuatro minutos después, tras descargar Gradle y todas las dependencias, el build cayó aquí:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./gradlew assembleDebug sin licencias (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Checking the license for package Android SDK Build-Tools 36 in /sdk/licenses
+Warning: License for package Android SDK Build-Tools 36 not accepted.
+Checking the license for package Android SDK Platform 37.0 in /sdk/licenses
+Warning: License for package Android SDK Platform 37.0 not accepted.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not determine the dependencies of task ':app:compileDebugJavaWithJavac'.
+&amp;gt; Failed to install the following Android SDK packages as some licences have not been accepted.
+     build-tools;36.0.0 Android SDK Build-Tools 36
+     platforms;android-37.0 Android SDK Platform 37.0
+
+BUILD FAILED in 4m 5s</code></pre>
+</div>
+<p>La solución es no delegar la instalación en Gradle: instalar explícitamente los dos paquetes con el comando nuevo, <code>android sdk install</code>. Al hacerlo, el Android CLI acepta la licencia y escribe <code>licenses/android-sdk-license</code>, que es el fichero que AGP comprueba. Sin preguntar nada y sin <code>yes |</code>. Fíjate también en la sintaxis: el Android CLI escribe los paquetes con barra (<code>build-tools/36.0.0</code>), no con punto y coma como el <code>sdkmanager</code> de siempre.</p>
+
+<h2 id="arquitectura">
+            aapt2 y la arquitectura: por qué linux/amd64
+            <a href="#arquitectura" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una parte del build no es Java: <code>aapt2</code>, el compilador de recursos de Android, es un binario nativo. AGP lo descarga de Maven de Google, y para Linux solo hay una variante. Comprobado sobre la caché de Gradle del laboratorio:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · file sobre los aapt2 que usa el build</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">aapt2-9.4.1-15978811-linux/aapt2: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.6.24, BuildID[md5/uuid]=5e3e3d286c3ef176d33145d49ac890f8, not stripped
+build-tools/36.0.0/aapt2: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 2.6.24, stripped</code></pre>
+</div>
+<p>En Maven, el artefacto <code>com.android.tools.build:aapt2:9.4.1-15978811</code> publica los clasificadores <code>linux</code>, <code>osx</code> y <code>windows</code>; <code>linux-aarch64</code> y <code>linux-arm64</code> devuelven 404. Consecuencia: en un Mac con Apple Silicon, o en un runner Linux ARM, el contenedor tiene que ser <code>linux/amd64</code>, emulado. Funciona, pero es más lento, y bajo emulación el vigilante de ficheros de Gradle suelta una excepción que asusta y no rompe nada:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · aviso inofensivo bajo emulación</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Caught exception: Couldn't poll for events, error = 4
+Error while receiving file changes
+net.rubygrapefruit.platform.NativeException: Couldn't poll for events, error = 4</code></pre>
+</div>
+
+<h2 id="script">
+            El script y el comando
+            <a href="#script" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El script vive en el repositorio de la tienda, en <code>scripts/build-apk.sh</code>. Instala el Android CLI si no está, instala los dos paquetes (que es instantáneo si ya están), escribe <code>local.properties</code> para que Gradle sepa dónde está el SDK y compila:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · scripts/build-apk.sh</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">#!/usr/bin/env bash
+set -euo pipefail
+
+readonly SDK="${ANDROID_HOME:-/sdk}"
+readonly REPOSITORIO="https://dl.google.com/android/repository"
+readonly PAQUETES=("build-tools/36.0.0" "platforms/android-37.0")
+
+instalar_android_cli() {
+  if [ -x "$SDK/cmdline-tools/latest/bin/android" ]; then
+    return
+  fi
+
+  apt-get update -qq
+  apt-get install -y -qq unzip &gt; /dev/null
+  local zip
+  zip=$(curl -fsSL "$REPOSITORIO/repository2-3.xml" | grep -o 'commandlinetools-linux-[0-9]*_latest.zip' | head -1)
+  echo "### descargando $zip"
+  local temporal
+  temporal=$(mktemp -d)
+  curl -fsSL -o "$temporal/clt.zip" "$REPOSITORIO/$zip"
+  unzip -q "$temporal/clt.zip" -d "$temporal"
+  mkdir -p "$SDK/cmdline-tools"
+  mv "$temporal/cmdline-tools" "$SDK/cmdline-tools/latest"
+}
+
+instalar_paquetes() {
+  "$SDK/cmdline-tools/latest/bin/android" --no-metrics sdk --sdk="$SDK" install "${PAQUETES[@]}"
+  ls "$SDK/licenses"
+}
+
+compilar() {
+  cd android
+  echo "sdk.dir=$SDK" &gt; local.properties
+  ./gradlew assembleDebug --no-daemon --console=plain
+  ls -l app/build/outputs/apk/debug/
+}
+
+echo "### $(uname -m), $(java -version 2&gt;&amp;1 | head -1)"
+instalar_android_cli
+instalar_paquetes
+echo "### SDK listo en ${SECONDS}s"
+compilar
+echo "### total ${SECONDS}s"</code></pre>
+</div>
+<p>Primero, la etapa web. Usa <code>npm ci</code>, que instala exactamente lo que dice <code>package-lock.json</code>, como hará la CI:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · etapa 1: web y sync</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app node:lts-bookworm-slim \
+  bash -c "npm ci &amp;&amp; npm run build &amp;&amp; npx cap sync android"</code></pre>
+</div>
+<p>Después, la etapa nativa, desde la raíz de la tienda. <code>CACHE</code> es una carpeta fuera del proyecto donde se quedan el SDK y la caché de Gradle entre ejecuciones:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · etapa 2: el APK</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">CACHE="$HOME/.cache/tienda-android"
+mkdir -p "$CACHE/android-sdk" "$CACHE/gradle"
+docker run --rm --platform linux/amd64 \
+  -v "$PWD":/app -w /app \
+  -v "$CACHE/android-sdk":/sdk \
+  -v "$CACHE/gradle":/root/.gradle \
+  eclipse-temurin:21-jdk bash scripts/build-apk.sh</code></pre>
+</div>
+<p>Tres decisiones del script tienen su porqué:</p>
+<ul>
+  <li><strong><code>set -euo pipefail</code></strong> hace que cualquier fallo pare el build, incluido el de un comando en medio de una tubería. Por eso el script no usa <code>yes |</code>: con <code>pipefail</code>, cuando el comando que lee termina, <code>yes</code> muere por <code>SIGPIPE</code> y la tubería entera sale con 141 aunque todo haya ido bien. Le pasó al segundo intento del laboratorio.</li>
+  <li><strong><code>--no-daemon</code></strong>: en un contenedor que se destruye al acabar, un daemon de Gradle no sirve para el siguiente build. Gradle lanza igualmente un proceso de un solo uso para respetar la memoria de <code>gradle.properties</code>, y lo dice.</li>
+  <li><strong><code>--console=plain</code></strong> deja una línea por tarea en lugar de la barra de progreso, que en un log de CI es ilegible.</li>
+</ul>
+
+<h2 id="salida">
+            La salida real, con el SDK vacío
+            <a href="#salida" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Esta ejecución arrancó sin SDK (el contenedor no montaba <code>/sdk</code>, así que el script lo creó de cero) y con la caché de Gradle ya poblada por builds anteriores del laboratorio. Compiló una versión de laboratorio de la tienda, todavía sin plugins ni la página de diagnóstico; la segunda ejecución, más abajo, es la tienda exacta del final de <a href="cp-ciclo-de-desarrollo.html">el ciclo de desarrollo</a>. Extracto, sin la lista de tareas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · bash scripts/build-apk.sh (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">### x86_64, openjdk version "21.0.13.1" 2026-11-17 LTS
+### descargando commandlinetools-linux-17093898_latest.zip
+https://dl.google.com/android/repository/build-tools_r36_linux.zip [############] 100% (  60.8 MB/  60.8 MB) ETA: -----
+https://dl.google.com/android/repository/platform-37.0_r02.zip [################] 100% (  64.2 MB/  64.2 MB) ETA: -----
+Unzipping build-tools/36.0.0... [###############################################] 100% ( 146.0 MB/ 146.0 MB) ETA: -----
+Unzipping platforms/android-37.0... [###########################################] 100% ( 119.2 MB/ 119.2 MB) ETA: -----
+android-sdk-license
+### SDK listo en 74s
+To honour the JVM settings for this build a single-use Daemon process will be forked.
+Checking the license for package Android SDK Platform-Tools in /sdk/licenses
+License for package Android SDK Platform-Tools accepted.
+"Install Android SDK Platform-Tools v.37.0.3" finished.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+BUILD SUCCESSFUL in 3m 30s
+62 actionable tasks: 62 executed
+-rw-r--r--+ 1 root root 4753689 Dec 13 16:31 app-debug.apk
+-rw-r--r--+ 1 root root     400 Dec 13 16:31 output-metadata.json
+### total 285s</code></pre>
+</div>
+<p>Fíjate en <code>android-sdk-license</code>: es el <code>ls</code> de <code>/sdk/licenses</code> que hace el script justo después de instalar, y es la prueba de que el Android CLI escribió la licencia. Con ella, AGP instaló <code>platform-tools</code> por su cuenta sin protestar.</p>
+<p>La segunda vez, en una copia limpia de la tienda (sin <code>android/app/build</code>, como en una CI que clona el repo) y con las dos cachés ya llenas, el mismo comando dio esto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · bash scripts/build-apk.sh con las cachés llenas (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">### x86_64, openjdk version "21.0.13.1" 2026-11-17 LTS
+### SDK listo en 9s
+BUILD SUCCESSFUL in 5m 35s
+62 actionable tasks: 62 executed
+-rw-r--r--+ 1 root root 4755392 Dec 13 18:18 app-debug.apk
+-rw-r--r--+ 1 root root     400 Dec 13 18:18 output-metadata.json
+### total 349s</code></pre>
+</div>
+<p>El SDK pasó de 74 segundos a 9: ya no descarga nada. Gradle, en cambio, tardó <em>más</em> que la primera vez (5 min 35 s frente a 3 min 30 s), con las 62 tareas ejecutadas. No es un error de la medida: en este Mac Gradle corre emulado, y mientras compilaba había otros builds en marcha en la misma máquina. La lección es que la caché te ahorra las descargas, no la compilación, y que en un portátil con emulación el tiempo de compilar varía mucho con la carga.</p>
+
+<h2 id="caches">
+            Qué cachear y qué te ahorra
+            <a href="#caches" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Lo caro de la primera vez no es compilar la tienda, es descargar: la distribución de Gradle, AGP y todas las librerías de AndroidX y Capacitor, más los paquetes del SDK. En el laboratorio, la caché de Gradle ocupaba 1,2 GB y el SDK 485 MB. El primer intento del laboratorio, que lo descargó todo desde cero, tardó 4 minutos y 26 segundos solo hasta fallar por las licencias; sumado al build que sí terminó, un arranque en frío de verdad se va a unos 10 minutos en un Mac con emulación (estimación, no medido de una vez).</p>
+<p>Por eso el comando monta dos carpetas:</p>
+<ul>
+  <li><strong><code>/root/.gradle</code></strong>: distribución de Gradle y dependencias descargadas, 1,2 GB que no vuelves a bajar.</li>
+  <li><strong><code>/sdk</code></strong>: el SDK con su licencia. Sin él, cada build repite la descarga de unos 125 MB.</li>
+</ul>
+<p>Lo que <strong>no</strong> se cachea es el resultado de compilar tu código: Gradle mira si las entradas de cada tarea han cambiado, y como el proyecto vive en <code>/app</code> (tu carpeta), lo ya compilado en <code>android/app/build</code> también se reaprovecha si no has tocado nada. En una CI que clona el repo cada vez, esa carpeta no existe y esa parte sí se repite.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Una caché de Gradle, un build a la vez</p>
+<p>Gradle protege su caché con ficheros de bloqueo, y entre contenedores distintos, cada uno con sus propios PID, esa coordinación no funcionó. En el laboratorio, con varios builds simultáneos sobre la misma carpeta, el nuestro esperó un minuto y medio y cayó con el error de debajo. Si tu CI lanza builds en paralelo en la misma máquina, dale a cada uno su propia carpeta de Gradle, o serialízalos.</p>
+  </div>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · el build que esperó a la caché (extracto real)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">&gt; Timeout waiting to lock journal cache (/root/.gradle/caches/journal-1). It is currently in use by another process.
+  Owner PID: 300
+  Our PID: 95
+  Owner Operation: 
+  Our operation: 
+  Lock file: /root/.gradle/caches/journal-1/journal-1.lock
+
+BUILD FAILED in 1m 39s</code></pre>
+</div>
+
+<h2 id="apk">
+            Qué hay dentro del APK
+            <a href="#apk" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un APK es un zip. Listarlo enseña qué pesa de verdad en tu app (debug, sin plugins):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · jar tvf app-debug.apk (las entradas más grandes y assets/)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">9961636 Thu Jan 01 01:01:02 UTC 1981 classes.dex
+289580 Thu Jan 01 01:01:02 UTC 1981 resources.arsc
+164796 Thu Jan 01 01:01:02 UTC 1981 classes3.dex
+139024 Thu Jan 01 01:01:02 UTC 1981 classes5.dex
+119660 Thu Jan 01 01:01:02 UTC 1981 classes7.dex
+ 55488 Thu Jan 01 01:01:02 UTC 1981 classes4.dex
+ 53194 Thu Jan 01 01:01:02 UTC 1981 assets/native-bridge.js
+
+    76 Thu Jan 01 01:01:02 UTC 1981 assets/capacitor.config.json
+     3 Thu Jan 01 01:01:02 UTC 1981 assets/capacitor.plugins.json
+ 10226 Thu Jan 01 01:01:02 UTC 1981 assets/display-features.js
+ 53194 Thu Jan 01 01:01:02 UTC 1981 assets/native-bridge.js
+ 19237 Thu Jan 01 01:01:02 UTC 1981 assets/public/assets/diagnostico-BnUgILFz.js
+  1193 Thu Jan 01 01:01:02 UTC 1981 assets/public/assets/style-C06LRv7p.js
+   424 Thu Jan 01 01:01:02 UTC 1981 assets/public/assets/style-DfKfbDVD.css
+  1867 Thu Jan 01 01:01:02 UTC 1981 assets/public/assets/tienda-C8F7Jagv.js
+     0 Thu Jan 01 01:01:02 UTC 1981 assets/public/cordova.js
+     0 Thu Jan 01 01:01:02 UTC 1981 assets/public/cordova_plugins.js
+   674 Thu Jan 01 01:01:02 UTC 1981 assets/public/diagnostico.html
+   771 Thu Jan 01 01:01:02 UTC 1981 assets/public/index.html</code></pre>
+</div>
+<p>Tres lecturas:</p>
+<ul>
+  <li><strong>La tienda es lo de menos.</strong> Toda la web (<code>assets/public</code>) son unos 24 KB, y 19 de ellos son la página de diagnóstico, que carga el núcleo de Capacitor; el APK pesa 4,5 MiB. Casi todo es <code>classes.dex</code>: Capacitor, AndroidX y Kotlin compilados, casi 10 MB sin comprimir porque en debug no se elimina nada.</li>
+  <li><strong>El puente viaja dentro.</strong> <code>native-bridge.js</code> es el lado JavaScript del puente que viste en <a href="cp-por-dentro.html">cómo habla tu web con lo nativo</a>; el nativo lo inyecta en la WebView.</li>
+  <li><strong>Cordova está, pero vacío.</strong> <code>cordova.js</code> y <code>cordova_plugins.js</code> pesan 0 bytes: en la 9 la capa de Cordova solo se incluye si instalas un plugin de Cordova.</li>
+</ul>
+<p>El APK de debug va firmado con una clave de depuración que genera Gradle: sirve para instalarlo en tu móvil, no para la tienda. Y la plantilla activa R8 (<code>minifyEnabled true</code>) solo en el tipo <code>release</code>, que es donde ese <code>classes.dex</code> se recorta. Firmar en release, generar el AAB y lo que exige Google Play lo tienes en <a href="cp-publicar.html">firmar y publicar</a>.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Esto no lo hemos ejecutado aquí</p>
+<p>El APK se ha compilado, pero no se ha instalado en un emulador ni en un móvil: en el laboratorio no hay <code>adb</code> con un dispositivo conectado. Para probarlo, con un móvil en modo depuración USB: <code>adb install android/app/build/outputs/apk/debug/app-debug.apk</code>. Tampoco se ha medido el build en una máquina x86_64 nativa, donde no hay emulación y debería ir más rápido.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Trampas del build de Android en contenedor</p>
+<ul>
+  <li><strong>Confiar en <code>sdkmanager --licenses</code>.</strong> Con las herramientas actuales ya no deja licencias en disco. Instala los paquetes con <code>android sdk install</code> y comprueba que existe <code>licenses/android-sdk-license</code>.</li>
+  <li><strong>Usar una imagen ARM en un Mac con Apple Silicon.</strong> <code>aapt2</code> solo existe para x86-64 en Linux. Pon <code>--platform linux/amd64</code>.</li>
+  <li><strong>Compilar sin <code>npm ci</code> y <code>cap sync</code> antes.</strong> Gradle lee los plugins de <code>node_modules</code> y la web de <code>assets/public</code>; si faltan o están viejos, el APK sale incompleto o desfasado.</li>
+  <li><strong><code>yes |</code> con <code>pipefail</code>.</strong> Sale con 141 sin que nada haya fallado.</li>
+  <li><strong>Compartir la caché de Gradle entre builds simultáneos.</strong> Se bloquean entre sí y uno acaba con «Timeout waiting to lock».</li>
+  <li><strong>Subir el APK de debug a una tienda.</strong> Está firmado con la clave de depuración y sin optimizar: es para probar.</li>
+</ul>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Compila en un contenedor cuando…</h4>
+    <ul>
+      <li>Montas la CI de la app: es este mismo script en un job (lo retomas en <a href="cp-testing.html">testear una app Capacitor</a>)</li>
+      <li>Quieres builds reproducibles con versiones fijas de JDK y SDK, iguales en todo el equipo</li>
+      <li>Alguien del equipo no necesita Android Studio, solo el APK para probar</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Quédate con Android Studio cuando…</h4>
+    <ul>
+      <li>Depuras código nativo, escribes un plugin en Kotlin o miras el layout de la actividad</li>
+      <li>Necesitas el emulador con interfaz gráfica</li>
+      <li>Estás en un Mac con Apple Silicon y el build emulado es demasiado lento para iterar</li>
+    </ul>
+  </div>
+</div>
+<p>Si es la primera vez que montas un pipeline, <a href="pipeline-anatomia.html">la anatomía de un pipeline</a> explica dónde encajan estas dos etapas, y <a href="docker-imagen-vs-contenedor.html">imagen frente a contenedor</a> por qué el SDK va en un volumen y no dentro de la imagen.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Compilar la tienda pide JDK 21, Gradle 9.8.2 (lo trae el wrapper), AGP 9.4.1 y del SDK <code>platforms/android-37.0</code> y <code>build-tools/36.0.0</code>, con su licencia aceptada.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El build tiene dos etapas: web en una imagen de Node (<code>npm ci</code>, build y <code>cap sync</code>) y nativo en una de JDK, porque Gradle compila los plugins desde <code>node_modules</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>sdkmanager</code> es ya un envoltorio del Android CLI y <code>--licenses</code> no deja licencias: instala los paquetes con <code>android sdk install</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>aapt2</code> solo existe para Linux x86-64: en ARM el contenedor va como <code>linux/amd64</code>, emulado y más lento.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Cachea <code>/root/.gradle</code> y <code>/sdk</code> entre builds, pero no compartas la caché de Gradle entre builds simultáneos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El APK de debug pesa 4,5 MiB, casi todo Capacitor y AndroidX; R8 y la firma de verdad llegan con el build de release.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="cp-ciclo-de-desarrollo.html">
+              <small>← Anterior</small>
+              <b>Build, sync, run y live reload</b>
+            </a>
+            <a href="cp-ios-xcode-y-spm.html" class="next">
+              <small>Siguiente →</small>
+              <b>iOS: Xcode 27, Swift Package Manager y escenas</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
