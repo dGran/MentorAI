@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Workflows con compensación y tareas concurrentes — MentorAI</title>
+    <meta name="description" content="Cumple los pedidos de la tienda con un workflow durable de Laravel Rust que cobra, pide tarifas a dos transportistas en paralelo y crea el envío, y que devuelve el dinero y el stock si algo falla." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Workflows con compensación y tareas concurrentes</h1>
+        <p class="tutorial-hero__lead">
+          Cobrar, elegir transportista y crear el envío son tres llamadas a terceros que pueden fallar por separado. Un workflow de Laravel Rust las encadena con pasos persistidos que sobreviven a reinicios, y la compensación se escribe en Rust normal, sin API de sagas.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            36 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#workflow">Qué es un workflow</a></li>
+            <li><a href="#tablas">Las tablas y la configuración</a></li>
+            <li><a href="#fulfill">FulfillOrder, completo</a></li>
+            <li><a href="#concurrencia">Dos transportistas en paralelo, con límite de tiempo</a></li>
+            <li><a href="#arrancar">Arrancar el workflow con el pedido</a></li>
+            <li><a href="#ejecucion">Ejecutarlo con un worker</a></li>
+            <li><a href="#compensacion">La compensación, en vivo</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">En <a href="lr-colas-eventos-y-tareas.html">colas, eventos y tareas</a> el pedido quedó guardado, con su stock reservado y su correo en cola. Falta cumplirlo: cobrar, pedir tarifa a los transportistas, crear el envío y, si algo se tuerce a mitad, devolver el dinero y el stock. Encadenar eso con jobs sueltos obliga a guardar el progreso en columnas de estado y a barrer lo que se queda colgado. Es el problema de las <a href="sd-sagas.html">sagas</a>, y Laravel Rust lo resuelve con workflows.</p>
+<h2 id="workflow">
+            Qué es un workflow
+            <a href="#workflow" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un workflow es una función async cuyos pasos se ejecutan una vez y quedan grabados. No necesita infraestructura nueva: corre en los workers de la cola que ya tienes. Cada avance es un job que vuelve a ejecutar <code>handle</code> desde arriba; los pasos ya grabados devuelven su resultado guardado sin repetirse (eso es el <em>replay</em>) y se ejecuta el primero que falte. Cuando un paso falla y toca esperar al reintento, el job termina y se encola el siguiente avance con retraso: ningún worker se queda bloqueado esperando.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>charge</b><small>Cobra con una clave de idempotencia; tarjeta rechazada = fallo fatal</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si falla: release stock"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>create shipment</b><small>Tarifas de dos transportistas en paralelo, el más barato crea la etiqueta</small></span>
+    </div>
+    <div class="flow__arrow" data-label="si falla tras 3 intentos: refund + release stock"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>Pedido pagado y con envío</b><small>O cancelado, sin cobro y con el stock devuelto</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">FulfillOrder: dos pasos con efectos externos y sus compensaciones.</p>
+</div>
+<h2 id="tablas">
+            Las tablas y la configuración
+            <a href="#tablas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El store de workflows guarda las ejecuciones en cinco tablas de la conexión por defecto (<code>workflow_runs</code>, <code>workflow_steps</code>, <code>workflow_waits</code>, <code>workflow_resumes</code> y <code>workflow_attributes</code>). La plantilla no las trae, así que hace falta una migración que solo contiene la macro. Créala con <code>laravel make:migration create_workflow_tables</code> y sustituye su contenido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_190000_create_workflow_tables.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">laravel::workflow::tables!();</code></pre>
+</div>
+<p>Las direcciones de la pasarela de pago y de los transportistas van en una sección de configuración tipada, junto a la <code>Sentry</code> que ya traía la plantilla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/config/services.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::config::Section;
+
+#[derive(Debug, Clone, Section)]
+pub struct Sentry {
+    #[env("SENTRY_DSN")]
+    pub dsn: Option&lt;String&gt;,
+}
+
+#[derive(Debug, Clone, Section)]
+pub struct Fulfillment {
+    #[env("PAYMENTS_URL", default = "http://127.0.0.1:9000/payments")]
+    pub payments_url: String,
+    #[env("CARRIERS_URL", default = "http://127.0.0.1:9000/carriers")]
+    pub carriers_url: String,
+}</code></pre>
+</div>
+<p>En el laboratorio apuntan a un servidor simulado en otro contenedor de la misma red, <code>simulador</code>, que es el host que verás en las salidas de abajo. Cambia ese nombre por el de tu propio simulador; los tests no lo necesitan, porque usan <code>client::fake()</code>. Se añade al final del <code>.env</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · .env (añadir al final)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">PAYMENTS_URL=http://simulador:9000/payments
+CARRIERS_URL=http://simulador:9000/carriers</code></pre>
+</div>
+<p>Los envíos se guardan en la tabla <code>shipments</code> de <a href="lr-base-de-datos.html">base de datos</a>, que hasta ahora no tenía modelo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/shipment.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::model::model;
+use laravel::time::Timestamp;
+
+#[model]
+pub struct Shipment {
+    pub id: u64,
+    pub order_id: u64,
+    pub carrier: String,
+    pub tracking_number: Option&lt;String&gt;,
+    pub status: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/models/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod category;
+mod order;
+mod order_item;
+mod product;
+mod shipment;
+mod user;
+
+pub use category::{Category, CategoryFactory};
+pub use order::{Order, OrderFactory, OrderStatus};
+pub use order_item::{OrderItem, OrderItemFactory};
+pub use product::{Product, ProductFactory};
+pub use shipment::Shipment;
+pub use user::{User, UserFactory};</code></pre>
+</div>
+<h2 id="fulfill">
+            FulfillOrder, completo
+            <a href="#fulfill" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un workflow es, como un job, un struct con <code>Queueable</code>, pero con un <code>#[workflow] impl</code>. Sus campos son la entrada y se guardan al arrancar; guarda IDs y no modelos, porque los modelos se recargarían en cada avance y podrían haber cambiado entre medias. El fichero entero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/workflows/fulfill_order.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::config::Section;
+use laravel::db;
+use laravel::http::client;
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+use laravel::queue::Queueable;
+use laravel::task;
+use laravel::workflow::{self, Run, workflow};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::config::services::Fulfillment;
+use crate::models::{Order, OrderItem, OrderStatus, Shipment};
+
+#[derive(Queueable)]
+pub struct FulfillOrder {
+    pub order_id: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Charge {
+    pub id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Quote {
+    pub carrier: String,
+    pub price: Decimal,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Label {
+    pub carrier: String,
+    pub tracking_number: String,
+}
+
+#[derive(Deserialize)]
+struct Rate {
+    price: Decimal,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("The card was declined")]
+pub struct PaymentDeclined;
+
+#[derive(Debug, thiserror::Error)]
+#[error("No carrier quoted in time")]
+pub struct NoCarrierAvailable;
+
+#[workflow(name = "orders.fulfill")]
+impl FulfillOrder {
+    async fn handle(self, run: &amp;Run, services: Section&lt;Fulfillment&gt;) -&gt; laravel::Result&lt;()&gt; {
+        let charge = match run.step("charge", self.charge(&amp;services)).await {
+            Ok(charge) =&gt; charge,
+            Err(error) =&gt; {
+                run.step("release stock", self.release_stock()).await?;
+
+                return Err(error);
+            }
+        };
+
+        if let Err(error) = run.step("create shipment", self.create_shipment(&amp;services)).await {
+            run.step("refund", self.refund(&amp;services, &amp;charge)).await?;
+            run.step("release stock", self.release_stock()).await?;
+
+            return Err(error);
+        }
+
+        Ok(())
+    }
+
+    async fn charge(&amp;self, services: &amp;Fulfillment) -&gt; laravel::Result&lt;Charge&gt; {
+        let mut order = Order::find_or_fail(self.order_id).await?;
+
+        let response = client::post(format!("{}/charges", services.payments_url))
+            .header("Idempotency-Key", workflow::current_step().key())
+            .json(json!({ "order_id": order.id, "amount": order.total }))
+            .await?;
+
+        if response.status() == 402 {
+            return Err(workflow::fatal(PaymentDeclined));
+        }
+
+        let charge: Charge = response.ensure_successful()?.json()?;
+
+        update!(order { status: OrderStatus::Paid }).await?;
+
+        Ok(charge)
+    }
+
+    async fn create_shipment(&amp;self, services: &amp;Fulfillment) -&gt; laravel::Result&lt;Label&gt; {
+        let (express, economy) = task::try_join!(
+            quote(&amp;services.carriers_url, "express"),
+            quote(&amp;services.carriers_url, "economy"),
+        )?;
+
+        let best = [express, economy]
+            .into_iter()
+            .flatten()
+            .min_by(|a, b| a.price.cmp(&amp;b.price))
+            .ok_or(NoCarrierAvailable)?;
+
+        let label: Label = client::post(format!("{}/{}/shipments", services.carriers_url, best.carrier))
+            .header("Idempotency-Key", workflow::current_step().key())
+            .json(json!({ "order_id": self.order_id }))
+            .await?
+            .ensure_successful()?
+            .json()?;
+
+        let already_saved = Shipment::query()
+            .filter(Shipment::order_id.eq(self.order_id))
+            .first()
+            .await?
+            .is_some();
+
+        if !already_saved {
+            create!(Shipment {
+                order_id: self.order_id,
+                carrier: label.carrier.clone(),
+                tracking_number: label.tracking_number.clone(),
+                status: "label_created",
+            })
+            .await?;
+        }
+
+        Ok(label)
+    }
+
+    async fn refund(&amp;self, services: &amp;Fulfillment, charge: &amp;Charge) -&gt; laravel::Result&lt;()&gt; {
+        client::post(format!("{}/refunds", services.payments_url))
+            .header("Idempotency-Key", workflow::current_step().key())
+            .json(json!({ "charge": charge.id }))
+            .await?
+            .ensure_successful()?;
+
+        Ok(())
+    }
+
+    async fn release_stock(&amp;self) -&gt; laravel::Result&lt;()&gt; {
+        db::transaction(async |_| {
+            let mut order = Order::query()
+                .filter(Order::id.eq(self.order_id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if order.status == OrderStatus::Cancelled {
+                return Ok(());
+            }
+
+            let items = OrderItem::query()
+                .filter(OrderItem::order_id.eq(order.id))
+                .get()
+                .await?;
+
+            for item in items {
+                db::table("products")
+                    .filter(db::col("id").eq(item.product_id))
+                    .increment("stock", item.quantity)
+                    .await?;
+            }
+
+            update!(order { status: OrderStatus::Cancelled }).await?;
+
+            Ok(())
+        })
+        .await
+    }
+}
+
+async fn quote(carriers_url: &amp;str, carrier: &amp;str) -&gt; laravel::Result&lt;Option&lt;Quote&gt;&gt; {
+    let request = client::get(format!("{carriers_url}/{carrier}/rates"));
+
+    let Ok(response) = task::timeout(2.seconds(), request).await else {
+        tracing::warn!(carrier, "Carrier did not quote in time");
+
+        return Ok(None);
+    };
+
+    let rate: Rate = response?.ensure_successful()?.json()?;
+
+    Ok(Some(Quote { carrier: carrier.to_owned(), price: rate.price }))
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/workflows/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod fulfill_order;
+
+pub use fulfill_order::{Charge, FulfillOrder, Label, Quote};</code></pre>
+</div>
+<p>Lo que hay que leer con calma:</p>
+<ul>
+  <li><strong><code>name = "orders.fulfill"</code></strong>. Las ejecuciones en vuelo encuentran su código por ese nombre. Sin él, el nombre sería la ruta del módulo, y mover el fichero dejaría huérfanas las ejecuciones que estén esperando un reintento.</li>
+  <li><strong><code>run.step(nombre, futuro)</code></strong> recibe el futuro <em>sin</em> <code>.await</code>: Laravel solo lo espera si el paso no está grabado. Cada paso tiene por defecto hasta 3 intentos en total, con esperas de 10 segundos y de un minuto (<code>.tries(..)</code>, <code>.backoff(..)</code> y <code>.timeout(..)</code> lo cambian).</li>
+  <li><strong>La compensación es Rust normal.</strong> No hay API de sagas: si <code>run.step(..)</code> devuelve error, el <code>if let Err</code> ejecuta otros pasos que deshacen lo hecho y luego propaga el error. Esos pasos (<code>refund</code>, <code>release stock</code>) son pasos como los demás: se reintentan y quedan grabados. En una misma ejecución solo corre una de las dos ramas, así que el nombre <code>"release stock"</code> no se repite.</li>
+  <li><strong><code>workflow::fatal</code></strong> marca un fallo que no se reintenta: una tarjeta rechazada (402) no se arregla probando tres veces.</li>
+  <li><strong><code>workflow::current_step().key()</code></strong> combina el ID de la ejecución y el nombre del paso, y es el mismo en todos los reintentos. Enviado como <code>Idempotency-Key</code>, la pasarela puede reconocer un cobro repetido. Hace falta porque, si el worker muere después de cobrar y antes de grabar el paso, el paso se ejecuta otra vez.</li>
+  <li><strong>Los pasos son idempotentes también en tu base de datos.</strong> <code>create shipment</code> comprueba si ya existe el envío antes de crearlo, y <code>release stock</code> no repone dos veces el stock de un pedido ya cancelado, porque bloquea el pedido y mira su estado.</li>
+</ul>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Las reglas de handle</p>
+    <p>Como <code>handle</code> se vuelve a ejecutar desde arriba en cada avance, tiene que ser determinista. Toda entrada y salida va dentro de un paso: una consulta o una llamada HTTP en <code>handle</code> daría otro resultado en el replay, y Laravel hace fallar la ejecución si <code>handle</code> espera algo que no sea una operación de <code>&amp;Run</code>. Ramifica solo sobre la entrada y sobre resultados grabados; lee la hora o un aleatorio dentro de un paso; no uses <code>task::select!</code> ni lances tareas alrededor de los pasos. Y no renombres un paso con efectos externos con ejecuciones en vuelo: para Laravel sería un paso nuevo y volvería a ejecutarse.</p>
+  </div>
+</div>
+<h2 id="concurrencia">
+            Dos transportistas en paralelo, con límite de tiempo
+            <a href="#concurrencia" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Dentro de <code>create shipment</code>, la función <code>quote</code> pide tarifa a cada transportista y <code>task::try_join!</code> lanza las dos peticiones a la vez: el paso tarda lo que el más lento, no la suma. A cada una la envuelve <code>task::timeout(2.seconds(), ..)</code>. Si un transportista no contesta a tiempo, su tarifa queda en <code>None</code> y se elige entre las que llegaron; si no llega ninguna, <code>NoCarrierAvailable</code> hace fallar el paso, y el workflow lo reintenta.</p>
+<p>¿Por qué <code>laravel::task</code> y no <code>tokio::spawn</code>? <code>try_join!</code> y <code>select!</code> son las macros de Tokio reexportadas y corren en la tarea actual, así que pueden tomar prestadas variables locales. Para lanzar tareas, <code>task::spawn</code> y <code>task::background</code> propagan el contexto de la aplicación (configuración, servicios, el cliente HTTP con sus fakes) y el span de tracing, cosa que un <code>tokio::spawn</code> pelado no hace. Si el modelo de tareas de Tokio te queda lejos, está en <a href="rust-async-tokio.html">async y Tokio</a>.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Helper</th><th>Qué hace</th><th>Cuándo</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>task::try_join!(a, b)</code></td><td>Espera a todos; corta en el primer error</td><td>Operaciones independientes que necesitas todas</td></tr>
+      <tr><td><code>task::join!(a, b)</code></td><td>Igual, sin <code>Result</code></td><td>Futuros que no fallan</td></tr>
+      <tr><td><code>task::select!</code></td><td>Se queda con el primero y cancela el resto</td><td>Carreras; nunca alrededor de pasos de un workflow</td></tr>
+      <tr><td><code>task::timeout(d, f)</code></td><td><code>Err(TimedOut)</code> si no acaba a tiempo; en un handler, un 504</td><td>Cualquier llamada a un tercero</td></tr>
+      <tr><td><code>task::map(items, n, f)</code></td><td>Como mucho <code>n</code> a la vez, en el orden de entrada</td><td>Listas contra una API con límite</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El cliente HTTP es <code>laravel::http::client</code>, sobre reqwest. Un 4xx o un 5xx devuelven <code>Ok(response)</code>: el <code>?</code> solo falla si la petición no salió o caducó, y por eso el código llama a <code>ensure_successful()</code>, que convierte los estados de error en <code>Err</code>. Sus timeouts por defecto son 30 segundos de respuesta y 10 de conexión, y tiene <code>.retry(3, 100.milliseconds())</code> para reintentar en la propia petición. Aquí no se usa, porque ya reintenta el paso. Si quieres el detalle de cuándo reintentar y cuándo cortar, está en <a href="sd-timeouts-y-reintentos.html">timeouts y reintentos</a>.</p>
+<h2 id="arrancar">
+            Arrancar el workflow con el pedido
+            <a href="#arrancar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>#[workflow]</code> genera un método <code>start</code>, el equivalente al <code>dispatch</code> de un job. Dentro de <code>db::transaction</code> espera al commit y desaparece con un rollback, así que va junto al evento en <code>place_order</code>. El handler completo; cambian solo el <code>use</code> de <code>FulfillOrder</code> y la línea que lo arranca tras el <code>dispatch</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::Authenticated;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::Created;
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+
+use crate::events::OrderPlaced;
+use crate::models::{Order, OrderItem, OrderStatus, Product, User};
+use crate::policies::OrderPolicy;
+use crate::workflows::FulfillOrder;
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("Not enough stock for product {0}")]
+#[status(409)]
+pub struct OutOfStock(pub u64);
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PlaceOrder {
+    #[validate(required, max_items(50))]
+    pub items: Vec&lt;OrderLine&gt;,
+}
+
+#[laravel::input]
+pub struct OrderLine {
+    #[validate(required, exists(Product::id))]
+    pub product_id: u64,
+    #[validate(required, min_value(1))]
+    pub quantity: i32,
+}
+
+#[laravel::input]
+#[validate(authorize(OrderPolicy::cancel, route("order")))]
+pub struct CancelOrder {
+    #[validate(max_length(255))]
+    pub reason: Option&lt;String&gt;,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated&lt;User&gt;,
+    Valid(input): Valid&lt;PlaceOrder&gt;,
+) -&gt; laravel::Result&lt;Created&lt;Order&gt;&gt; {
+    let order = place_order(&amp;user, &amp;input.items).await?;
+
+    Ok(Created(order))
+}
+
+pub async fn show(user: Authenticated&lt;User&gt;, mut order: Order) -&gt; laravel::Result&lt;Page&gt; {
+    user.authorize(OrderPolicy::view, &amp;order).await?;
+
+    order.load(Order::items.with(OrderItem::product)).await?;
+
+    Ok(inertia::render("Orders/Show", props! { order }))
+}
+
+pub async fn cancel(order: Order, Valid(input): Valid&lt;CancelOrder&gt;) -&gt; laravel::Result&lt;Redirect&gt; {
+    db::transaction(async |_| cancel_order(order.id).await).await?;
+
+    tracing::info!(order = order.id, reason = input.reason, "order cancelled");
+
+    Ok(Redirect::back().with("status", "Pedido cancelado."))
+}
+
+pub async fn place_order(user: &amp;User, lines: &amp;[OrderLine]) -&gt; laravel::Result&lt;Order&gt; {
+    db::transaction(async |_| {
+        let mut order = create!(Order { user_id: user.id, total: Decimal::default() }).await?;
+        let mut total = Decimal::default();
+
+        for line in lines {
+            let product = Product::find_or_fail(line.product_id).await?;
+
+            create!(order.items() {
+                product: &amp;product,
+                quantity: line.quantity,
+                unit_price: &amp;product.price,
+            })
+            .await?;
+
+            total += &amp;product.price * Decimal::from(line.quantity);
+        }
+
+        update!(order { total }).await?;
+
+        OrderPlaced { order_id: order.id, user_id: user.id }.dispatch().await?;
+        FulfillOrder { order_id: order.id }.start().await?;
+
+        Ok(order)
+    })
+    .await
+}
+
+async fn cancel_order(order_id: u64) -&gt; laravel::Result&lt;()&gt; {
+    let pending = Order::query()
+        .filter(Order::id.eq(order_id))
+        .filter(Order::status.eq(OrderStatus::Pending))
+        .lock_for_update()
+        .first()
+        .await?;
+
+    let Some(mut order) = pending else {
+        return Ok(());
+    };
+
+    let items = order.items().get().await?;
+
+    for item in items {
+        let mut product = Product::find_or_fail(item.product_id).await?;
+
+        update!(product { stock += item.quantity }).await?;
+    }
+
+    update!(order { status: OrderStatus::Cancelled }).await?;
+
+    Ok(())
+}</code></pre>
+</div>
+<p>Y el módulo nuevo, declarado en <code>src/lib.rs</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod app;
+pub mod config;
+mod console;
+pub mod events;
+pub mod features;
+pub mod http;
+pub mod jobs;
+pub mod listeners;
+pub mod mail;
+pub mod models;
+pub mod policies;
+pub mod routes;
+#[path = "../database/seeders/mod.rs"]
+pub mod seeders;
+pub mod services;
+pub mod testing;
+pub mod workflows;
+
+pub use app::{configure, create};</code></pre>
+</div>
+<h2 id="ejecucion">
+            Ejecutarlo con un worker
+            <a href="#ejecucion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Primero la migración. Después, con el servidor, el worker y un servidor simulado de pagos y transportistas en la misma red de Docker, un pedido de dos tazas. El transportista <code>economy</code> está configurado para tardar 3 segundos en dar tarifa:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda migrate</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Migrating `2026_12_13_190000_create_workflow_tables`...
+1 migration ran.</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --stop-when-empty (spans y texto del correo recortados)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+2026-12-14T09:05:55.983969Z  INFO [...] laravel::mail: Mail logged id="01a273cd-2d0b-7658-85ce-6bbd33d656ef" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #4 confirmado" attachments=0 text="..."
+listeners::send_order_confirmation  8.8ms
+2026-12-14T09:05:58.036939Z  WARN [...] app::workflows::fulfill_order: Carrier did not quote in time carrier="economy"
+workflow orders.fulfill  2.06s</code></pre>
+</div>
+<p>El mismo worker procesó el correo de la lección anterior y el workflow. <code>economy</code> no llegó en 2 segundos, así que ganó <code>express</code> aunque era más caro. Lo que vio el servidor simulado:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · log del servidor simulado</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">mock listening on :9000
+POST /payments/charges -&gt; 201 idempotency-key=01a273cd-2be4-7e4c-bcd5-515a5d6f3979:charge body={"order_id":4,"amount":"25.00"}
+GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/express/shipments -&gt; 201 idempotency-key=01a273cd-2be4-7e4c-bcd5-515a5d6f3979:create shipment body={"order_id":4}</code></pre>
+</div>
+<p>La clave de idempotencia es <code>&lt;run&gt;:&lt;paso&gt;</code>. Y la petición lenta de <code>economy</code> ni siquiera aparece: <code>task::timeout</code> la canceló antes de que respondiera. Para inspeccionar la ejecución, el binario trae <code>workflow:list</code> y <code>workflow:show</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda workflow:list; ./tienda workflow:show &lt;id&gt;; psql</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">ID                                    Workflow        Status     Started at
+01a273cd-2be4-7e4c-bcd5-515a5d6f3979  orders.fulfill  completed  2026-12-14 09:05:55
+
+Run       01a273cd-2be4-7e4c-bcd5-515a5d6f3979
+Workflow  orders.fulfill
+Status    completed
+Queue     database:default
+Input     {"order_id":4}
+Started   2026-12-14 09:05:55
+Finished  2026-12-14 09:05:58
+Output    null
+
+Kind  Name             Status     Tries  Took    Error
+step  charge           completed  1      30.5ms
+step  create shipment  completed  1      2.02s
+ id | status 
+----+--------
+  4 | paid
+(1 row)
+
+ order_id | carrier | tracking_number |    status     
+----------+---------+-----------------+---------------
+        4 | express | EXP-4           | label_created
+(1 row)</code></pre>
+</div>
+<h2 id="compensacion">
+            La compensación, en vivo
+            <a href="#compensacion" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Ahora el transportista responde siempre 503. Pedido de tres tazas, con stock 8:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --max-time=95 (spans y texto del correo recortados)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+2026-12-14T09:06:12.531048Z  INFO [...] laravel::mail: Mail logged id="01a273cd-6db0-7011-84da-04d38f72366e" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #5 confirmado" attachments=0 text="..."
+listeners::send_order_confirmation  6.6ms
+2026-12-14T09:06:12.577400Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9 workflow="orders.fulfill" step="create shipment" attempt=1 error="the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
+workflow orders.fulfill  51.2ms
+2026-12-14T09:06:24.631723Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9 workflow="orders.fulfill" step="create shipment" attempt=2 error="the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
+workflow orders.fulfill  20.7ms
+2026-12-14T09:07:24.809112Z ERROR [...] laravel::errors: the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"} type="laravel::workflow::run::StepFailed" location=laravel-rust-workflow-0.3.0/src/workflow/run.rs:633:64
+workflow orders.fulfill failed  39.2ms
+the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · log del servidor simulado</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">mock listening on :9000
+POST /payments/charges -&gt; 201 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:charge body={"order_id":5,"amount":"37.50"}
+GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
+GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
+GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
+POST /payments/refunds -&gt; 201 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:refund body={"charge":"ch_5"}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda workflow:show &lt;id&gt;; psql</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Run       01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9
+Workflow  orders.fulfill
+Status    failed
+Queue     database:default
+Input     {"order_id":5}
+Started   2026-12-14 09:06:12
+Finished  2026-12-14 09:07:24
+Error     the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
+
+Kind  Name             Status     Tries  Took    Error
+step  charge           completed  1      23.5ms
+step  create shipment  failed     3      1m 12s  the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
+step  refund           completed  1      1.9ms
+step  release stock    completed  1      6.2ms
+ id | stock 
+----+-------
+  1 |     8
+  2 |     9
+(2 rows)
+
+ id |  status   
+----+-----------
+  5 | cancelled
+(1 row)</code></pre>
+</div>
+<p>Fíjate en los tiempos: el segundo intento llegó 12 segundos después del primero y el tercero, un minuto más tarde. Entre medias, el worker estaba libre. Al agotar los intentos se ejecutaron <code>refund</code> y <code>release stock</code>, el stock volvió de 5 a 8 y el pedido quedó <code>cancelled</code>. La clave de idempotencia fue la misma en los tres intentos de <code>create shipment</code>. Si un paso falla por algo que luego arreglas, <code>workflow:retry &lt;id&gt;</code> reanuda desde el paso que falló, conservando los anteriores.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Programa workflow:recover y workflow:prune</p>
+    <p>Los avances se agendan como jobs con retraso. Si un worker cae entre grabar una ejecución y encolar su siguiente avance, o alguien vacía la cola, la ejecución se queda varada. La doc recomienda programar <code>workflow:recover</code> cada cinco minutos y <code>workflow:prune</code> a diario en el planificador de <a href="lr-colas-eventos-y-tareas.html#planificador">la lección anterior</a>. Y ojo con el driver: los workflows necesitan una cola con retrasos (<code>database</code>, <code>redis</code> o <code>sqs</code>); una cola SQS FIFO no admite retrasos por mensaje.</p>
+  </div>
+</div>
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En los tests, el store de workflows es <code>memory</code> y la cola es <code>sync</code>, así que no hacen falta ni tablas ni worker. <code>workflow::fake()</code> comprueba que el pedido arranca el workflow sin ejecutarlo; <code>app.workflow(..)</code> lo ejecuta hasta que termina o se suspende, y <code>client::fake()</code> sustituye a la pasarela y a los transportistas. Para los reintentos no hay que esperar: <code>app.travel(..)</code> mueve el reloj y <code>run.advance()</code> hace de worker:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/fulfillment.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::{Order, OrderItem, OrderStatus, Product, User};
+use app::workflows::FulfillOrder;
+use laravel::http::client;
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+use laravel::workflow;
+
+async fn paid_order_for_two_mugs() -&gt; laravel::Result&lt;(Order, Product)&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 1 }).await?;
+    let order = create!(Order { user_id: ana.id, status: OrderStatus::Pending, total: "25.00".parse::&lt;Decimal&gt;()? }).await?;
+    create!(OrderItem { order_id: order.id, product_id: mug.id, quantity: 2, unit_price: "12.50".parse::&lt;Decimal&gt;()? }).await?;
+
+    Ok((order, mug))
+}
+
+#[laravel::test]
+async fn placing_an_order_starts_the_fulfillment(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    let workflows = workflow::fake();
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [{ "product_id": mug.id, "quantity": 2 }] }))
+        .await
+        .assert_created();
+
+    workflows.assert_started::&lt;FulfillOrder&gt;();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_cheapest_carrier_ships_the_order(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let (order, _) = paid_order_for_two_mugs().await?;
+    let http = client::fake()
+        .with("*/charges", json!({ "id": "ch_1" }))
+        .with("*/express/rates", json!({ "price": "6.90" }))
+        .with("*/economy/rates", json!({ "price": "3.95" }))
+        .with("*/economy/shipments", json!({ "carrier": "economy", "tracking_number": "ECO-1" }));
+
+    let run = app.workflow(FulfillOrder { order_id: order.id }).await;
+
+    run.assert_completed().assert_step_not_ran("refund");
+    http.assert_sent_count(4);
+    app.assert_database_has("shipments", json!({ "order_id": order.id, "carrier": "economy" })).await;
+    app.assert_database_has("orders", json!({ "id": order.id, "status": "paid" })).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_declined_card_releases_the_stock_without_retrying(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let (order, mug) = paid_order_for_two_mugs().await?;
+    let _http = client::fake().with("*/charges", client::response().status(402));
+
+    let run = app.workflow(FulfillOrder { order_id: order.id }).await;
+
+    run.assert_failed()
+        .assert_step_tries("charge", 1)
+        .assert_step_ran("release stock")
+        .assert_step_not_ran("create shipment");
+    app.assert_database_has("products", json!({ "id": mug.id, "stock": 3 })).await;
+    app.assert_database_has("orders", json!({ "id": order.id, "status": "cancelled" })).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_shipment_refunds_the_charge(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let (order, mug) = paid_order_for_two_mugs().await?;
+    let http = client::fake()
+        .with("*/charges", json!({ "id": "ch_1" }))
+        .with("*/refunds", json!({ "id": "re_1" }))
+        .with("*/rates", json!({ "price": "4.50" }))
+        .with("*/shipments", 503);
+
+    let run = app.workflow(FulfillOrder { order_id: order.id }).await;
+    run.assert_retrying("create shipment");
+
+    app.travel(10.seconds());
+    run.advance().await;
+    app.travel(1.minutes());
+    run.advance().await;
+
+    run.assert_failed()
+        .assert_step_tries("create shipment", 3)
+        .assert_step_ran("refund")
+        .assert_step_ran("release stock");
+    http.assert_sent(|request| request.url().ends_with("/refunds"));
+    app.assert_database_has("products", json!({ "id": mug.id, "stock": 3 })).await;
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test --test fulfillment</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.66s
+     Running tests/fulfillment.rs (/target/debug/build/tienda/e6ea6205529fac88/out/fulfillment-e6ea6205529fac88)
+
+running 4 tests
+test the_cheapest_carrier_ships_the_order ... ok
+test placing_an_order_starts_the_fulfillment ... ok
+test a_failed_shipment_refunds_the_charge ... ok
+test a_declined_card_releases_the_stock_without_retrying ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s</code></pre>
+</div>
+<p>Los tests de la lección anterior siguen pasando sin tocarlos, aunque ahora cada pedido arranca el workflow y, sin <code>client::fake()</code>, su primer paso intenta una petición real a la dirección por defecto de <code>PAYMENTS_URL</code>. Si prefieres que un test falle ante cualquier petición real, activa el fake y llama a su <code>prevent_stray_requests()</code>.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+    <ul>
+      <li><strong>Hacer E/S en <code>handle</code> fuera de un paso.</strong> La ejecución falla en el replay.</li>
+      <li><strong>Pasos no idempotentes.</strong> Un paso puede ejecutarse dos veces si el worker muere en mal momento: clave de idempotencia hacia fuera y comprobaciones hacia dentro.</li>
+      <li><strong>Reintentar lo que no se arregla.</strong> Sin <code>workflow::fatal</code>, una tarjeta rechazada se volvería a presentar a la pasarela dos veces más, con un minuto de espera para nada.</li>
+      <li><strong>Usar <code>tokio::spawn</code> en el código de la app.</strong> La tarea pierde el contexto de Laravel: configuración, servicios y los fakes del cliente HTTP en los tests.</li>
+      <li><strong>Olvidar la migración de las tablas.</strong> Las apps nuevas no las traen.</li>
+      <li><strong>Dar por hecho que el pedido sigue pendiente.</strong> <code>charge</code> no mira el estado: si el cliente cancela antes de que el worker llegue al paso, se cobra igual, el pedido pasa de <code>cancelled</code> a <code>paid</code> y <code>create shipment</code> lo envía, con el stock ya repuesto por la cancelación. En el laboratorio, un pedido cancelado con el worker parado acabó así. Se evita comprobando el estado al empezar el paso: si el pedido ya no está <code>pending</code>, <code>charge</code> devuelve un <code>workflow::fatal</code> sin llamar a la pasarela, y <code>release stock</code> no repone nada porque lo encuentra cancelado.</li>
+    </ul>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra <code>laravel-rust</code> <strong>v0.3.0</strong> (beta). Los reintentos por defecto de un paso (3 intentos, 10 s y 1 min), la salida de <code>workflow:show</code> y la forma de <code>workflow::current_step().key()</code> son los de esa versión. La doc de workflows no se declara beta, pero el framework entero lo es.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Un workflow cuando…</h4>
+    <ul>
+      <li>Hay varios pasos con efectos externos y, si uno falla, hay que deshacer los anteriores</li>
+      <li>El proceso espera: días, un webhook, una aprobación (<code>run.sleep</code>, <code>run.wait_for</code>)</li>
+      <li>Necesitas ver en qué paso está cada ejecución y reanudarla desde ahí</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No lo necesitas cuando…</h4>
+    <ul>
+      <li>Es una sola acción con reintentos: un job basta</li>
+      <li>Todo cabe en una transacción de tu base de datos: usa la transacción</li>
+      <li>Solo quieres paralelizar llamadas dentro de una petición: <code>task::try_join!</code> con <code>task::timeout</code>, sin workflow</li>
+    </ul>
+  </div>
+</div>
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Ficheros que toca esta lección, todos mostrados enteros arriba:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>database/migrations/2026_12_13_190000_create_workflow_tables.rs</code></td><td>Nuevo</td></tr>
+      <tr><td><code>src/config/services.rs</code></td><td>Añade la sección <code>Fulfillment</code></td></tr>
+      <tr><td><code>.env</code></td><td>Añade <code>PAYMENTS_URL</code> y <code>CARRIERS_URL</code></td></tr>
+      <tr><td><code>src/models/shipment.rs</code></td><td>Nuevo</td></tr>
+      <tr><td><code>src/models/mod.rs</code></td><td>Exporta <code>Shipment</code></td></tr>
+      <tr><td><code>src/workflows/mod.rs</code> y <code>src/workflows/fulfill_order.rs</code></td><td>Nuevos</td></tr>
+      <tr><td><code>src/http/handlers/orders.rs</code></td><td>Arranca <code>FulfillOrder</code> en <code>place_order</code>, tras despachar <code>OrderPlaced</code></td></tr>
+      <tr><td><code>src/lib.rs</code></td><td>Declara <code>workflows</code></td></tr>
+      <tr><td><code>tests/fulfillment.rs</code></td><td>Nuevo</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Eventos, listeners, mail, el job y el planificador siguen como en <a href="lr-colas-eventos-y-tareas.html#estado">la lección anterior</a>; el login, la policy, el panel y la búsqueda, como los dejaron <a href="lr-autenticacion.html">autenticación</a>, <a href="lr-autorizacion-y-flags.html">policies y feature flags</a> y <a href="lr-modelos.html">modelos</a>. La migración lleva el prefijo <code>190000</code> para ejecutarse después de las dos de <a href="lr-autorizacion-y-flags.html">policies y feature flags</a> (<code>180000</code> y <code>180100</code>).</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un workflow es <code>#[derive(Queueable)]</code> + <code>#[workflow(name = "..")] impl</code>; corre en los workers de siempre y sus tablas llegan con <code>laravel::workflow::tables!()</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>handle</code> se reejecuta desde arriba en cada avance: toda E/S va dentro de <code>run.step</code>, y las decisiones se toman sobre la entrada y los resultados grabados.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La compensación es un <code>if let Err</code> que ejecuta pasos de deshacer; esos pasos también se reintentan y se graban.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>workflow::fatal</code> corta los reintentos; <code>workflow::current_step().key()</code> da una clave de idempotencia estable entre reintentos.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>task::try_join!</code> y <code>task::timeout</code> paralelizan y acotan llamadas sin perder el contexto de Laravel, que <code>tokio::spawn</code> no propaga.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En los tests, <code>app.workflow</code>, <code>client::fake</code>, <code>app.travel</code> y <code>run.advance</code> prueban reintentos y compensaciones sin esperar.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-colas-eventos-y-tareas.html">
+              <small>← Anterior</small>
+              <b>Colas, eventos, correo y tareas programadas</b>
+            </a>
+            <a href="lr-tiempo-real-y-notificaciones.html" class="next">
+              <small>Siguiente →</small>
+              <b>Tiempo real con Reverb y notificaciones</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colas, eventos, correo y tareas programadas — MentorAI</title>
+    <meta name="description" content="Saca de la petición el trabajo lento de la tienda con eventos, listeners en cola, jobs y el planificador de Laravel Rust, y comprueba con un worker real qué pasa con los reintentos y con un rollback." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Colas, eventos, correo y tareas programadas</h1>
+        <p class="tutorial-hero__lead">
+          Un pedido dispara trabajo que no tiene por qué esperar el cliente: el correo de confirmación, la reserva de stock, la limpieza nocturna de cupones. Laravel Rust lo resuelve con eventos, colas y un planificador en código, con una diferencia que se nota: no trae SMTP y el timeout de un job solo corta en un .await.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            40 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Avanzado
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#opciones">Cinco formas de no hacerlo en la petición</a></li>
+            <li><a href="#eventos">El evento y sus dos listeners</a></li>
+            <li><a href="#pedido">Despachar desde el pedido</a></li>
+            <li><a href="#correo">El correo, sin SMTP</a></li>
+            <li><a href="#jobs">Un job propio: caducar cupones</a></li>
+            <li><a href="#planificador">El planificador en código</a></li>
+            <li><a href="#worker">El worker, de verdad</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Al final de <a href="lr-autorizacion-y-flags.html">policies y feature flags</a> la tienda ya sabe quién puede ver cada pedido. Ahora cada pedido arrastra trabajo que no debería frenar la respuesta: confirmar por correo, reservar el stock sin dejarlo a medias y, cada noche, desactivar los cupones caducados. Si las garantías de una cola te quedan lejos, empieza por <a href="sd-sincrono-vs-asincrono.html">síncrono frente a asíncrono</a> y <a href="cr-fuera-del-camino-critico.html">fuera del camino crítico</a>; aquí vamos a lo concreto de Laravel Rust.</p>
+<h2 id="opciones">
+            Cinco formas de no hacerlo en la petición
+            <a href="#opciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Rust ofrece varias herramientas para lo mismo, y elegir mal tiene coste. La diferencia que importa es qué pasa si el proceso muere a mitad:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Herramienta</th><th>Qué hace</th><th>Si el proceso muere</th><th>Úsala para</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>mail::to(..).send(m)</code></td><td>Envía ya y espera al proveedor</td><td>La petición falla con él</td><td>Comandos, o dentro de un job que ya reintenta</td></tr>
+      <tr><td><code>dispatch_background()</code>, <code>send_background</code>, <code>task::background</code></td><td>Ejecuta en una tarea del mismo proceso tras responder</td><td>Se pierde, sin reintentos</td><td>Trabajo prescindible: una métrica, un aviso interno</td></tr>
+      <tr><td><code>mail::to(..).queue(m)</code></td><td>Renderiza el correo ahora, lo cifra y lo encola</td><td>Sobrevive: está en la cola</td><td>Correos cuyo contenido vale tal como está ahora</td></tr>
+      <tr><td><code>MiJob { .. }.dispatch()</code></td><td>Encola tu propio job</td><td>Sobrevive</td><td>Trabajo con lógica, datos frescos o reintentos propios</td></tr>
+      <tr><td><code>#[listener(queued)]</code></td><td>Un listener de un evento que corre como job</td><td>Sobrevive</td><td>Reaccionar a algo que pasó sin que quien lo dispara lo sepa</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La tienda usa tres piezas: un evento <code>OrderPlaced</code>, un listener que reserva el stock dentro de la transacción del pedido y otro, en cola, que envía la confirmación. Además, un job programado caduca los cupones cada noche.</p>
+<h2 id="eventos">
+            El evento y sus dos listeners
+            <a href="#eventos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un evento es un struct con <code>#[derive(Event)]</code>. Como uno de sus listeners irá a la cola, el evento viaja serializado y necesita también <code>Queueable</code>. Guarda solo IDs: los datos se leen al ejecutar, no al disparar. Este fichero sustituye al <code>ExampleEvent</code> de la plantilla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/events/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::event::Event;
+use laravel::queue::Queueable;
+
+#[derive(Event, Queueable)]
+pub struct OrderPlaced {
+    pub order_id: u64,
+    pub user_id: u64,
+}</code></pre>
+</div>
+<p>Los listeners son funciones async marcadas con <code>#[listener]</code> cuyo primer parámetro es <code>Event&lt;T&gt;</code>. No se registran en ningún sitio: Laravel los descubre en el crate <code>app</code>, siempre que su módulo esté declarado en <code>src/lib.rs</code>. Este fichero sustituye al listener de ejemplo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/listeners/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::event::{Event, listener};
+use laravel::mail;
+use laravel::model::update;
+
+use crate::events::OrderPlaced;
+use crate::http::handlers::orders::OutOfStock;
+use crate::mail::OrderConfirmation;
+use crate::models::{Order, OrderItem, Product, User};
+
+#[listener(at_dispatch)]
+pub async fn reserve_stock(event: Event&lt;OrderPlaced&gt;) -&gt; laravel::Result&lt;()&gt; {
+    let items = OrderItem::query()
+        .filter(OrderItem::order_id.eq(event.order_id))
+        .get()
+        .await?;
+
+    for item in items {
+        let mut product = Product::query()
+            .filter(Product::id.eq(item.product_id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+
+        if product.stock &lt; item.quantity {
+            return Err(OutOfStock(product.id).into());
+        }
+
+        update!(product { stock -= item.quantity }).await?;
+    }
+
+    Ok(())
+}
+
+#[listener(queued, queue = "emails", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+pub async fn send_order_confirmation(event: Event&lt;OrderPlaced&gt;) -&gt; laravel::Result&lt;()&gt; {
+    let order = Order::find_or_fail(event.order_id).await?;
+    let customer = User::find_or_fail(event.user_id).await?;
+
+    mail::to((customer.email.as_str(), customer.name.as_str()))
+        .send(OrderConfirmation {
+            order_id: order.id,
+            customer: customer.name.clone(),
+            total: order.total,
+        })
+        .await?;
+
+    Ok(())
+}</code></pre>
+</div>
+<p>Los dos listeners reaccionan al mismo evento en momentos distintos, y esa es la idea central de la lección:</p>
+<ul>
+  <li><strong><code>#[listener(at_dispatch)]</code></strong> corre en cuanto se llama a <code>dispatch</code>, <em>dentro</em> de la transacción. Sus escrituras se confirman o se deshacen con el pedido, y si devuelve un error, el <code>?</code> de <code>place_order</code> hace rollback de todo. Es el sitio para reservar stock: o hay pedido y stock descontado, o no hay ninguna de las dos cosas.</li>
+  <li><strong><code>#[listener(queued)]</code></strong> no corre ahí: cuando la transacción hace commit, Laravel encola un job <code>Queued&lt;send_order_confirmation&gt;</code> y un worker lo ejecuta después. Si hay rollback, el job no llega a existir. Las opciones son las de cualquier job: cola <code>emails</code>, tres intentos, esperas de 10 segundos y de un minuto.</li>
+</ul>
+<p>Un listener normal, sin opciones, sería el tercer caso: dentro de una transacción espera al commit, pero corre en el proceso que despacha, de forma secuencial, y si falla, <code>db::transaction</code> devuelve un <code>AfterCommitError</code> con el pedido ya guardado. Para un correo eso no sirve: la petición esperaría al proveedor y un fallo lo perdería.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>place_order abre la transacción</b><small>Crea el pedido y sus líneas</small></span>
+    </div>
+    <div class="flow__arrow" data-label="OrderPlaced.dispatch()"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>reserve_stock (at_dispatch)</b><small>Bloquea y descuenta; un error hace rollback</small></span>
+    </div>
+    <div class="flow__arrow" data-label="commit"></div>
+    <div class="flow__node">
+      <span class="flow__num">3</span>
+      <span><b>Se encola send_order_confirmation</b><small>Solo si hubo commit</small></span>
+    </div>
+    <div class="flow__arrow" data-label="queue:work"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">4</span>
+      <span><b>El worker envía el correo</b><small>Con reintentos si falla</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">El mismo evento, dos momentos: dentro de la transacción y después del commit.</p>
+</div>
+<h2 id="pedido">
+            Despachar desde el pedido
+            <a href="#pedido" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Hasta ahora, el <code>place_order</code> que nació en <a href="lr-base-de-datos.html">base de datos</a> y pasó a modelos en <a href="lr-modelos.html">modelos y relaciones</a> bloqueaba cada producto con <code>lock_for_update</code> y bajaba su stock en el propio handler. Con el evento, esa responsabilidad se muda a <code>reserve_stock</code>: el handler ya no bloquea ni descuenta, solo crea el pedido con sus líneas y lo anuncia antes del commit. El motivo es que el stock deja de depender de quién crea el pedido: cualquier código que despache <code>OrderPlaced</code> dentro de una transacción reserva igual, y <code>place_order</code> no necesita saber nada del almacén. <code>show</code>, <code>cancel</code> y <code>cancel_order</code>, de <a href="lr-autorizacion-y-flags.html">policies y feature flags</a>, no cambian. Fichero completo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::Authenticated;
+use laravel::db;
+use laravel::errors::Status;
+use laravel::http::Created;
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+
+use crate::events::OrderPlaced;
+use crate::models::{Order, OrderItem, OrderStatus, Product, User};
+use crate::policies::OrderPolicy;
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("Not enough stock for product {0}")]
+#[status(409)]
+pub struct OutOfStock(pub u64);
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PlaceOrder {
+    #[validate(required, max_items(50))]
+    pub items: Vec&lt;OrderLine&gt;,
+}
+
+#[laravel::input]
+pub struct OrderLine {
+    #[validate(required, exists(Product::id))]
+    pub product_id: u64,
+    #[validate(required, min_value(1))]
+    pub quantity: i32,
+}
+
+#[laravel::input]
+#[validate(authorize(OrderPolicy::cancel, route("order")))]
+pub struct CancelOrder {
+    #[validate(max_length(255))]
+    pub reason: Option&lt;String&gt;,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated&lt;User&gt;,
+    Valid(input): Valid&lt;PlaceOrder&gt;,
+) -&gt; laravel::Result&lt;Created&lt;Order&gt;&gt; {
+    let order = place_order(&amp;user, &amp;input.items).await?;
+
+    Ok(Created(order))
+}
+
+pub async fn show(user: Authenticated&lt;User&gt;, mut order: Order) -&gt; laravel::Result&lt;Page&gt; {
+    user.authorize(OrderPolicy::view, &amp;order).await?;
+
+    order.load(Order::items.with(OrderItem::product)).await?;
+
+    Ok(inertia::render("Orders/Show", props! { order }))
+}
+
+pub async fn cancel(order: Order, Valid(input): Valid&lt;CancelOrder&gt;) -&gt; laravel::Result&lt;Redirect&gt; {
+    db::transaction(async |_| cancel_order(order.id).await).await?;
+
+    tracing::info!(order = order.id, reason = input.reason, "order cancelled");
+
+    Ok(Redirect::back().with("status", "Pedido cancelado."))
+}
+
+pub async fn place_order(user: &amp;User, lines: &amp;[OrderLine]) -&gt; laravel::Result&lt;Order&gt; {
+    db::transaction(async |_| {
+        let mut order = create!(Order { user_id: user.id, total: Decimal::default() }).await?;
+        let mut total = Decimal::default();
+
+        for line in lines {
+            let product = Product::find_or_fail(line.product_id).await?;
+
+            create!(order.items() {
+                product: &amp;product,
+                quantity: line.quantity,
+                unit_price: &amp;product.price,
+            })
+            .await?;
+
+            total += &amp;product.price * Decimal::from(line.quantity);
+        }
+
+        update!(order { total }).await?;
+
+        OrderPlaced { order_id: order.id, user_id: user.id }.dispatch().await?;
+
+        Ok(order)
+    })
+    .await
+}
+
+async fn cancel_order(order_id: u64) -&gt; laravel::Result&lt;()&gt; {
+    let pending = Order::query()
+        .filter(Order::id.eq(order_id))
+        .filter(Order::status.eq(OrderStatus::Pending))
+        .lock_for_update()
+        .first()
+        .await?;
+
+    let Some(mut order) = pending else {
+        return Ok(());
+    };
+
+    let items = order.items().get().await?;
+
+    for item in items {
+        let mut product = Product::find_or_fail(item.product_id).await?;
+
+        update!(product { stock += item.quantity }).await?;
+    }
+
+    update!(order { status: OrderStatus::Cancelled }).await?;
+
+    Ok(())
+}</code></pre>
+</div>
+<p><code>OutOfStock</code> sigue viviendo aquí y conserva su <code>#[status(409)]</code>: aunque lo devuelva el listener, viaja por el <code>?</code> de <code>dispatch</code> y de <code>db::transaction</code> hasta el handler, y la respuesta sigue siendo un 409. Lo comprobarás con <code>curl</code> más abajo.</p>
+<h2 id="correo">
+            El correo, sin SMTP
+            <a href="#correo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un mailable es un struct con <code>#[derive(Mailable)]</code>. Su vista se llama como el struct en kebab-case y lee sus campos por nombre, así que cada campo tiene que implementar <code>Serialize</code>. El asunto admite <code>{campo}</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/mail.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::mail::Mailable;
+use laravel::numeric::Decimal;
+
+#[derive(Mailable)]
+#[mail(subject = "Pedido #{order_id} confirmado")]
+pub struct OrderConfirmation {
+    pub order_id: u64,
+    pub customer: String,
+    pub total: Decimal,
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · resources/views/mail/order-confirmation.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    &lt;h1&gt;Gracias, {{ customer }}&lt;/h1&gt;
+    &lt;p&gt;Hemos recibido tu pedido #{{ order_id }}. Te avisaremos cuando salga del almacén.&lt;/p&gt;
+
+    {% call mail.panel() %}
+        &lt;strong&gt;Total&lt;/strong&gt;&lt;br&gt;
+        {{ total }} €
+    {% endcall %}
+{% endblock %}</code></pre>
+</div>
+<p>La vista extiende el layout de correo de Laravel e importa sus componentes (<code>mail.panel</code>, <code>mail.button</code>). Laravel genera además la versión en texto plano a partir del HTML; la verás en el log del worker.</p>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">No hay SMTP de serie</p>
+    <p>Laravel Rust 0.3.0 solo trae los transportes <code>resend</code>, <code>ses</code> (con la feature <code>ses</code>), <code>log</code> y <code>failover</code>. La propia doc lo dice: «Laravel does not bundle an SMTP transport out of the box». Si vienes de Laravel PHP y esperas apuntar <code>MAIL_MAILER=smtp</code> a Mailpit, no existe: tendrías que escribir un <code>Transport</code> propio. En local, <code>MAIL_MAILER=log</code> (el valor por defecto) escribe el correo en el log, que es lo que usa este laboratorio.</p>
+  </div>
+</div>
+<p>Fíjate en que el listener usa <code>send</code>, no <code>queue</code>: ya está dentro de un job con reintentos, y encolar otra vez solo añadiría un salto. <code>mail::to(..).queue(..)</code> tiene sentido desde un handler, y renderiza el correo al encolarlo: si el contenido debe reflejar los datos del momento del envío, haz lo que hace este listener, cargar y llamar a <code>send</code>.</p>
+<h2 id="jobs">
+            Un job propio: caducar cupones
+            <a href="#jobs" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cuando el trabajo no reacciona a un evento, escribe un job: un struct con <code>#[derive(Queueable)]</code> y un <code>#[job] impl</code> con su <code>handle</code>. Como los listeners, se descubre solo:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/jobs/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::{self, col, values};
+use laravel::queue::{Queueable, job};
+
+#[derive(Queueable)]
+pub struct ExpireCoupons;
+
+#[job(queue = "maintenance", tries = 3, backoff = 1.minutes(), timeout = 5.minutes())]
+impl ExpireCoupons {
+    async fn handle(self) -&gt; laravel::Result&lt;()&gt; {
+        let expired = db::table("coupons")
+            .filter(col("active").eq(true))
+            .filter(col("expires_at").lt(laravel::now()))
+            .update(values! { active: false })
+            .await?;
+
+        tracing::info!(expired, "Expired coupons deactivated");
+
+        Ok(())
+    }
+}</code></pre>
+</div>
+<p>En la cola viaja el nombre del job (por defecto, su ruta de módulo: <code>app::jobs::ExpireCoupons</code>) y sus campos en JSON. Si mueves el struct de módulo con jobs encolados, el worker ya no los encuentra; fija <code>name = "..."</code> en <code>#[job]</code> antes de que eso pase. Lo mismo vale para el listener en cola. Las opciones de <code>#[job]</code> que más importan:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Opción</th><th>Por defecto</th><th>Qué controla</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>tries</code></td><td><code>1</code></td><td>Intentos totales. Por defecto, un job que falla o hace panic <strong>no se reintenta</strong></td></tr>
+      <tr><td><code>backoff</code></td><td>sin espera</td><td>Espera antes de cada reintento; en una lista, la última se repite</td></tr>
+      <tr><td><code>timeout</code></td><td>60 s</td><td>Duración máxima de un intento</td></tr>
+      <tr><td><code>queue</code></td><td>la de la conexión</td><td>Cola por defecto si no se elige al despachar</td></tr>
+      <tr><td><code>name</code></td><td>la ruta del tipo</td><td>Nombre estable guardado en la cola</td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El timeout solo corta en un .await</p>
+    <p>Un future de Rust solo se puede cancelar en un punto <code>.await</code>. Cuando un job supera su <code>timeout</code>, el worker lo cancela en el siguiente <code>.await</code> con un <code>JobTimedOut</code>; si el job está calculando sin soltar el hilo (generar un PDF, redimensionar imágenes), el timeout no lo para y además bloquea a los demás jobs del worker. Ese trabajo va en <code>task::spawn_blocking</code>, como explica <a href="rust-async-tokio.html">async y Tokio</a>, sabiendo que lo que corre ahí tampoco se puede cancelar a mitad.</p>
+  </div>
+</div>
+<h2 id="planificador">
+            El planificador en código
+            <a href="#planificador" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La programación vive en <code>src/console/mod.rs</code>, en una función marcada con <code>#[schedule::tasks]</code> que Laravel descubre sola. La plantilla ya programaba <code>inspire</code>; la tienda añade el job:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/console/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod inspire;
+
+use laravel::schedule::{self, Schedule};
+
+use crate::jobs::ExpireCoupons;
+
+#[schedule::tasks]
+fn schedule(schedule: &amp;mut Schedule) {
+    schedule.command("inspire").hourly();
+    schedule.job(ExpireCoupons).daily_at("03:00");
+}</code></pre>
+</div>
+<p><code>schedule.job</code> no ejecuta el trabajo en el proceso del planificador: lo encola, y lo hace un worker. Así una tarea larga no muere con un despliegue a mitad de <code>schedule:run</code>. Para tareas de segundos, <code>schedule.call(funcion)</code> ejecuta una función async en el propio planificador. Y declara los módulos nuevos en <code>src/lib.rs</code>, porque sin eso ni los listeners, ni el job ni el mailable existen para el compilador:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">mod app;
+pub mod config;
+mod console;
+pub mod events;
+pub mod features;
+pub mod http;
+pub mod jobs;
+pub mod listeners;
+pub mod mail;
+pub mod models;
+pub mod policies;
+pub mod routes;
+#[path = "../database/seeders/mod.rs"]
+pub mod seeders;
+pub mod services;
+pub mod testing;
+
+pub use app::{configure, create};</code></pre>
+</div>
+<p>Con todo compilado, <code>schedule:list</code> enseña lo programado. Las horas van en UTC:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda schedule:list</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Task                      Schedule   Next run (UTC)
+inspire                   0 * * * *  2026-12-13 17:00:00
+app::jobs::ExpireCoupons  0 3 * * *  2026-12-14 03:00:00</code></pre>
+</div>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Todo en UTC, y sin zona horaria</p>
+    <p>El planificador de Laravel Rust 0.3.0 evalúa todas las frecuencias en UTC y no tiene un método para cambiar de zona como el <code>-&gt;timezone()</code> de Laravel PHP. Las 03:00 UTC son las 04:00 en Madrid en invierno y las 05:00 en verano. La doc propone, para horas locales con cambio de hora, programar las dos horas UTC y filtrar con <code>.when(..)</code> comparando con <code>laravel::now().in_tz(..)</code>. Tampoco recupera minutos perdidos: si el servidor estaba caído a las 03:00, esa noche no se caducan cupones.</p>
+  </div>
+</div>
+<p>En el servidor basta una línea de cron que lance el binario cada minuto: <code>* * * * * cd /srv/tienda &amp;&amp; ./tienda schedule:run</code>. En local, <code>laravel schedule:work</code> hace lo mismo en primer plano. Si una tarea no debe solaparse con su ejecución anterior, <code>without_overlapping()</code> usa un lock en la caché, y con varios servidores <code>on_one_runner()</code>; los dos necesitan una caché compartida (<code>database</code> o <code>redis</code>), no la <code>memory</code> que usan los tests.</p>
+<h2 id="worker">
+            El worker, de verdad
+            <a href="#worker" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Hasta aquí, todo compila. Falta verlo con una cola real: la conexión <code>database</code> de la plantilla (tabla <code>jobs</code>), el servidor en un contenedor y el worker en otro. En el laboratorio, la base está recién migrada y sembrada, con el usuario <code>test@example.com</code> del seeder, los productos de prueba del catálogo borrados y dos productos creados a mano con <code>psql</code>: una taza a 12,50 € con stock 3 (id 1) y una camiseta con stock 10 (id 2). Con la sesión de ese usuario iniciada en <code>jar</code> mediante el login de <a href="lr-autenticacion.html">autenticación</a>, el pedido:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · pedido de dos tazas</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">curl -s -i -c jar -b jar -H "Sec-Fetch-Site: same-origin" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"product_id":1,"quantity":2}]}' http://localhost:8000/orders</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (sin cabeceras de cookies; log del servidor recortado)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">HTTP/1.1 201 Created
+content-type: application/json
+x-shop-currency: EUR
+vary: X-Inertia
+content-length: 140
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+x-request-id: 64f9321678ba3d6b2f7960a99864b755
+date: Mon, 14 Dec 2026 09:02:44 GMT
+
+{"id":1,"user_id":1,"status":"pending","total":"25.00","created_at":"2026-12-14T09:02:44.92566Z","updated_at":"2026-12-14T09:02:44.927514Z"}
+Server running at `http://0.0.0.0:8000`. Press Ctrl+C to stop.
+POST    201  /orders  15.8ms</code></pre>
+</div>
+<p>El 201 llegó en unos 16 ms: el correo no estaba en su camino. El stock ya está descontado y en la tabla <code>jobs</code> espera un único job en la cola <code>emails</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · psql: select id, queue, attempts, left(payload, 120) from jobs; select id, stock from products</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text"> id | queue  | attempts |                                                           left                                                           
+----+--------+----------+--------------------------------------------------------------------------------------------------------------------------
+  1 | emails |        0 | {"version":1,"id":"01a273ca-42c3-75d2-9da8-8060584ebb45","job":"app::listeners::send_order_confirmation","data":{"order_
+(1 row)
+
+ id | stock 
+----+-------
+  1 |     1
+  2 |    10
+(2 rows)</code></pre>
+</div>
+<p>Ahora el worker. <code>--queue=emails,default</code> fija la prioridad (primero vacía <code>emails</code>) y <code>--stop-when-empty</code> lo para al acabar, útil en una demo o en CI:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · worker</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">./tienda queue:work --queue=emails,default --stop-when-empty</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+2026-12-14T09:02:48.703249Z  INFO job{id=01a273ca-42c3-75d2-9da8-8060584ebb45 job=app::listeners::send_order_confirmation connection="database" queue="emails" attempt=1}: laravel::mail: Mail logged id="01a273ca-5179-7b39-bb9a-a305aa3327de" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #1 confirmado" attachments=0 text="Laravel: http://localhost:8000\n\nGracias, Test User\n==================\n\nHemos recibido tu pedido #1. Te avisaremos cuando salga del almacén.\n\n    Total\n    25.00 €\n\n© Laravel. All rights reserved."
+listeners::send_order_confirmation  11.1ms</code></pre>
+</div>
+<p>El correo salió por el transporte <code>log</code>, con el asunto interpolado y la versión en texto generada. Ahora un pedido que no cabe: una camiseta y cinco tazas cuando solo queda una.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida del pedido sin stock (sin cabeceras de cookies)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">HTTP/1.1 409 Conflict
+content-type: application/json
+x-shop-currency: EUR
+vary: X-Inertia
+content-length: 44
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+x-request-id: 108d5f43f7f1a4dde8084db3863132c8
+date: Mon, 14 Dec 2026 09:02:52 GMT
+
+{"message":"Not enough stock for product 1"}</code></pre>
+</div>
+<p>Tras el 409, la tabla <code>jobs</code> sigue vacía, no hay pedido nuevo y la camiseta conserva su stock de 10: lo que <code>reserve_stock</code> hubiera descontado antes de fallar con la taza se deshizo con el rollback. Es exactamente lo que <code>at_dispatch</code> promete.</p>
+<p>Queda el fallo transitorio. Tras otro pedido, de una camiseta, y con el worker arrancado con <code>MAIL_MAILER=resend</code> y sin clave, el envío falla, y los tres intentos con su espera se ven en la salida:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · MAIL_MAILER=resend ./tienda queue:work --queue=emails,default --max-time=85; ./tienda queue:failed</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
+listeners::send_order_confirmation retrying  9.3ms
+the Resend mailer has no API key; set `RESEND_API_KEY`
+listeners::send_order_confirmation retrying  6.1ms
+the Resend mailer has no API key; set `RESEND_API_KEY`
+listeners::send_order_confirmation failed  34.9ms
+the Resend mailer has no API key; set `RESEND_API_KEY`
+--- queue:failed
+ID                                    Queue            Job                                 Failed at
+01a273ca-700c-7a55-b4bc-0b0be3db238b  database:emails  listeners::send_order_confirmation  2026-12-14 09:04:08</code></pre>
+</div>
+<p>El segundo intento llegó a los 10 segundos y el tercero al minuto, como pedía <code>backoff</code>. Al tercer fallo, el job pasa a <code>failed_jobs</code>, donde lo gestionan <code>queue:failed</code>, <code>queue:retry &lt;id&gt;</code> y <code>queue:forget</code>. Por último, el planificador: con un cupón caducado y otro vigente, y la tarea cambiada un momento a <code>every_minute()</code> para no esperar a las 03:00, <code>schedule:run</code> encola el job y el worker lo ejecuta:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · ./tienda schedule:run; ./tienda queue:work --queue=maintenance --stop-when-empty</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ ./tienda schedule:run
+app::jobs::ExpireCoupons  27.4ms
+$ ./tienda queue:work --queue=maintenance --stop-when-empty
+Processing jobs from `database:maintenance`. Press Ctrl+C to stop.
+2026-12-13T16:57:56.771784Z  INFO job{id=01a27056-ea92-730e-8135-323f1d7435d6 job=app::jobs::ExpireCoupons connection="database" queue="maintenance" attempt=1}: app::jobs: Expired coupons deactivated expired=1
+jobs::ExpireCoupons  45.1ms
+$ psql -c "select code, active, expires_at &lt; now() as caducado from coupons order by id"
+  code   | active | caducado 
+---------+--------+----------
+ NAVIDAD | f      | t
+ ENERO   | t      | f
+(2 rows)</code></pre>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+    <ul>
+      <li><strong>Olvidar <code>queue:restart</code> al desplegar.</strong> El worker es el mismo binario de la app y sigue ejecutando el código viejo hasta que se reinicia. <code>./tienda queue:restart</code> le pide que termine lo que tiene en marcha y salga, para que systemd o tu orquestador lo levante con el binario nuevo.</li>
+      <li><strong>CPU dentro de un job sin <code>spawn_blocking</code>.</strong> El timeout no lo para y, con <code>--concurrency</code> mayor que 1, bloquea a los otros jobs del mismo worker.</li>
+      <li><strong>Esperar SMTP.</strong> No hay; en producción, Resend o SES, o un <code>Transport</code> propio.</li>
+      <li><strong>Correo en un listener <code>at_dispatch</code>.</strong> Corre dentro de la transacción: si después hay rollback, lo que ese listener encoló sí respeta el rollback, pero lo que envió con <code>send</code> ya ha salido. Lo que habla con el exterior va en un listener normal o en cola.</li>
+      <li><strong>Confiar en <code>dispatch_background</code></strong> para algo que debe ocurrir: vive en memoria y un reinicio lo pierde sin rastro.</li>
+    </ul>
+  </div>
+</div>
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En los tests la cola es <code>sync</code>: cada job se ejecuta al despacharse. Encima de eso, cada pregunta tiene su fake. ¿Se encola la confirmación, y en la cola correcta? <code>queue::fake()</code>. ¿Un pedido sin stock no deja ni pedido ni jobs? El mismo fake con <code>assert_nothing_pushed</code>. ¿Llega el correo a quien debe? <code>mail::fake()</code> sin fakear la cola, para que el listener corra de verdad. ¿Funciona el job de cupones? <code>app.job(..)</code> ejecuta un intento como lo haría el worker:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/order_events.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::events::OrderPlaced;
+use app::jobs::ExpireCoupons;
+use app::listeners::send_order_confirmation;
+use app::mail::OrderConfirmation;
+use app::models::{Product, User};
+use laravel::db::{self, values};
+use laravel::event::Queued;
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+use laravel::{mail, queue};
+
+#[laravel::test]
+async fn placing_an_order_queues_the_confirmation(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    let queue = queue::fake();
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [{ "product_id": mug.id, "quantity": 2 }] }))
+        .await
+        .assert_created();
+
+    queue.assert_pushed_where::&lt;Queued&lt;send_order_confirmation&gt;&gt;(|job| {
+        job.user_id == ana.id &amp;&amp; job.queue() == "emails"
+    });
+    app.assert_database_has("products", json!({ "id": mug.id, "stock": 1 })).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_order_without_stock_rolls_back_and_queues_nothing(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 1 }).await?;
+    let queue = queue::fake();
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [{ "product_id": mug.id, "quantity": 2 }] }))
+        .await
+        .assert_status(409);
+
+    queue.assert_nothing_pushed();
+    app.assert_database_count("orders", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_confirmation_reaches_the_customer(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = create!(User::factory() { name: "Ana", email: "ana@example.com" }).await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    let mail = mail::fake();
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [{ "product_id": mug.id, "quantity": 2 }] }))
+        .await
+        .assert_created();
+
+    mail.assert_sent_where::&lt;OrderConfirmation&gt;(|email| {
+        email.has_to("ana@example.com") &amp;&amp; email.mailable().total.to_string() == "25.00"
+    });
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_listener_can_be_run_on_its_own(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = create!(User::factory() { name: "Ana", email: "ana@example.com" }).await?;
+    let mail = mail::fake();
+    let order = create!(app::models::Order {
+        user_id: ana.id,
+        status: app::models::OrderStatus::Pending,
+        total: "9.90".parse::&lt;Decimal&gt;()?,
+    })
+    .await?;
+
+    app.listener(send_order_confirmation, OrderPlaced { order_id: order.id, user_id: ana.id }).await?;
+
+    mail.assert_sent_times::&lt;OrderConfirmation&gt;(1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn expired_coupons_are_deactivated(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    db::table("coupons")
+        .insert([
+            values! { code: "NAVIDAD", percent: 10, active: true, expires_at: laravel::now() - 1.days() },
+            values! { code: "ENERO", percent: 15, active: true, expires_at: laravel::now() + 30.days() },
+        ])
+        .await?;
+
+    app.job(ExpireCoupons).await.assert_succeeded();
+
+    app.assert_database_has("coupons", json!({ "code": "NAVIDAD", "active": false })).await;
+    app.assert_database_has("coupons", json!({ "code": "ENERO", "active": true })).await;
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo test --test order_events</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.36s
+     Running tests/order_events.rs (/target/debug/build/tienda/9b2915f471183d14/out/order_events-9b2915f471183d14)
+
+running 5 tests
+test expired_coupons_are_deactivated ... ok
+test the_listener_can_be_run_on_its_own ... ok
+test an_order_without_stock_rolls_back_and_queues_nothing ... ok
+test placing_an_order_queues_the_confirmation ... ok
+test the_confirmation_reaches_the_customer ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s</code></pre>
+</div>
+<p>Un detalle de <code>queue::fake()</code>: si también activas <code>event::fake()</code>, los listeners no corren y a la cola no llega nada. Prueba los listeners en cola solo con el fake de la cola.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra <code>laravel-rust</code> <strong>v0.3.0</strong> (beta, 2026-12-08). Los transportes de correo, las opciones de <code>#[job]</code> y la salida de <code>queue:work</code> y <code>schedule:list</code> son los de esa versión. Ojo con los snippets de <code>Cargo.toml</code> de la doc de colas y correo: escriben <code>version = "0.1"</code>, que no es la que usa la plantilla (<code>"0.3"</code>).</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Cola, evento o planificador cuando…</h4>
+    <ul>
+      <li>El trabajo tarda, depende de un tercero o puede fallar y repetirse: correos, webhooks, informes</li>
+      <li>Varias partes reaccionan a lo mismo y no quieres que el pedido las conozca: un evento con listeners</li>
+      <li>Algo debe ocurrir dentro de la transacción del pedido o no ocurrir: un listener <code>at_dispatch</code></li>
+      <li>Algo pasa cada cierto tiempo: un job programado con <code>schedule.job</code></li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No lo necesitas cuando…</h4>
+    <ul>
+      <li>El cliente necesita el resultado en la respuesta: hazlo en la petición, quizá en paralelo con <code>task::try_join!</code></li>
+      <li>El trabajo es prescindible y corto: <code>dispatch_background</code> te ahorra el worker</li>
+      <li>Es un proceso de varios pasos que hay que deshacer si uno falla: eso es un workflow, el tema de <a href="lr-workflows-y-concurrencia.html">la lección siguiente</a></li>
+    </ul>
+  </div>
+</div>
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Ficheros que toca esta lección, todos mostrados enteros arriba:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>src/events/mod.rs</code></td><td>Sustituye <code>ExampleEvent</code> por <code>OrderPlaced</code></td></tr>
+      <tr><td><code>src/listeners/mod.rs</code></td><td>Sustituye el listener de ejemplo por <code>reserve_stock</code> y <code>send_order_confirmation</code></td></tr>
+      <tr><td><code>src/http/handlers/orders.rs</code></td><td>La reserva de stock sale del handler y entra el <code>dispatch</code></td></tr>
+      <tr><td><code>src/mail.rs</code> y <code>resources/views/mail/order-confirmation.html</code></td><td>Nuevos</td></tr>
+      <tr><td><code>src/jobs/mod.rs</code></td><td>Nuevo: <code>ExpireCoupons</code></td></tr>
+      <tr><td><code>src/console/mod.rs</code></td><td>Programa <code>ExpireCoupons</code> a las 03:00 UTC</td></tr>
+      <tr><td><code>src/lib.rs</code></td><td>Declara <code>jobs</code> y <code>mail</code></td></tr>
+      <tr><td><code>tests/order_events.rs</code></td><td>Nuevo</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El resto sigue como lo dejaron <a href="lr-base-de-datos.html">base de datos</a> (migraciones de <code>orders</code>, <code>order_items</code> y <code>coupons</code>), <a href="lr-modelos.html">modelos</a> (<code>Order</code>, <code>OrderItem</code>, <code>Product</code>), <a href="lr-autenticacion.html">autenticación</a> (el login y la verificación de email) y <a href="lr-autorizacion-y-flags.html">policies y feature flags</a> (<code>OrderPolicy</code>, el panel y el flag <code>coupons</code>). Los tests anteriores, incluido el 409 por falta de stock de <code>tests/orders.rs</code>, siguen pasando sin cambios.</p>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un evento es un struct con <code>#[derive(Event)]</code> (y <code>Queueable</code> si algún listener va en cola); los listeners son funciones <code>#[listener]</code> que Laravel descubre solas.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>#[listener(at_dispatch)]</code> corre dentro de la transacción y su error la deshace; <code>#[listener(queued)]</code> se encola solo tras el commit y un rollback lo descarta.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Un job es <code>#[derive(Queueable)]</code> + <code>#[job] impl</code>; por defecto se intenta <strong>una vez</strong>, así que declara <code>tries</code> y <code>backoff</code> y hazlo idempotente.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El <code>timeout</code> de un job solo corta en un <code>.await</code>: el trabajo de CPU va en <code>task::spawn_blocking</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>No hay SMTP: <code>log</code> en local, <code>resend</code> o <code>ses</code> en producción, o un <code>Transport</code> propio.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El planificador vive en <code>#[schedule::tasks]</code>, en UTC y sin zona horaria; <code>schedule.job</code> delega en el worker y un solo cron lanza <code>schedule:run</code> cada minuto.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-autorizacion-y-flags.html">
+              <small>← Anterior</small>
+              <b>Autorización con policies y feature flags</b>
+            </a>
+            <a href="lr-workflows-y-concurrencia.html" class="next">
+              <small>Siguiente →</small>
+              <b>Workflows con compensación y tareas concurrentes</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>
