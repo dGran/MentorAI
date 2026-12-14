@@ -1252,4 +1252,67 @@ window.MENTORAI_COURSES = [
       },
     ],
   },
+  {
+    slug: "laravel-rust",
+    title: "Laravel Rust: el framework full-stack para Rust (beta)",
+    summary:
+      "Laravel Rust 0.3.0 de punta a punta mientras está en beta: qué es (y qué no) frente a Laravel PHP y Laravel Go, el primer proyecto en Docker y su ciclo de vida sobre Axum, rutas y middleware, validación con tipos, sesión y CSRF, Inertia, base de datos con sus drivers propios y modelos, el login que no viene de serie, policies y feature flags, colas, eventos, workflows con compensación, tiempo real con Reverb, tests contra PostgreSQL de verdad y la imagen de producción. Con lo que la beta aún no trae, dicho claramente.",
+    level: "Intermedio",
+    icon: "code",
+    modules: [
+      {
+        title: "Qué es Laravel Rust",
+        summary: "Qué promete, el primer proyecto y cómo viaja una petición hasta la respuesta.",
+        lessons: [
+          "lr-que-es-laravel-rust",
+          "lr-primer-proyecto",
+          "lr-ciclo-de-vida",
+        ],
+      },
+      {
+        title: "HTTP",
+        summary: "Rutas, validación con tipos, sesión y CSRF, e Inertia para la interfaz.",
+        lessons: [
+          "lr-rutas-handlers-middleware",
+          "lr-validacion",
+          "lr-sesion-cookies-csrf",
+          "lr-frontend-inertia",
+        ],
+      },
+      {
+        title: "Datos",
+        summary: "Migraciones, transacciones, modelos y relaciones con los drivers propios de la 0.3.",
+        lessons: [
+          "lr-base-de-datos",
+          "lr-modelos",
+        ],
+      },
+      {
+        title: "Seguridad",
+        summary: "El login que hay que escribir, policies y feature flags.",
+        lessons: [
+          "lr-autenticacion",
+          "lr-autorizacion-y-flags",
+        ],
+      },
+      {
+        title: "Trabajo en segundo plano",
+        summary: "Colas, eventos, correo, tareas programadas, workflows y tiempo real.",
+        lessons: [
+          "lr-colas-eventos-y-tareas",
+          "lr-workflows-y-concurrencia",
+          "lr-tiempo-real-y-notificaciones",
+        ],
+      },
+      {
+        title: "Calidad, producción y decisión",
+        summary: "Tests con la base de datos de verdad, la imagen de producción y cuándo elegir PHP, Go o Rust.",
+        lessons: [
+          "lr-testing",
+          "lr-a-produccion",
+          "lr-php-go-o-rust",
+        ],
+      },
+    ],
+  },
 ];

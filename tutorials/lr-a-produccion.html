@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A producción con Docker — MentorAI</title>
+    <meta name="description" content="Compila la tienda en release, métela en una imagen de unos 200 MB con lo que el binario lee del disco y levanta app, worker, scheduler y PostgreSQL con Compose. Con los tres tropiezos de la primera vez: el host de escucha, el 400 por host no confiable y migrar desde un solo sitio." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">A producción con Docker</h1>
+        <p class="tutorial-hero__lead">
+          Laravel Rust compila a un único binario con las migraciones dentro, pero no a un único fichero que despliegas sin más. En esta lección construyes la imagen de la tienda, la arrancas con todos sus procesos y resuelves los errores que aparecen la primera vez que sale de tu máquina.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            30 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#release">Qué produce una build de release</a></li>
+            <li><a href="#imagen">La imagen en tres etapas</a></li>
+            <li><a href="#entorno">La configuración de producción</a></li>
+            <li><a href="#procesos">Un binario, cuatro procesos</a></li>
+            <li><a href="#host">El 400 del primer despliegue</a></li>
+            <li><a href="#observar">Logs y trazas</a></li>
+            <li><a href="#cloud">Laravel Cloud, si no quieres operar nada de esto</a></li>
+            <li><a href="#beta">Convivir con una beta</a></li>
+            <li><a href="#errores">Errores típicos</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">La tienda ya está probada de punta a punta con <a href="lr-testing.html">los tests de la lección anterior</a>. Falta lo último: que corra fuera de tu máquina. Si vienes de PHP, el cambio es grande: no hay PHP-FPM ni nginx delante, ni código fuente en el servidor. Hay un binario que es a la vez servidor HTTP, worker de colas, scheduler y herramienta de migraciones, y unas pocas carpetas que lee del disco. Es el mismo modelo que en <a href="lg-a-produccion.html">Go</a> y en <a href="rust-testing-y-produccion.html">cualquier servicio de Rust</a>, con las particularidades del framework.</p>
+
+<h2 id="release">
+            Qué produce una build de release
+            <a href="#release" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p><code>cargo build --release</code> compila con optimizaciones. En el spike del curso (la tienda de las primeras lecciones, en un Mac con Apple Silicon, por eso <code>aarch64</code>), la primera build de release tardó dos minutos y cuarto, y el binario salió así:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo build --release, ls -l y ldd (spike del curso, aarch64)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">    Finished `release` profile [optimized] target(s) in 2m 16s
+
+real	2m16.373s
+user	13m41.459s
+sys	0m42.361s
+-rwxrwxrwx 2 root root 55653968 Dec 13 16:12 target/release/tienda
+-rwxrwxrwx 1 root root 35923888 Dec 13 16:12 /tmp/tienda-stripped
+	linux-vdso.so.1 (0x0000ffff954dc000)
+	libgcc_s.so.1 =&gt; /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffff93200000)
+	libm.so.6 =&gt; /lib/aarch64-linux-gnu/libm.so.6 (0x0000ffff93150000)
+	libc.so.6 =&gt; /lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff92fa0000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ffff954a0000)</code></pre>
+</div>
+<p>Tres datos que deciden la imagen:</p>
+<ul>
+  <li><strong>55,7 MB sin <code>strip</code>, 35,9 MB con él.</strong> La diferencia son símbolos de depuración que en producción no usas; los mensajes de panic conservan el texto, pierden la traza con nombres.</li>
+  <li><strong>Se enlaza con la glibc del sistema</strong> (<code>libc.so.6</code>, <code>libm</code>, <code>libgcc_s</code>). Por eso la imagen final no puede ser <code>scratch</code> ni Alpine, que usa musl: necesita una Debian con la misma glibc que la de compilación, o compilar contra un target musl (<code>aarch64-unknown-linux-musl</code> o <code>x86_64-unknown-linux-musl</code>), que no es lo que hace la imagen oficial de Rust.</li>
+  <li><strong>Las migraciones van dentro.</strong> <code>./tienda migrate --force</code> no necesita la carpeta <code>database/</code>.</li>
+</ul>
+<p>Lo que no va dentro, según <code>docs/deployment.md</code>, son las carpetas que el binario lee al ejecutarse: <code>public/</code> (con los assets que genera <code>npm run build</code>), <code>resources/views/</code> (la vista raíz de Inertia y los correos) y <code>storage/</code>, donde escribe. El binario las busca en el directorio desde el que arranca.</p>
+
+<h2 id="imagen">
+            La imagen en tres etapas
+            <a href="#imagen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un Dockerfile multi-stage separa las herramientas de build de lo que se despliega. La primera etapa compila los assets con Node, la segunda el binario con Rust y la tercera copia solo los resultados sobre una Debian mínima:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">dockerfile · Dockerfile</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">FROM node:lts-bookworm-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY vite.config.ts tsconfig.json ./
+COPY resources ./resources
+COPY public ./public
+ARG VITE_REVERB_APP_KEY
+ARG VITE_REVERB_HOST
+ARG VITE_REVERB_PORT=443
+ARG VITE_REVERB_SCHEME=https
+RUN npm run build
+
+FROM rust:1-bookworm AS build
+WORKDIR /app
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked \
+    &amp;&amp; strip target/release/tienda \
+    &amp;&amp; cp target/release/tienda /usr/local/bin/tienda
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+    &amp;&amp; apt-get install -y --no-install-recommends ca-certificates \
+    &amp;&amp; rm -rf /var/lib/apt/lists/* \
+    &amp;&amp; useradd --system --create-home --home-dir /app tienda
+WORKDIR /app
+COPY --from=build /usr/local/bin/tienda /app/tienda
+COPY --from=assets /app/public /app/public
+COPY resources/views /app/resources/views
+RUN mkdir -p storage/app storage/logs &amp;&amp; chown -R tienda:tienda storage
+USER tienda
+ENV APP_ENV=production APP_DEBUG=false SERVER_HOST=0.0.0.0 SERVER_PORT=8000
+EXPOSE 8000
+CMD ["/app/tienda"]</code></pre>
+</div>
+<p>Las decisiones, de arriba abajo:</p>
+<ul>
+  <li><strong>Assets aparte.</strong> <code>package.json</code> y <code>package-lock.json</code> se copian antes que el código para que <code>npm ci</code> quede en caché mientras no cambien las dependencias. La imagen de Node no llega a la final.</li>
+  <li><strong>Las <code>VITE_REVERB_*</code> como <code>ARG</code>.</strong> Vite incrusta en el JavaScript las variables <code>VITE_*</code> al compilar, y la página de seguimiento de <a href="lr-tiempo-real-y-notificaciones.html">tiempo real</a> las necesita para conectar Echo. Tu <code>.env</code> no entra en la imagen, así que llegan como argumentos de build; son públicas (la clave, no el secreto), así que no importa que queden en el JS.</li>
+  <li><strong>Cachés de BuildKit para Cargo.</strong> Los <code>--mount=type=cache</code> guardan el registro de crates y <code>target/</code> entre builds sin meterlos en la imagen. La primera build compila todo; las siguientes, solo tu crate. Como <code>target/</code> es un montaje, el binario se copia fuera (<code>/usr/local/bin</code>) dentro del mismo <code>RUN</code>, o desaparecería al terminar la orden.</li>
+  <li><strong><code>--locked</code></strong> falla si <code>Cargo.lock</code> no cuadra con <code>Cargo.toml</code>: en una beta, la versión exacta del framework importa.</li>
+  <li><strong>Runtime en <code>debian:bookworm-slim</code></strong>, la misma Debian que <code>rust:1-bookworm</code>, con <code>ca-certificates</code> para que el cliente HTTP pueda hablar con APIs por HTTPS.</li>
+  <li><strong>Un usuario sin privilegios</strong> dueño solo de <code>storage/</code>.</li>
+  <li><strong><code>SERVER_HOST=0.0.0.0</code>.</strong> El servidor escucha por defecto en <code>127.0.0.1</code>, que dentro de un contenedor es el propio contenedor: sin esta variable, el puerto publicado no responde.</li>
+</ul>
+<p>Para que el contexto de build no arrastre gigas de <code>target/</code> y <code>node_modules/</code>, ni tu <code>.env</code> con secretos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · .dockerignore</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">.env
+.env.*
+!.env.example
+target
+node_modules
+public/build
+public/hot
+storage/logs/*
+storage/framework/sessions
+.git</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · en la raíz de la tienda</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker build \
+  --build-arg VITE_REVERB_APP_KEY=pega-aqui-la-clave-de-reverb \
+  --build-arg VITE_REVERB_HOST=ws.tienda.example \
+  -t tienda:latest .
+docker image ls tienda</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · docker build (extracto, con la caché de Cargo ya poblada) y docker image ls</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">#17 [build 4/4] RUN --mount=type=cache,target=/usr/local/cargo/registry     --mount=type=cache,target=/app/target     cargo build --release --locked     &amp;&amp; strip target/release/tienda     &amp;&amp; cp target/release/tienda /usr/local/bin/tienda
+#21 [assets 8/8] RUN npm run build
+#17 104.7     Finished `release` profile [optimized] target(s) in 1m 44s
+#26 naming to docker.io/library/tienda:latest done
+real	1m48.053s
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+tienda:latest   d6cdf25424e2        213MB         50.3MB        </code></pre>
+</div>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12c.5.5 1 1.5 1 2h6c0-.5.5-1.5 1-2a7 7 0 0 0-4-12z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Node fijado por versión mayor</p>
+<p>El Dockerfile usa <code>node:lts-bookworm-slim</code>, que es la imagen con la que se comprobó esta lección. En un proyecto real fija la versión mayor (<code>node:24-bookworm-slim</code>, por ejemplo): <code>lts</code> salta de versión sin avisar cuando sale una LTS nueva.</p>
+  </div>
+</div>
+
+<h2 id="entorno">
+            La configuración de producción
+            <a href="#entorno" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Ningún secreto va en la imagen: el entorno llega al arrancar. Crea <code>.env.production</code> junto a <code>compose.prod.yaml</code> (la plantilla ya lo ignora en <code>.gitignore</code>):</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">ini · .env.production</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="ini">APP_NAME=Tienda
+APP_ENV=production
+APP_KEY=base64:pega-aqui-la-clave-de-key-generate
+APP_DEBUG=false
+APP_URL=http://localhost:8000
+
+LOG_CHANNEL=stderr
+LOG_LEVEL=info
+
+DB_CONNECTION=postgres
+
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
+FEATURE_STORE=database
+
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=pega-aqui-el-id-de-reverb
+REVERB_APP_KEY=pega-aqui-la-clave-de-reverb
+REVERB_HOST=ws.tienda.example
+REVERB_PORT=443
+REVERB_SCHEME=https
+
+MAIL_MAILER=log
+MAIL_FROM_ADDRESS=pedidos@tienda.example
+MAIL_FROM_NAME=Tienda
+
+SERVER_SHUTDOWN_TIMEOUT=20</code></pre>
+</div>
+<p>La <code>APP_KEY</code> de producción tiene que ser distinta de la de tu máquina; la genera el propio binario:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · generar la clave con la imagen</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm tienda:latest /app/tienda key:generate --show</code></pre>
+</div>
+<p>Las líneas <code>REVERB_*</code> apuntan a un Reverb gestionado: <code>reverb:start</code> es para tu máquina, y en producción la doc remite al de Laravel Cloud, así que no hay un proceso más. Los dos secretos entran por variables del entorno donde lanzas Compose: <code>DB_PASSWORD</code>, que también usa <code>DATABASE_URL</code>, y <code>REVERB_APP_SECRET</code>, con el que la app firma las suscripciones a canales privados. <code>CACHE_STORE=database</code> no es casual: los tokens de reset de contraseña de <a href="lr-autenticacion.html#reset">la lección de autenticación</a> viven en la caché, y con más de una réplica tiene que ser compartida.</p>
+
+<h2 id="procesos">
+            Un binario, cuatro procesos
+            <a href="#procesos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La misma imagen se arranca con órdenes distintas. Compose lo expresa con un ancla YAML (<code>x-tienda</code>) que comparten los servicios:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">yaml · compose.prod.yaml</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="yaml">x-env: &amp;env
+  env_file: .env.production
+  environment:
+    DATABASE_URL: postgres://tienda:${DB_PASSWORD:?define DB_PASSWORD}@postgres/tienda
+    REVERB_APP_SECRET: ${REVERB_APP_SECRET:?define REVERB_APP_SECRET}
+
+x-tienda: &amp;tienda
+  &lt;&lt;: *env
+  image: tienda:latest
+  restart: unless-stopped
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: tienda
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
+      POSTGRES_DB: tienda
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tienda"]
+      interval: 2s
+      retries: 15
+    restart: unless-stopped
+
+  migrate:
+    &lt;&lt;: *env
+    image: tienda:latest
+    command: ["/app/tienda", "migrate", "--force"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    &lt;&lt;: *tienda
+    ports:
+      - "8000:8000"
+    stop_grace_period: 30s
+
+  worker:
+    &lt;&lt;: *tienda
+    command: ["/app/tienda", "queue:work", "--queue=emails,default,maintenance"]
+    stop_grace_period: 60s
+
+  scheduler:
+    &lt;&lt;: *tienda
+    command: ["/app/tienda", "schedule:work"]
+
+volumes:
+  postgres-data:</code></pre>
+</div>
+<div class="diagram">
+  <div class="flow">
+    <div class="flow__node flow__node--start">
+      <span class="flow__num">1</span>
+      <span><b>postgres</b><small>Hasta que pg_isready responde</small></span>
+    </div>
+    <div class="flow__arrow" data-label="healthy"></div>
+    <div class="flow__node">
+      <span class="flow__num">2</span>
+      <span><b>migrate</b><small>migrate --force, una vez por despliegue</small></span>
+    </div>
+    <div class="flow__arrow" data-label="terminó bien"></div>
+    <div class="flow__node flow__node--end">
+      <span class="flow__num">3</span>
+      <span><b>app, worker y scheduler</b><small>La misma imagen con tres órdenes</small></span>
+    </div>
+  </div>
+  <p class="diagram__caption">Orden de arranque de compose.prod.yaml.</p>
+</div>
+<ul>
+  <li><strong><code>migrate</code> corre una vez por despliegue</strong>, antes de que arranque nada más (<code>service_completed_successfully</code>). Si cada réplica de la app migrara al arrancar, dos a la vez se pisarían. <code>--force</code> evita la pregunta de confirmación que <code>migrate</code> hace en producción.</li>
+  <li><strong><code>worker</code> ejecuta <code>queue:work</code> con las tres colas.</strong> Sin <code>--queue</code> solo atiende <code>default</code>, y la tienda usa tres: la confirmación del pedido va a <code>emails</code> y la caducidad de cupones a <code>maintenance</code>, como viste en <a href="lr-colas-eventos-y-tareas.html">colas, eventos y tareas</a>. Sin worker, o sin la cola, no salen los correos y no hay error visible: los jobs esperan en la tabla <code>jobs</code>. Un worker corre el código con el que se compiló, así que se reinicia en cada despliegue junto con la app.</li>
+  <li><strong><code>scheduler</code> ejecuta <code>schedule:work</code></strong>, que lanza <code>schedule:run</code> al empezar cada minuto. En un servidor sin contenedores, la doc propone una línea de cron con <code>schedule:run</code>; en Compose, un proceso que hace lo mismo evita meter cron en la imagen.</li>
+  <li><strong>Parada ordenada.</strong> Con <code>SIGTERM</code>, el servidor deja de aceptar conexiones y espera a las peticiones en curso hasta <code>SERVER_SHUTDOWN_TIMEOUT</code> (20 s por defecto); <code>stop_grace_period</code> tiene que ser mayor, o Docker lo matará antes.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · arrancar la tienda en producción</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">export DB_PASSWORD=una-contraseña-larga
+export REVERB_APP_SECRET=el-secreto-de-reverb
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml ps</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · docker compose up y ps (en el laboratorio, con -p tienda-lr-c)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text"> Container tienda-lr-c-scheduler-1 Started 
+NAME                      IMAGE                COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+tienda-lr-c-app-1         tienda:latest        "/app/tienda"            app         35 seconds ago   Up 8 seconds              0.0.0.0:8000-&gt;8000/tcp, [::]:8000-&gt;8000/tcp
+tienda-lr-c-postgres-1    postgres:18-alpine   "docker-entrypoint.s…"   postgres    38 seconds ago   Up 31 seconds (healthy)   5432/tcp
+tienda-lr-c-scheduler-1   tienda:latest        "/app/tienda schedul…"   scheduler   35 seconds ago   Up 8 seconds              8000/tcp
+tienda-lr-c-worker-1      tienda:latest        "/app/tienda queue:w…"   worker      35 seconds ago   Up 8 seconds              8000/tcp</code></pre>
+</div>
+
+<h2 id="host">
+            El 400 del primer despliegue
+            <a href="#host" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con todo arrancado, la primera petición falla:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl con un host que no es el de APP_URL (cabeceras; el cuerpo es una página HTML de error)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -si -H "Host: otro.example" http://localhost:8000/products
+HTTP/1.1 400 Bad Request
+content-type: text/html; charset=utf-8
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+x-request-id: 3126cf8ac85af61c2a3844651e8e3e33
+content-length: 3987
+date: Mon, 14 Dec 2026 07:40:15 GMT</code></pre>
+</div>
+<p>No es un fallo de la imagen. En producción Laravel construye URLs absolutas (los enlaces de reset de contraseña, por ejemplo) con el host de la petición, así que solo responde a peticiones para el host de <code>APP_URL</code> y sus subdominios; el resto recibe <code>400 Bad Request</code> (<code>docs/middleware.md:322</code>). En <code>local</code> y <code>testing</code> no lo comprueba, y por eso nunca lo viste. Con el host correcto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · curl a /up con el host de APP_URL, docker stats y docker image ls</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ curl -si -H "Host: localhost:8000" http://localhost:8000/up
+HTTP/1.1 200 OK
+content-type: text/html; charset=utf-8
+x-request-id: af6ec2d8a2ddc8b0a178e944d89989a7
+content-length: 212
+date: Mon, 14 Dec 2026 07:40:15 GMT
+$ docker stats --no-stream tienda-lr-c-app-1 tienda-lr-c-worker-1 tienda-lr-c-scheduler-1
+NAME                      CPU %     MEM USAGE / LIMIT
+tienda-lr-c-app-1         0.15%     32.04MiB / 15.66GiB
+tienda-lr-c-worker-1      0.04%     23.54MiB / 15.66GiB
+tienda-lr-c-scheduler-1   0.00%     25.54MiB / 15.66GiB
+$ docker image ls tienda
+IMAGE           ID             DISK USAGE   CONTENT SIZE   EXTRA
+tienda:latest   d6cdf25424e2        213MB         50.3MB   U    </code></pre>
+</div>
+<p>La solución depende de cómo te llega el tráfico:</p>
+<ul>
+  <li><strong>Un solo dominio</strong>: <code>APP_URL</code> con ese dominio y nada más.</li>
+  <li><strong>Varios dominios</strong>: <code>middleware.trust_hosts(["tienda.example", "*.tienda.example"])</code> en <code>src/app.rs</code>.</li>
+  <li><strong>Un balanceador con HTTPS delante</strong>: además, <code>middleware.trust_proxies([..])</code> con sus direcciones, para que <code>request.ip()</code> sea la del cliente (la clave del límite de login de la tienda la usa) y las URLs salgan con <code>https://</code>.</li>
+</ul>
+<p>La comprobación de salud de un balanceador va a <code>/up</code>, que responde <code>200</code> en cuanto la app arranca. Corre antes de cualquier middleware, filtro de hosts incluido, porque los balanceadores suelen sondear por IP: en el laboratorio, <code>curl http://app:8000/up</code> desde otro contenedor da <code>200</code> y <code>/products</code> con el mismo host da <code>400</code>. Que <code>/up</code> responda no dice, por tanto, que el resto de rutas acepte ese host.</p>
+
+<h2 id="observar">
+            Logs y trazas
+            <a href="#observar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Con <code>LOG_CHANNEL=stderr</code>, los logs salen por la salida de error del contenedor y los recoge <code>docker compose logs</code> o tu plataforma. Para trazas distribuidas hay una feature de Cargo, <code>opentelemetry</code>, que exporta por OTLP sobre HTTP con las variables estándar (<code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, <code>OTEL_SERVICE_NAME</code>). Si registras un proveedor propio, no uses un exportador que necesite Tokio al iniciarse, como OTLP sobre gRPC: Laravel instala el proveedor antes de arrancar el runtime y el exportador hace panic (<code>docs/tracing.md:191</code>).</p>
+
+<h2 id="cloud">
+            Laravel Cloud, si no quieres operar nada de esto
+            <a href="#cloud" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Cloud despliega aplicaciones de Laravel Rust sin Dockerfile: das las órdenes de build (<code>cargo build --release</code> y <code>npm ci &amp;&amp; npm run build</code>) y de despliegue (<code>tienda migrate --force</code>, una vez por despliegue aunque haya varias instancias), y Cloud pone el puerto, la <code>APP_KEY</code>, el scheduler y colas gestionadas con la feature <code>sqs</code> y <code>QUEUE_CONNECTION=cloud</code>. La tienda ya tiene <code>sqs</code> activada desde su primer <code>Cargo.toml</code>. Si eliges Cloud, el Dockerfile de esta lección no lo necesitas; los conceptos (un binario, procesos aparte, migrar una vez, host de <code>APP_URL</code>) siguen igual.</p>
+
+<h2 id="beta">
+            Convivir con una beta
+            <a href="#beta" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Laravel Rust está en 0.x: cada versión menor puede romper APIs. Tres hábitos lo hacen llevadero:</p>
+<ul>
+  <li><strong>Fija la versión menor</strong>: <code>laravel-rust = { version = "0.3", .. }</code> acepta parches de 0.3, nunca 0.4. Y despliega siempre con <code>--locked</code>.</li>
+  <li><strong>Lee <code>docs/upgrade.md</code> de la versión nueva</strong>, que viaja dentro del crate: lista cada cambio que rompe, qué buscar en tu código y el antes y el después.</li>
+  <li><strong>Usa la skill <code>upgrading-laravel-rust</code></strong> que trae el proyecto en <code>.agents/skills/</code>: guía a tu agente para subir la versión, aplicar las migraciones de código y pasar Clippy y los tests. Por eso importa tener la suite de la lección anterior en verde antes de actualizar.</li>
+</ul>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+<p>Escrito contra <code>laravel-rust</code> v0.3.0 y CLI 0.5.5, compilando con Rust 1.100. Los tiempos y tamaños son de una máquina concreta y cambiarán con tu hardware y con cada versión. La sección «Unreleased» del CHANGELOG ya trae cambios que afectan a lo enseñado en este curso (límite de intentos en <code>auth.attempt</code>, eventos de autenticación, <code>with_where</code>); antes de actualizar, sigue <code>docs/upgrade.md</code>.</p>
+  </div>
+</div>
+
+<h2 id="errores">
+            Errores típicos
+            <a href="#errores" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+<ul>
+      <li><strong>Sin <code>SERVER_HOST=0.0.0.0</code></strong>: el contenedor arranca y el puerto publicado no contesta.</li>
+      <li><strong>Un 400 en todas las páginas, aunque <code>/up</code> responda 200</strong>: el host no es el de <code>APP_URL</code>; ni la imagen ni la base de datos tienen nada que ver.</li>
+      <li><strong>Copiar solo el binario</strong>: sin <code>public/</code> no hay CSS ni JS, y sin <code>resources/views/</code> ninguna página Inertia ni correo se renderiza.</li>
+      <li><strong>Una imagen final <code>scratch</code> o Alpine</strong> con un binario enlazado a glibc: el contenedor no arranca porque falta el cargador dinámico.</li>
+      <li><strong>Migrar al arrancar cada réplica</strong> en lugar de una vez por despliegue.</li>
+      <li><strong>Olvidar el worker</strong>: los correos se quedan en la tabla <code>jobs</code> sin ningún error.</li>
+      <li><strong><code>stop_grace_period</code> menor que <code>SERVER_SHUTDOWN_TIMEOUT</code></strong>: Docker mata el proceso con peticiones a medias.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La prueba de esta lección es arrancar la imagen y pedirle cosas. Con la pila levantada como arriba, comprueba los cuatro procesos y las tres respuestas que importan: el <code>400</code> con un host ajeno, el <code>200</code> de <code>/up</code> y del catálogo con el host de <code>APP_URL</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · comprobar el despliegue</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker compose -f compose.prod.yaml ps --all
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: otro.example" http://localhost:8000/products
+curl -s -o /dev/null -w "%{http_code}\n" -H "Host: localhost:8000" http://localhost:8000/up
+curl -s -H "Host: localhost:8000" -H "Accept: application/json" http://localhost:8000/products
+docker compose -f compose.prod.yaml logs migrate</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · comprobación del despliegue (en el laboratorio, con -p tienda-lr-c)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ docker compose -f compose.prod.yaml ps --all
+NAME                      IMAGE                COMMAND                  SERVICE     CREATED          STATUS                      PORTS
+tienda-lr-c-app-1         tienda:latest        "/app/tienda"            app         47 seconds ago   Up 20 seconds               0.0.0.0:8000-&gt;8000/tcp, [::]:8000-&gt;8000/tcp
+tienda-lr-c-migrate-1     tienda:latest        "/app/tienda migrate…"   migrate     48 seconds ago   Exited (0) 21 seconds ago   
+tienda-lr-c-postgres-1    postgres:18-alpine   "docker-entrypoint.s…"   postgres    50 seconds ago   Up 43 seconds (healthy)     5432/tcp
+tienda-lr-c-scheduler-1   tienda:latest        "/app/tienda schedul…"   scheduler   47 seconds ago   Up 20 seconds               8000/tcp
+tienda-lr-c-worker-1      tienda:latest        "/app/tienda queue:w…"   worker      47 seconds ago   Up 20 seconds               8000/tcp
+$ curl -s -o /dev/null -w "%{http_code}\n" -H "Host: otro.example" http://localhost:8000/products
+400
+$ curl -s -o /dev/null -w "%{http_code}\n" -H "Host: localhost:8000" http://localhost:8000/up
+200
+$ curl -s -H "Host: localhost:8000" -H "Accept: application/json" http://localhost:8000/products
+{"current_page":1,"data":[],"first_page_url":"http://localhost:8000/products?page=1","from":null,"last_page":1,"last_page_url":"http://localhost:8000/products?page=1","links":[{"url":null,"label":"&amp;laquo; Previous","page":null,"active":false},{"url":"http://localhost:8000/products?page=1","label":"1","page":1,"active":true},{"url":null,"label":"Next &amp;raquo;","page":null,"active":false}],"next_page_url":null,"path":"http://localhost:8000/products","per_page":12,"prev_page_url":null,"to":null,"total":0}
+$ docker compose -f compose.prod.yaml logs migrate
+migrate-1  | Migrating `0001_01_01_000000_create_users_table`...
+migrate-1  | Migrating `0001_01_01_000001_create_cache_table`...
+migrate-1  | Migrating `0001_01_01_000002_create_jobs_table`...
+migrate-1  | Migrating `2026_12_13_160824_create_products_table`...
+migrate-1  | Migrating `2026_12_13_170000_create_categories_table`...
+migrate-1  | Migrating `2026_12_13_170100_add_category_id_to_products_table`...
+migrate-1  | Migrating `2026_12_13_170200_create_orders_table`...
+migrate-1  | Migrating `2026_12_13_170300_create_order_items_table`...
+migrate-1  | Migrating `2026_12_13_170400_create_coupons_table`...
+migrate-1  | Migrating `2026_12_13_170500_create_shipments_table`...
+migrate-1  | Migrating `2026_12_13_180000_add_is_admin_to_users_table`...
+migrate-1  | Migrating `2026_12_13_180100_create_features_table`...
+migrate-1  | Migrating `2026_12_13_190000_create_workflow_tables`...
+migrate-1  | 13 migrations ran.</code></pre>
+</div>
+<p>La suite de <code>cargo test</code> sigue siendo la red: corre en tu máquina o en CI antes de construir la imagen, no dentro de ella.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Imagen propia y Compose</h4>
+    <ul>
+      <li>Un servidor o un VPS donde ya operas contenedores</li>
+      <li>Necesitas controlar la red, el almacenamiento o los procesos</li>
+      <li>Quieres el mismo artefacto en staging y producción</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Una plataforma gestionada</h4>
+    <ul>
+      <li>No quieres operar PostgreSQL, colas ni certificados: Laravel Cloud lo hace</li>
+      <li>Necesitas autoescalado o escalar a cero sin montarlo tú</li>
+      <li>El equipo no tiene a nadie para guardias de infraestructura</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>Dockerfile</code></td><td>Nuevo (<a href="#imagen">La imagen</a>)</td></tr>
+      <tr><td><code>.dockerignore</code></td><td>Nuevo (<a href="#imagen">La imagen</a>)</td></tr>
+      <tr><td><code>.env.production</code></td><td>Nuevo, fuera de Git (<a href="#entorno">La configuración</a>)</td></tr>
+      <tr><td><code>compose.prod.yaml</code></td><td>Nuevo (<a href="#procesos">Un binario, cuatro procesos</a>)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Ningún fichero de Rust cambia: la tienda que despliegas es exactamente la que probaste.</p>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El binario de release lleva el código y las migraciones; <code>public/</code>, <code>resources/views/</code> y <code>storage/</code> van a su lado.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Se enlaza con glibc: la imagen final es una Debian slim, no <code>scratch</code> ni Alpine; con <code>strip</code> baja de 55,7 a 35,9 MB.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Multi-stage: Node para los assets, Rust con cachés de BuildKit para el binario y una base mínima con un usuario sin privilegios.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>SERVER_HOST=0.0.0.0</code> en contenedores, y en producción solo se atiende al host de <code>APP_URL</code>: lo demás es un <code>400</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Una imagen, cuatro procesos: migrar una vez, servidor, <code>queue:work</code> y <code>schedule:work</code>, todos reiniciados en cada despliegue.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>En una beta, fija la versión menor, despliega con <code>--locked</code> y actualiza con <code>docs/upgrade.md</code> y la skill de upgrade.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-testing.html">
+              <small>← Anterior</small>
+              <b>Tests de la tienda de punta a punta</b>
+            </a>
+            <a href="lr-php-go-o-rust.html" class="next">
+              <small>Siguiente →</small>
+              <b>"Laravel PHP, Go o Rust: cuál elegir"</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

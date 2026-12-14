@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Base de datos, migraciones y transacciones — MentorAI</title>
+    <meta name="description" content="Los drivers propios de Laravel Rust, migraciones solo hacia delante, el query builder con db table y col, SQL a mano con db query, y un pedido todo o nada con transacción y bloqueo de filas." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Laravel Rust</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Base de datos, migraciones y transacciones</h1>
+        <p class="tutorial-hero__lead">
+          La tienda ya vende en pantalla; ahora tiene que vender de verdad. Eso pide el esquema completo y un pedido que baje el stock sin carreras, todo o nada. Laravel Rust lo resuelve con sus propios drivers, migraciones escritas en Rust y transacciones que se leen como en Laravel PHP.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            31 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Laravel Rust
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#drivers">Drivers propios, no sqlx</a></li>
+            <li><a href="#migraciones">Migraciones solo hacia delante</a></li>
+            <li><a href="#pedido">El pedido, todo o nada</a></li>
+            <li><a href="#sql">SQL a mano y caché</a></li>
+            <li><a href="#probar">Probarlo</a></li>
+            <li><a href="#estado">Estado de la tienda</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Tras <a href="lr-frontend-inertia.html">Inertia, vistas y SSR</a> la tienda ya tiene escaparate y carrito, pero en la base de datos solo está la tabla <code>products</code> que creaste en <a href="lr-primer-proyecto.html">el primer proyecto</a>. Esta lección añade el resto del esquema (categorías, pedidos, líneas, cupones y envíos), un listado de categorías cacheado y, sobre todo, <code>place_order</code>: el pedido que comprueba el stock, lo baja y registra las líneas en una sola transacción. Si algo falla a mitad, no queda nada escrito.</p>
+
+<h2 id="drivers">
+            Drivers propios, no sqlx
+            <a href="#drivers" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Si vienes de <a href="rust-serde-y-bd.html">Serde y base de datos en Rust</a>, esperarás ver <code>sqlx</code>. Laravel Rust no lo usa: desde la 0.3 trae sus propios drivers para PostgreSQL, MySQL, MariaDB y SQLite, y su propio pool de conexiones. Cada driver es una feature de Cargo; la plantilla activa <code>database-postgres</code>, y sin ninguna el módulo <code>laravel::db</code> ni siquiera existe.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>sqlx</th><th>Laravel Rust v0.3.0</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>SQL a mano</td><td><code>sqlx::query!</code> lo comprueba contra la base de datos al compilar</td><td><code>db::query!</code> no lo comprueba: una columna mal escrita falla al ejecutarse</td></tr>
+      <tr><td>Pool</td><td>Lo creas y lo pasas tú</td><td>Uno por conexión, 10 conexiones por defecto (<code>DB_MAX_CONNECTIONS</code>), abierto en la primera consulta</td></tr>
+      <tr><td>Esquema</td><td>Ficheros <code>.sql</code> con <code>sqlx migrate</code></td><td>Migraciones en Rust, compiladas dentro del binario</td></tr>
+      <tr><td>Consultas tipadas</td><td>Structs con <code>FromRow</code></td><td>Modelos (<code>Product::price</code>) y <code>db::FromRow</code> para lo demás</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>El pool espera hasta 30 segundos por una conexión libre antes de devolver error. Diez conexiones bastan para mucho tráfico si las transacciones son cortas; si cada instancia de la aplicación abre diez, multiplica por el número de instancias antes de compararlo con el <code>max_connections</code> de PostgreSQL.</p>
+
+<h2 id="migraciones">
+            Migraciones solo hacia delante
+            <a href="#migraciones" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Una migración es un fichero de <code>database/migrations</code> con una función <code>async fn migrate</code>. Las genera <code>laravel make:migration</code>, que deduce la tabla del nombre, y <code>app.rs</code> las embebe en el binario con <code>migrations!</code>: en producción no hace falta la carpeta. Estas son las seis de la tienda, enteras, en el orden en que se ejecutan:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170000_create_categories_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::Transaction;
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .create("categories", |table| {
+            table.id();
+            table.string("name");
+            table.string("slug").unique();
+            table.timestamps();
+        })
+        .await
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170100_add_category_id_to_products_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::Transaction;
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .alter("products", |table| {
+            table.foreign_id("category_id").nullable().constrained().null_on_delete();
+        })
+        .await
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170200_create_orders_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::{Transaction, col};
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .create("orders", |table| {
+            table.id();
+            table.foreign_id("user_id").constrained().restrict_on_delete();
+            table.string("status").default("pending");
+            table.decimal("total", 10, 2);
+            table.check("orders_total_check", col("total").ge(0));
+            table.timestamps();
+            table.index(["user_id", "created_at"]);
+        })
+        .await
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170300_create_order_items_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::{Transaction, col};
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .create("order_items", |table| {
+            table.id();
+            table.foreign_id("order_id").constrained().cascade_on_delete();
+            table.foreign_id("product_id").constrained().restrict_on_delete();
+            table.integer("quantity");
+            table.decimal("unit_price", 8, 2);
+            table.check("order_items_quantity_check", col("quantity").gt(0));
+            table.timestamps();
+        })
+        .await
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170400_create_coupons_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::{Transaction, col};
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .create("coupons", |table| {
+            table.id();
+            table.string("code").unique();
+            table.integer("percent");
+            table.boolean("active").default(true);
+            table.timestamp("expires_at").nullable();
+            table.check("coupons_percent_check", col("percent").between(1, 100));
+            table.timestamps();
+        })
+        .await
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · database/migrations/2026_12_13_170500_create_shipments_table.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::db::Transaction;
+
+pub async fn migrate(tx: &amp;mut Transaction&lt;'_&gt;) -&gt; laravel::Result&lt;()&gt; {
+    tx.schema()
+        .create("shipments", |table| {
+            table.id();
+            table.foreign_id("order_id").constrained().cascade_on_delete();
+            table.string("carrier");
+            table.string("tracking_number").nullable();
+            table.string("status").default("pending");
+            table.timestamps();
+        })
+        .await
+}</code></pre>
+</div>
+<ul>
+  <li><strong>La tabla <code>products</code> no se reescribe.</strong> Su migración ya se ejecutó, así que <code>category_id</code> llega en una migración nueva con <code>alter</code>. Es anulable porque las filas que ya existen no tienen categoría, y <code>null_on_delete</code> deja el producto sin categoría si alguien la borra.</li>
+  <li><strong>Las reglas de negocio que no deben romperse viven también en la base de datos.</strong> <code>check</code> impide un total negativo, una línea con cantidad cero o un cupón del 150 %, venga la escritura de donde venga. La validación de la lección 5 protege la entrada; el <code>CHECK</code> protege el dato.</li>
+  <li><strong>Las claves ajenas dicen qué pasa al borrar.</strong> Borrar un pedido arrastra sus líneas y envíos (<code>cascade_on_delete</code>); borrar un producto o un usuario con pedidos se rechaza (<code>restrict_on_delete</code>), porque un pedido histórico no debe perder a quién se vendió qué.</li>
+  <li><strong><code>unit_price</code> se copia en la línea.</strong> El precio del producto cambiará; el del pedido, no.</li>
+</ul>
+<p>El resultado, con la base de datos limpia:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ laravel migrate
+Migrating `2026_12_13_170000_create_categories_table`...
+Migrating `2026_12_13_170100_add_category_id_to_products_table`...
+Migrating `2026_12_13_170200_create_orders_table`...
+Migrating `2026_12_13_170300_create_order_items_table`...
+Migrating `2026_12_13_170400_create_coupons_table`...
+Migrating `2026_12_13_170500_create_shipments_table`...
+6 migrations ran.</code></pre>
+</div>
+<p>No hay función <code>down</code> ni comando de rollback. Si una migración ya ejecutada estaba mal, se corrige con otra migración que cambie lo necesario. Laravel identifica cada migración por el nombre del fichero: una migración editada no vuelve a ejecutarse en ningún entorno donde ya corrió, y una renombrada se ejecuta dos veces. En local, antes de compartirla, sí puedes editarla y reconstruir con <code>migrate:fresh</code>.</p>
+<p>Cuando las migraciones se cuentan por cientos, <code>laravel schema:dump --prune</code> las aplana en <code>database/schema/postgres-schema.sql</code>: las bases de datos nuevas, incluidas las de los tests, cargan ese fichero y luego solo las migraciones posteriores. Necesita <code>pg_dump</code> y <code>psql</code> en la máquina que lo ejecute.</p>
+
+<h2 id="pedido">
+            El pedido, todo o nada
+            <a href="#pedido" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Un pedido toca tres tablas: crea la fila de <code>orders</code>, una línea en <code>order_items</code> por producto y baja el stock de cada uno. Si el segundo producto no tiene stock, el primero no puede quedarse descontado. Y si dos clientes compran la última taza a la vez, solo uno puede llevársela. El handler entero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::auth::Authenticated;
+use laravel::db::{self, col, values};
+use laravel::errors::Status;
+use laravel::http::Created;
+use laravel::numeric::Decimal;
+use laravel::prelude::*;
+use serde::Serialize;
+
+use crate::models::{Product, User};
+
+#[derive(Debug, thiserror::Error, Status)]
+#[error("Not enough stock for product {0}")]
+#[status(409)]
+pub struct OutOfStock(pub u64);
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct PlaceOrder {
+    #[validate(required, max_items(50))]
+    pub items: Vec&lt;OrderLine&gt;,
+}
+
+#[laravel::input]
+pub struct OrderLine {
+    #[validate(required, exists(Product::id))]
+    pub product_id: u64,
+    #[validate(required, min_value(1))]
+    pub quantity: i32,
+}
+
+#[derive(Serialize)]
+pub struct PlacedOrder {
+    pub id: i64,
+    pub total: Decimal,
+}
+
+pub async fn store(
+    Authenticated(user): Authenticated&lt;User&gt;,
+    Valid(input): Valid&lt;PlaceOrder&gt;,
+) -&gt; laravel::Result&lt;Created&lt;PlacedOrder&gt;&gt; {
+    let order = place_order(&amp;user, &amp;input.items).await?;
+
+    Ok(Created(order))
+}
+
+pub async fn place_order(user: &amp;User, lines: &amp;[OrderLine]) -&gt; laravel::Result&lt;PlacedOrder&gt; {
+    db::transaction(async |_| {
+        let now = laravel::now();
+        let id: i64 = db::table("orders")
+            .insert_get_id(
+                values! { user_id: user.id, total: Decimal::default(), created_at: &amp;now, updated_at: &amp;now },
+                "id",
+            )
+            .await?;
+        let mut total = Decimal::default();
+
+        for line in lines {
+            let product = Product::query()
+                .filter(Product::id.eq(line.product_id))
+                .lock_for_update()
+                .first_or_fail()
+                .await?;
+
+            if product.stock &lt; line.quantity {
+                return Err(OutOfStock(product.id).into());
+            }
+
+            db::table("products")
+                .filter(col("id").eq(product.id))
+                .decrement("stock", line.quantity)
+                .await?;
+
+            db::table("order_items")
+                .insert(values! {
+                    order_id: id,
+                    product_id: product.id,
+                    quantity: line.quantity,
+                    unit_price: &amp;product.price,
+                    created_at: &amp;now,
+                    updated_at: &amp;now,
+                })
+                .await?;
+
+            total += &amp;product.price * Decimal::from(line.quantity);
+        }
+
+        db::table("orders").filter(col("id").eq(id)).update(values! { total: &amp;total }).await?;
+
+        Ok(PlacedOrder { id, total })
+    })
+    .await
+}</code></pre>
+</div>
+<p>Lo que hace cada pieza:</p>
+<ul>
+  <li><strong><code>db::transaction(async |_| { .. })</code></strong> abre la transacción, hace commit si el closure devuelve <code>Ok</code> y rollback si devuelve <code>Err</code>. Dentro, todas las consultas de esa conexión entran en la transacción aunque no usen el argumento: el modelo, <code>db::table</code> y las reglas <code>exists</code>.</li>
+  <li><strong><code>lock_for_update()</code></strong> añade <code>FOR UPDATE</code> a la lectura del producto. Otra transacción que quiera leer esa fila para bloquearla espera a que esta termine, así que la comprobación de stock y el descuento no pueden intercalarse con los de otro pedido.</li>
+  <li><strong><code>OutOfStock</code> es un error con <code>#[status(409)]</code>.</strong> Al devolverlo con <code>Err(..)</code> la transacción hace rollback, y el <code>?</code> del handler lo convierte en la respuesta 409. No hay que acordarse de deshacer nada. Ojo con el nombre: no es el <code>OutOfStock { sku, available }</code> de <code>services::catalog</code> que creaste en <a href="lr-ciclo-de-vida.html">el ciclo de vida</a> para los presupuestos. Este vive en <code>src/http/handlers/orders.rs</code>, solo lleva el id del producto y es el que importan las lecciones siguientes como <code>crate::http::handlers::orders::OutOfStock</code>.</li>
+  <li><strong><code>db::table</code>, <code>col</code> y <code>values!</code></strong> escriben en tablas que todavía no tienen modelo. Hay que poner <code>created_at</code> y <code>updated_at</code> a mano, porque solo los modelos los rellenan solos. En <a href="lr-modelos.html">la lección de modelos</a>, <code>Order</code> y <code>OrderItem</code> sustituyen estas escrituras por <code>create!</code>.</li>
+  <li><strong><code>#[validate(authenticated)]</code> y <code>Authenticated&lt;User&gt;</code></strong>: solo un cliente con sesión puede comprar. La plantilla ya trae la tabla <code>users</code> y la guarda de sesión; las pantallas de login llegan en <a href="lr-autenticacion.html">autenticación</a>, y en los tests basta con <code>acting_as</code>.</li>
+</ul>
+<p>Una llamada a <code>db::transaction</code> dentro de otra crea un savepoint: si el closure interior falla, solo se deshacen sus escrituras y la transacción de fuera sigue. Así una función puede envolver sus escrituras en su propia transacción sin saber si la llaman desde otra.</p>
+
+<h2 id="sql">
+            SQL a mano y caché
+            <a href="#sql" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El escaparate quiere un menú de categorías con cuántos productos con stock tiene cada una. Es un <code>LEFT JOIN</code> con <code>GROUP BY</code>, y se lee mejor en SQL que encadenando métodos. <code>db::query!</code> admite variables con <code>{nombre}</code> (siempre como parámetros, nunca pegadas al texto) y <code>select_as</code> convierte cada fila en un struct con <code>db::FromRow</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/categories.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::cache;
+use laravel::db;
+use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
+
+const CACHE_KEY: &amp;str = "categories:with-counts";
+
+#[derive(db::FromRow, Serialize, Deserialize)]
+pub struct CategorySummary {
+    pub name: String,
+    pub slug: String,
+    pub products: i64,
+}
+
+pub async fn index() -&gt; laravel::Result&lt;Json&lt;Vec&lt;CategorySummary&gt;&gt;&gt; {
+    let categories = cache::flexible(CACHE_KEY, 5.minutes(), 60.minutes(), async || {
+        db::query!(
+            "SELECT c.name, c.slug, COUNT(p.id) AS products
+             FROM categories c
+             LEFT JOIN products p ON p.category_id = c.id AND p.stock &gt; 0
+             GROUP BY c.id, c.name, c.slug
+             ORDER BY c.name"
+        )
+        .select_as::&lt;CategorySummary&gt;()
+        .await
+    })
+    .await?;
+
+    Ok(Json(categories))
+}</code></pre>
+</div>
+<p>El menú sale en cada página y cambia poco, así que va cacheado con <code>cache::flexible</code>. Durante los primeros 5 minutos devuelve lo guardado; entre los 5 y los 60, devuelve lo guardado <strong>y</strong> lo recalcula en segundo plano; pasada la hora, lo recalcula en la propia petición. Nadie espera por la consulta salvo el primero tras una hora sin visitas. En v0.3.0 la caché no tiene tags: para invalidar un grupo de claves, bórralas con <code>cache::forget</code> o versiona el prefijo.</p>
+<p>Lo que <code>db::query!</code> no te da es la comprobación al compilar que tendrías con <code>sqlx::query!</code>. Con <code>p.categoryid</code> en lugar de <code>p.category_id</code>, <code>cargo build</code> pasa limpio y el error llega con la primera petición:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real con p.categoryid</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ cargo build
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in …
+
+$ curl -si http://localhost:8000/categories -H 'Accept: application/json'
+HTTP/1.1 500 Internal Server Error
+{"message":"column p.categoryid does not exist (Connection: postgres, Driver: PostgreSQL, SQL: SELECT c.name, c.slug, COUNT(p.id) AS products\n             FROM categories c\n             LEFT JOIN products p ON p.categoryid = c.id AND p.stock &gt; 0\n             GROUP BY c.id, c.name, c.slug\n             ORDER BY c.name)","error":"laravel::db::driver::error::DatabaseError","file":"src/http/handlers/categories.rs","line":17,"causes":["column p.categoryid does not exist"]}</code></pre>
+</div>
+<p>Con <code>APP_DEBUG=true</code> el mensaje trae la conexión, el driver y el SQL; en producción el cliente solo ve un 500 genérico y el detalle queda en el log. La defensa es un test que recorra cada consulta escrita a mano, como el de abajo.</p>
+<p>Las rutas y el registro de los módulos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/routes/web.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel::routing::resource;
+
+use crate::http::handlers::{admin, cart, categories, orders, preferences, products, storefront, welcome};
+use crate::http::middleware::{add_currency, robots_tag};
+
+pub fn routes(route: &amp;mut Router) {
+    route.get("/", welcome::show);
+    route.get("/products", products::index);
+    route.get("/products/{product:sku}", products::show);
+
+    route.get("/categories", categories::index);
+
+    route.get("/catalog", storefront::index);
+    route.get("/catalog/{product:sku}", storefront::show);
+
+    route.get("/cart", cart::show);
+    route.post("/cart", cart::add);
+    route.delete("/cart", cart::empty);
+    route
+        .post("/cart/coupon", cart::apply_coupon)
+        .middleware(Throttle::per_minute(5).bucket("coupons"));
+
+    route.post("/preferences/currency", preferences::update_currency);
+
+    route.post("/orders", orders::store);
+
+    route
+        .prefix("/admin")
+        .middleware(robots_tag("noindex, nofollow"))
+        .without_middleware::&lt;add_currency&gt;()
+        .group(|route| {
+            use admin::products;
+
+            resource!(products::{index, show, store, update});
+        });
+
+    route.fallback(async || laravel::abort(404));
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src/http/handlers/mod.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">pub mod admin;
+pub mod cart;
+pub mod categories;
+pub mod orders;
+pub mod preferences;
+pub mod prices;
+pub mod products;
+pub mod quotes;
+pub mod storefront;
+pub mod welcome;</code></pre>
+</div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos</p>
+    <p><strong>Corregir una migración que ya corrió.</strong> En tu máquina parece funcionar con <code>migrate:fresh</code>; en producción el cambio no se aplica nunca, porque esa migración ya figura como ejecutada. Siempre una migración nueva.</p>
+    <p><strong>Esquema en transacción con MySQL.</strong> En PostgreSQL y SQLite una migración que falla se deshace entera. MySQL y MariaDB hacen commit implícito con cada <code>CREATE TABLE</code> o <code>ALTER</code>, así que una migración con dos cambios puede quedarse a medias. Un cambio de tabla por migración, como arriba.</p>
+    <p><strong>Leer, comprobar y escribir sin bloqueo.</strong> Sin <code>lock_for_update</code>, dos pedidos leen <code>stock = 1</code> a la vez, los dos pasan la comprobación y el stock acaba en -1. La transacción sola no lo evita: hace falta el bloqueo, o una escritura atómica con un <code>CHECK</code> que la rechace.</p>
+    <p><strong>Tareas en segundo plano dentro de la transacción.</strong> Una consulta desde <code>task::spawn</code> falla dentro de <code>db::transaction</code>, porque la tarea podría sobrevivirla. Lo que deba pasar tras el commit va en <code>db::after_commit</code> o en un job, que espera al commit solo.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra <code>laravel-rust</code> v0.3.0, la primera versión con drivers propios: hasta la 0.2 la capa de datos iba sobre sqlx, y lo que leas sobre <code>sqlx::Pool</code> o <code>PgPool</code> en Laravel Rust es de entonces. Que <code>db::query!</code> no compruebe el SQL al compilar y que la caché no tenga tags son decisiones de esta versión; revisa el CHANGELOG antes de dar por hecho que siguen igual.</p>
+  </div>
+</div>
+
+<h2 id="probar">
+            Probarlo
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Cada test corre dentro de su propia transacción, que se deshace al terminar, así que los pedidos de un test no ven los de otro. Eso también vale para las tablas nuevas: los tests migran la base de datos de pruebas antes de empezar y vuelven a migrar si cambia algún fichero de <code>database/migrations</code>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/orders.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::{Product, User};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_order_lowers_the_stock_of_every_line(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    let shirt = create!(Product { name: "Camiseta", sku: "CAM-1", price: "19.90".parse::&lt;Decimal&gt;()?, stock: 5 }).await?;
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [
+            { "product_id": mug.id, "quantity": 2 },
+            { "product_id": shirt.id, "quantity": 1 },
+        ] }))
+        .await
+        .assert_created()
+        .assert_json_path("total", "44.90");
+
+    app.assert_database_has("products", json!({ "id": mug.id, "stock": 1 })).await;
+    app.assert_database_has("products", json!({ "id": shirt.id, "stock": 4 })).await;
+    app.assert_database_has("orders", json!({ "user_id": ana.id, "status": "pending", "total": "44.90" })).await;
+    app.assert_database_count("order_items", 2).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_order_without_stock_leaves_nothing_behind(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let ana = User::factory().create().await?;
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    let shirt = create!(Product { name: "Camiseta", sku: "CAM-1", price: "19.90".parse::&lt;Decimal&gt;()?, stock: 1 }).await?;
+
+    app.post("/orders")
+        .acting_as(&amp;ana)
+        .json(json!({ "items": [
+            { "product_id": mug.id, "quantity": 2 },
+            { "product_id": shirt.id, "quantity": 2 },
+        ] }))
+        .await
+        .assert_status(409)
+        .assert_json(json!({ "message": format!("Not enough stock for product {}", shirt.id) }));
+
+    app.assert_database_has("products", json!({ "id": mug.id, "stock": 3 })).await;
+    app.assert_database_count("orders", 0).await;
+    app.assert_database_count("order_items", 0).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_guest_cannot_place_an_order(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let mug = create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+
+    app.post("/orders")
+        .json(json!({ "items": [{ "product_id": mug.id, "quantity": 1 }] }))
+        .await
+        .assert_unauthorized();
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tests/categories.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use app::models::Product;
+use laravel::db::{self, col, values};
+use laravel::model::create;
+use laravel::numeric::Decimal;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn categories_count_their_products_in_stock(app: Application) -&gt; laravel::Result&lt;()&gt; {
+    let now = laravel::now();
+    let kitchen: i64 = db::table("categories")
+        .insert_get_id(values! { name: "Cocina", slug: "cocina", created_at: &amp;now, updated_at: &amp;now }, "id")
+        .await?;
+    db::table("categories")
+        .insert(values! { name: "Ropa", slug: "ropa", created_at: &amp;now, updated_at: &amp;now })
+        .await?;
+
+    create!(Product { name: "Taza", sku: "TAZA-1", price: "12.50".parse::&lt;Decimal&gt;()?, stock: 3 }).await?;
+    create!(Product { name: "Tetera", sku: "TETERA-1", price: "30.00".parse::&lt;Decimal&gt;()?, stock: 0 }).await?;
+    db::table("products").update(values! { category_id: kitchen }).await?;
+
+    app.get("/categories")
+        .await
+        .assert_ok()
+        .assert_json(json!([
+            { "name": "Cocina", "slug": "cocina", "products": 1 },
+            { "name": "Ropa", "slug": "ropa", "products": 0 },
+        ]));
+
+    db::table("products").filter(col("sku").eq("TETERA-1")).update(values! { stock: 4 }).await?;
+
+    app.get("/categories").await.assert_json_path("0.products", 1);
+
+    Ok(())
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida real</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">$ cargo test --test orders --test categories
+     Running tests/categories.rs (…)
+
+running 1 test
+test categories_count_their_products_in_stock ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/orders.rs (…)
+
+running 3 tests
+test a_guest_cannot_place_an_order ... ok
+test an_order_without_stock_leaves_nothing_behind ... ok
+test an_order_lowers_the_stock_of_every_line ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s</code></pre>
+</div>
+<p>El segundo test de pedidos es el que importa: la primera línea sí tenía stock y llegó a descontarse dentro de la transacción, pero tras el 409 la taza sigue en 3 y no hay ni pedido ni líneas. El de categorías comprueba además la caché: tras reponer la tetera, la segunda lectura sigue diciendo 1, porque el valor aún está fresco.</p>
+
+<h2 id="estado">
+            Estado de la tienda
+            <a href="#estado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Fichero</th><th>Cambio</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Seis migraciones en <code>database/migrations</code></td><td>Nuevas: categorías, <code>category_id</code> en productos, pedidos, líneas, cupones y envíos</td></tr>
+      <tr><td><code>src/http/handlers/orders.rs</code></td><td>Nuevo: <code>POST /orders</code> con <code>place_order</code></td></tr>
+      <tr><td><code>src/http/handlers/categories.rs</code></td><td>Nuevo: menú de categorías con <code>db::query!</code> y caché</td></tr>
+      <tr><td><code>src/routes/web.rs</code>, <code>src/http/handlers/mod.rs</code></td><td>Modificados: las dos rutas y los dos módulos</td></tr>
+      <tr><td><code>tests/orders.rs</code>, <code>tests/categories.rs</code></td><td>Nuevos</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Todos están enteros arriba. Tras copiarlos, <code>laravel migrate</code> crea las tablas. El modelo <code>Product</code> no cambia: no declara <code>category_id</code> y sigue leyéndose bien, porque un modelo ignora las columnas que no conoce. El resto sigue como lo dejó <a href="lr-frontend-inertia.html">la lección de Inertia</a>.</p>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Hazlo así cuando…</h4>
+    <ul><li>Varias escrituras deben salir juntas o no salir: <code>db::transaction</code></li><li>Lees un valor para decidir si escribes: <code>lock_for_update</code> dentro de la transacción</li><li>Una regla de negocio no debe romperse nunca: <code>CHECK</code> o clave ajena además de la validación</li><li>La consulta es un informe con joins y agregados: <code>db::query!</code> con <code>FromRow</code> y un test</li><li>Un dato caro cambia poco y tolera unos minutos de retraso: <code>cache::flexible</code></li></ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Evítalo cuando…</h4>
+    <ul><li>La transacción incluye una llamada HTTP o un correo: sácalos a después del commit</li><li>Bloqueas filas que no vas a modificar: cada bloqueo es espera para otro pedido</li><li>La tabla ya tiene modelo: <code>db::table</code> se salta timestamps y hooks, usa el modelo</li><li>El dato debe ser exacto en cada petición (stock, saldo): no lo cachees</li></ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Laravel Rust v0.3.0 trae sus propios drivers y pool (10 conexiones por defecto), activados por features de Cargo; no es sqlx.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Migraciones en Rust, embebidas en el binario y solo hacia delante: lo que ya corrió se cambia con una migración nueva. En MySQL, un cambio de tabla por fichero.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>db::transaction</code> hace commit con <code>Ok</code> y rollback con <code>Err</code>; un error con <code>#[status(409)]</code> deshace el pedido y responde a la vez.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>lock_for_update</code> serializa los pedidos que compiten por la misma fila; sin él, comprobar y descontar stock tiene carreras.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>db::query!</code> no revisa el SQL al compilar: una columna mal escrita es un 500 en ejecución. <code>cache::flexible</code> sirve lo guardado mientras recalcula.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="lr-frontend-inertia.html">
+              <small>← Anterior</small>
+              <b>Inertia, vistas y SSR</b>
+            </a>
+            <a href="lr-modelos.html" class="next">
+              <small>Siguiente →</small>
+              <b>Modelos, relaciones y factories</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -162,5 +162,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "laravel-go": {
     "total": 51,
     "passingScore": null
+  },
+  "laravel-rust": {
+    "total": 51,
+    "passingScore": null
   }
 };
