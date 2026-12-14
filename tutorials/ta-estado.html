@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Estado compartido: manage, State y el Mutex que no necesita Arc — MentorAI</title>
+    <meta name="description" content="Cómo guarda una app Tauri datos que sobreviven entre llamadas. Builder::manage, State en los comandos, por qué no hace falta Arc, qué Mutex elegir y la trampa del tipo equivocado que compila y falla al ejecutar." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Estado compartido: manage, State y el Mutex que no necesita Arc</h1>
+        <p class="tutorial-hero__lead">
+          En la lección anterior el almacén olvidaba cada retirada al instante. Le falta memoria compartida entre comandos, y Tauri la da con dos piezas, manage para entregarle un valor al core y State para pedirlo en cada comando. El tipo decide qué recibes, y un tipo equivocado no lo detecta el compilador.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            35 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#manage">manage y State: entregar y pedir</a></li>
+            <li><a href="#sin-arc">Por qué no hace falta Arc</a></li>
+            <li><a href="#mutex">Qué Mutex: el de std o el de Tokio</a></li>
+            <li><a href="#tipo-equivocado">La trampa del tipo equivocado</a></li>
+            <li><a href="#fuera-de-comandos">El estado fuera de los comandos: App, AppHandle y Manager</a></li>
+            <li><a href="#codigo">El almacén con inventario compartido</a></li>
+            <li><a href="#probar">Probarlo: tests y ventana</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Al final de <a href="ta-comandos.html">la lección de comandos</a> retiraste 2 cafés, luego 5, y la app dijo que quedaban 7: cada llamada partía del stock inicial. Un comando es una función sin memoria; lo que tiene que sobrevivir entre llamadas lo guarda el core. En esta lección el inventario pasa a vivir en el estado de la app, compartido por tres comandos: <code>listar</code>, <code>retirar_stock</code> y <code>reponer</code>.</p>
+<h2 id="manage">
+            manage y State: entregar y pedir
+            <a href="#manage" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El estado de una app Tauri funciona como un almacén de valores indexado <strong>por tipo</strong>. Al construir la app le entregas un valor con <code>manage</code>; cada comando que lo necesite lo pide declarando un argumento <code>State&lt;'_, T&gt;</code> con ese mismo tipo.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · la idea en cuatro líneas</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">struct Almacen(Mutex&lt;HashMap&lt;String, u32&gt;&gt;);
+
+#[tauri::command]
+fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Vec&lt;Existencias&gt; { almacen.listar() }
+
+tauri::Builder::default().manage(Almacen::con_stock(&amp;[("CAFE-1KG", 12)]))</code></pre>
+</div>
+<p>Tres cosas que conviene saber de este contrato:</p>
+<ul>
+  <li><strong>El argumento <code>State</code> no viene de JavaScript.</strong> Tauri lo inyecta. La interfaz sigue llamando a <code>invoke("listar")</code> sin argumentos, y a <code>retirar_stock</code> con <code>{ sku, unidades }</code> como antes.</li>
+  <li><strong><code>State&lt;'_, T&gt;</code> es un préstamo.</strong> Por dentro es una referencia <code>&amp;T</code> al valor que guarda el core, y se usa como si fuera <code>T</code> gracias a <code>Deref</code>: <code>almacen.listar()</code> llama al método de <code>Almacen</code>.</li>
+  <li><strong>Un valor por tipo.</strong> El core guarda un mapa de tipo a valor. Si gestionas dos veces el mismo tipo con el <code>Builder</code>, la app no arranca; con <code>app.manage(...)</code> en tiempo de ejecución, la segunda llamada devuelve <code>false</code> y conserva el primero.</li>
+</ul>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · .manage() dos veces con el mismo tipo en el Builder</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">thread 'verif::v14_manage_dos_veces' (151) panicked at /usr/local/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tauri-2.13.1/src/app.rs:2189:5:
+state for type 'almacen_lib::Almacen' is already being managed</code></pre>
+</div>
+<p>El <em>panic</em> llega al construir la app, antes de abrir ninguna ventana. Que <code>app.manage(...)</code> devuelva <code>false</code> y conserve el primer valor lo documenta el propio código de Tauri, en el ejemplo de <code>Manager::manage</code>: <code>assert!(!app.manage(MyInt(1)))</code>.</p>
+<p>Como el valor se comparte entre comandos que pueden llegar a la vez, Tauri exige que sea <code>Send + Sync + 'static</code>, las mismas marcas que viste en <a href="rust-concurrencia.html#send-sync">Concurrencia</a>. Un <code>HashMap</code> a pelo es <code>Sync</code>, pero solo te deja leer a través de <code>&amp;</code>. Para modificarlo desde varios comandos necesitas mutabilidad interior segura entre hilos: un <code>Mutex</code>.</p>
+<h2 id="sin-arc">
+            Por qué no hace falta Arc
+            <a href="#sin-arc" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>En el curso de Rust, compartir un <code>Mutex</code> entre hilos era siempre <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>: el <code>Arc</code> mantiene vivo el dato mientras algún hilo lo use, como explica <a href="rust-smart-pointers.html#mutex">Smart pointers</a>. En Tauri escribes <code>Mutex&lt;T&gt;</code> a secas, y no es un descuido.</p>
+<p>El que posee el valor es el core: lo mueves dentro con <code>manage</code>, Tauri lo guarda en su gestor de estado, y ese gestor vive dentro de la estructura interna de la app, que ya está detrás de un <code>Arc</code> compartido por todo lo que maneja la app. Cada comando recibe un <code>State</code>, que es una referencia prestada a ese valor, no una copia ni un puntero con contador propio. El ciclo de vida lo garantiza la app: el estado vive mientras ella viva.</p>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Lo que escribes en Tauri</h4>
+    <ul>
+      <li><code>struct Almacen(Mutex&lt;HashMap&lt;String, u32&gt;&gt;)</code></li>
+      <li><code>.manage(Almacen::con_stock(...))</code></li>
+      <li><code>almacen: State&lt;'_, Almacen&gt;</code> en cada comando</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Lo que sobra</h4>
+    <ul>
+      <li><code>Arc&lt;Mutex&lt;...&gt;&gt;</code>: un segundo contador de referencias para algo que ya posee la app</li>
+      <li><code>Arc::clone</code> antes de cada uso: <code>State</code> ya te da acceso sin clonar</li>
+      <li>Variables globales con <code>static</code> y <code>OnceLock</code>: el estado de la app hace ese papel y además se puede sustituir en los tests</li>
+    </ul>
+  </div>
+</div>
+<p>Sí necesitarás <code>Arc</code> si compartes el valor <strong>fuera</strong> de Tauri, por ejemplo con una tarea propia que no recibe el <code>AppHandle</code>. Dentro de comandos y de código que tenga acceso a la app, no.</p>
+<h2 id="mutex">
+            Qué Mutex: el de std o el de Tokio
+            <a href="#mutex" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tauri te deja usar cualquiera de los dos, y la regla para elegir es corta: <strong><code>std::sync::Mutex</code> salvo que tengas que mantener el candado abierto a través de un <code>.await</code></strong>.</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th><code>std::sync::Mutex</code></th><th><code>tokio::sync::Mutex</code></th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Bloquear</td><td><code>.lock()</code>, bloquea el hilo</td><td><code>.lock().await</code>, cede el hilo mientras espera</td></tr>
+      <tr><td>Guard a través de <code>.await</code></td><td>No: el futuro deja de ser <code>Send</code> y el comando no compila</td><td>Sí, para eso existe</td></tr>
+      <tr><td>Coste</td><td>Mínimo</td><td>Algo mayor: es un candado asíncrono</td></tr>
+      <tr><td>Envenenamiento</td><td>Sí: si alguien hace <em>panic</em> con el candado, <code>lock()</code> devuelve <code>Err</code></td><td>No</td></tr>
+      <tr><td>Dónde está</td><td>En la biblioteca estándar</td><td>Tauri lo reexporta como <code>tauri::async_runtime::Mutex</code>, sin añadir Tokio al <code>Cargo.toml</code></td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Las operaciones del almacén son cortas y no esperan a nada: bloquean, tocan el <code>HashMap</code> y sueltan. <code>std::sync::Mutex</code> es la elección correcta. El caso que obliga a cambiar es un comando <code>async</code> que espera algo con el candado cogido. Así se queja el compilador cuando lo intentas con el de std:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · el candado cruza el .await</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use super::Almacen;
+
+async fn pedir_al_proveedor(_sku: &amp;str) -&gt; u32 {
+    5
+}
+
+#[tauri::command]
+async fn reponer_desde_proveedor(sku: String, almacen: tauri::State&lt;'_, Almacen&gt;) -&gt; Result&lt;u32, String&gt; {
+    let mut inventario = almacen.0.lock().unwrap();
+    let llegan = pedir_al_proveedor(&amp;sku).await;
+    let disponibles = inventario.get_mut(&amp;sku).ok_or("no existe")?;
+    *disponibles += llegan;
+    Ok(*disponibles)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · cargo build (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">error: future cannot be sent between threads safely
+   --&gt; src/verif_mal.rs:7:1
+    |
+  7 | #[tauri::command]
+    | ^^^^^^^^^^^^^^^^^ future returned by `reponer_desde_proveedor` is not `Send`
+...
+    = help: within `impl Future&lt;Output = Result&lt;u32, std::string::String&gt;&gt;`, the trait `std::marker::Send` is not implemented for `std::sync::MutexGuard&lt;'_, std::collections::HashMap&lt;std::string::String, u32&gt;&gt;`
+note: future is not `Send` as this value is used across an await
+   --&gt; src/verif_mal.rs:10:43
+    |
+  9 |     let mut inventario = almacen.0.lock().unwrap();
+    |         -------------- has type `std::sync::MutexGuard&lt;'_, std::collections::HashMap&lt;std::string::String, u32&gt;&gt;` which is not `Send`
+ 10 |     let llegan = pedir_al_proveedor(&amp;sku).await;
+    |                                           ^^^^^ await occurs here, with `mut inventario` maybe used later</code></pre>
+</div>
+<p>El compilador lo explica bien: el guard de <code>std::sync::Mutex</code> no es <code>Send</code>, el futuro que lo guarda a través del <code>.await</code> tampoco, y Tauri exige futuros <code>Send</code> porque el runtime puede continuar el comando en otro hilo. El fichero de prueba está en <code>src/verif_mal.rs</code>, con <code>mod verif_mal;</code> en <code>lib.rs</code>; por eso <code>almacen.0</code> es accesible.</p>
+<p>La solución casi nunca es cambiar de Mutex, sino <strong>no esperar con el candado cogido</strong>: primero el <code>.await</code>, luego <code>lock()</code>, modificar y soltar. Solo si de verdad necesitas que nadie toque el dato durante la espera, usa el Mutex de Tokio, que <a href="rust-async-tokio.html">el curso de Rust</a> presenta junto al resto del runtime.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · primero esperar, luego bloquear</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use super::Almacen;
+
+async fn pedir_al_proveedor(_sku: &amp;str) -&gt; u32 {
+    5
+}
+
+#[tauri::command]
+async fn reponer_desde_proveedor(sku: String, almacen: tauri::State&lt;'_, Almacen&gt;) -&gt; Result&lt;u32, String&gt; {
+    let llegan = pedir_al_proveedor(&amp;sku).await;
+    let mut inventario = almacen.0.lock().unwrap();
+    let disponibles = inventario.get_mut(&amp;sku).ok_or("no existe")?;
+    *disponibles += llegan;
+    Ok(*disponibles)
+}</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · y si el candado tiene que cruzar la espera</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">struct Contador(tauri::async_runtime::Mutex&lt;u32&gt;);
+
+#[tauri::command]
+async fn contar(contador: tauri::State&lt;'_, Contador&gt;) -&gt; Result&lt;u32, String&gt; {
+    let mut valor = contador.0.lock().await;
+    let llegan = pedir_al_proveedor("x").await;
+    *valor += llegan;
+    Ok(*valor)
+}
+
+
+// al montar: .manage(Contador(tauri::async_runtime::Mutex::new(0)))</code></pre>
+</div>
+<p>Las dos versiones compilan. En la segunda, <code>lock().await</code> cede el hilo mientras espera el candado, y su guard sí puede cruzar un <code>.await</code>.</p>
+<div class="callout callout--info">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">El envenenamiento y panic = "abort"</p>
+    <p>El código usa <code>lock().expect("inventario envenenado")</code>. Un Mutex de std queda envenenado si un hilo hace <em>panic</em> mientras lo tiene. En el build release de la plantilla eso no llega a pasar, porque <code>panic = "abort"</code> termina el proceso entero en el primer <em>panic</em>. En debug y en los tests sí se deshace la pila, y el <code>expect</code> hace que el fallo sea explícito en lugar de seguir con un inventario a medio modificar.</p>
+  </div>
+</div>
+<h2 id="tipo-equivocado">
+            La trampa del tipo equivocado
+            <a href="#tipo-equivocado" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Como el estado se busca por tipo <strong>al ejecutar</strong>, el compilador no puede comprobar que el tipo que pides en un comando es el que entregaste con <code>manage</code>. Si no coinciden, compila igual. Imagina que alguien escribe un comando nuevo pidiendo el <code>Mutex</code> de dentro en vez de <code>Almacen</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · compila, y falla al llamarlo</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">type InventarioSuelto = Mutex&lt;HashMap&lt;String, u32&gt;&gt;;
+
+#[tauri::command]
+fn retirar_con_tipo_equivocado(
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, InventarioSuelto&gt;,
+) -&gt; Result&lt;u32, String&gt; {
+    let mut inventario = almacen.lock().unwrap();
+    let disponibles = inventario.get_mut(&amp;sku).ok_or("no existe")?;
+    *disponibles -= unidades;
+    Ok(*disponibles)
+}</code></pre>
+</div>
+<p>Al llamarlo, la promesa de JavaScript se rechaza con este texto:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · el error que recibe el catch</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">"state not managed for field `almacen` on command `retirar_con_tipo_equivocado`. You must call `.manage()` before using this command"</code></pre>
+</div>
+<p>«field `almacen`» es el nombre del argumento, y el comando es el que falló. Con <code>describirError</code> de la lección anterior, la interfaz mostraría «Error inesperado: state not managed…», que es exactamente lo que es: un fallo de programación, no del usuario.</p>
+<p>Fuera de un comando, pedir un tipo que nadie gestionó es peor: <code>app.state::&lt;T&gt;()</code> no devuelve un error, hace <em>panic</em>.</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · tauri-2.13.1/src/lib.rs, Manager::state</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">fn state&lt;T&gt;(&amp;self) -&gt; State&lt;'_, T&gt;
+where
+  T: Send + Sync + 'static,
+{
+  self.manager().state.try_get().unwrap_or_else(|| {
+    panic!(
+      "state() called before manage() for {}",
+      std::any::type_name::&lt;T&gt;()
+    )
+  })
+}</code></pre>
+</div>
+<p>Es el código de <code>Manager::state</code> en Tauri 2.13.1. Si lo llamas en <code>setup</code> con un tipo que nadie gestionó, la app cae al arrancar con «state() called before manage() for» seguido del nombre del tipo. Cuando no tengas la certeza de que el tipo está gestionado, usa <code>try_state</code>, que devuelve <code>None</code> en lugar de hacer <em>panic</em>.</p>
+<p>Dos defensas, de más a menos fuerte:</p>
+<ul>
+  <li><strong>Un tipo propio que envuelve el dato</strong>, como <code>Almacen</code>. Es imposible pedir «el <code>Mutex</code> de dentro» por equivocación, porque el único tipo que tiene sentido pedir es <code>Almacen</code>, y además le da un sitio natural a los métodos del dominio.</li>
+  <li><strong>Un alias de tipo</strong> si prefieres gestionar el <code>Mutex</code> directamente: <code>type EstadoAlmacen = Mutex&lt;HashMap&lt;String, u32&gt;&gt;;</code> y usar siempre <code>State&lt;'_, EstadoAlmacen&gt;</code> y <code>.manage::&lt;EstadoAlmacen&gt;(...)</code>. Así un cambio en el tipo de dentro se hace en un solo sitio y no deja comandos desfasados.</li>
+</ul>
+<p>Ninguna de las dos convierte el error en uno de compilación. Lo que sí lo caza antes de que llegue al usuario es un test que llame al comando por el IPC, como los de <a href="ta-tests.html">la lección de tests</a>.</p>
+<h2 id="fuera-de-comandos">
+            El estado fuera de los comandos: App, AppHandle y Manager
+            <a href="#fuera-de-comandos" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>A veces necesitas el estado donde no hay un argumento que Tauri rellene: al arrancar, en un hilo propio o en un manejador de eventos. Para eso está el trait <code>Manager</code>, que implementan <code>App</code> (en <code>setup</code>), <code>AppHandle</code> y las ventanas. Sus métodos son <code>manage</code>, <code>state::&lt;T&gt;()</code>, que hace <em>panic</em> si el tipo no está, y <code>try_state::&lt;T&gt;()</code>, que devuelve un <code>Option</code>.</p>
+<p><code>AppHandle</code> es la pieza que se lleva a otros sitios: es barato de clonar y se puede mover a otro hilo. Con él, cualquier parte del core llega al mismo inventario que ven los comandos:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · el mismo estado desde otro hilo</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">let handle = app.handle().clone();
+let hilo = std::thread::spawn(move || {
+    let almacen = handle.state::&lt;Almacen&gt;();
+    almacen.retirar("CAFE-1KG", 1).unwrap()
+});</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · lo que devuelve el hilo y lo que ve después la app</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">Existencias { sku: "CAFE-1KG", unidades: 11 }
+[Existencias { sku: "CAFE-1KG", unidades: 11 }, Existencias { sku: "TAZA-BLANCA", unidades: 3 }, Existencias { sku: "TETERA-1L", unidades: 5 }]</code></pre>
+</div>
+<p>El hilo retiró un café y la app ve 11: no hay dos inventarios, hay uno, y los dos lo alcanzan a través de la app.</p>
+<p>Es lo que usará <a href="ta-eventos-y-canales.html">la lección de eventos</a> para avisar del stock bajo desde Rust, y la de sincronización para vaciar la cola de movimientos en segundo plano. En el almacén de esta lección lo usas en <code>setup</code>, que recibe la <code>App</code> al arrancar, para comprobar que el inventario está cargado.</p>
+<h2 id="codigo">
+            El almacén con inventario compartido
+            <a href="#codigo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Tres cambios respecto a la lección anterior: el inventario pasa a <code>Almacen</code>, que vive en el estado; hay tres comandos que lo comparten; y el montaje del <code>Builder</code> sale a una función, <code>construir</code>, genérica sobre el runtime. Así los tests de <a href="ta-tests.html">la lección 7</a> podrán montar exactamente la misma app con un runtime simulado. Sustituye <code>lib.rs</code> entero:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="rust">use std::collections::HashMap;
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::{Manager, State};
+
+#[derive(Debug, Serialize, PartialEq)]
+struct Existencias {
+    sku: String,
+    unidades: u32,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(tag = "tipo", content = "detalle")]
+enum ErrorAlmacen {
+    ProductoDesconocido(String),
+    StockInsuficiente { disponibles: u32 },
+}
+
+struct Almacen(Mutex&lt;HashMap&lt;String, u32&gt;&gt;);
+
+impl Almacen {
+    fn con_stock(stock: &amp;[(&amp;str, u32)]) -&gt; Self {
+        let inventario = stock
+            .iter()
+            .map(|(sku, unidades)| (sku.to_string(), *unidades))
+            .collect();
+
+        Self(Mutex::new(inventario))
+    }
+
+    fn listar(&amp;self) -&gt; Vec&lt;Existencias&gt; {
+        let inventario = self.0.lock().expect("inventario envenenado");
+        let mut existencias: Vec&lt;Existencias&gt; = inventario
+            .iter()
+            .map(|(sku, unidades)| Existencias { sku: sku.clone(), unidades: *unidades })
+            .collect();
+
+        existencias.sort_by(|una, otra| una.sku.cmp(&amp;otra.sku));
+        existencias
+    }
+
+    fn retirar(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut inventario = self.0.lock().expect("inventario envenenado");
+        let disponibles = inventario
+            .get_mut(sku)
+            .ok_or_else(|| ErrorAlmacen::ProductoDesconocido(sku.to_string()))?;
+
+        if *disponibles &lt; unidades {
+            return Err(ErrorAlmacen::StockInsuficiente { disponibles: *disponibles });
+        }
+
+        *disponibles -= unidades;
+
+        Ok(Existencias { sku: sku.to_string(), unidades: *disponibles })
+    }
+
+    fn reponer(&amp;self, sku: &amp;str, unidades: u32) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+        let mut inventario = self.0.lock().expect("inventario envenenado");
+        let disponibles = inventario
+            .get_mut(sku)
+            .ok_or_else(|| ErrorAlmacen::ProductoDesconocido(sku.to_string()))?;
+
+        *disponibles += unidades;
+
+        Ok(Existencias { sku: sku.to_string(), unidades: *disponibles })
+    }
+}
+
+#[tauri::command]
+fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Vec&lt;Existencias&gt; {
+    almacen.listar()
+}
+
+#[tauri::command]
+fn retirar_stock(
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    almacen.retirar(&amp;sku, unidades)
+}
+
+#[tauri::command]
+fn reponer(
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    almacen.reponer(&amp;sku, unidades)
+}
+
+fn construir&lt;R: tauri::Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder
+        .manage(Almacen::con_stock(&amp;[
+            ("CAFE-1KG", 12),
+            ("TAZA-BLANCA", 3),
+            ("TETERA-1L", 5),
+        ]))
+        .invoke_handler(tauri::generate_handler![listar, retirar_stock, reponer])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    construir(tauri::Builder::default())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let productos = app.state::&lt;Almacen&gt;().listar().len();
+            println!("Almacén listo con {productos} productos");
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn las_retiradas_se_acumulan() {
+        let almacen = Almacen::con_stock(&amp;[("CAFE-1KG", 12)]);
+
+        almacen.retirar("CAFE-1KG", 2).unwrap();
+        let quedan = almacen.retirar("CAFE-1KG", 2).unwrap();
+
+        assert_eq!(quedan, Existencias { sku: "CAFE-1KG".into(), unidades: 8 });
+    }
+
+    #[test]
+    fn reponer_suma_al_stock() {
+        let almacen = Almacen::con_stock(&amp;[("TAZA-BLANCA", 3)]);
+
+        let quedan = almacen.reponer("TAZA-BLANCA", 5).unwrap();
+
+        assert_eq!(quedan, Existencias { sku: "TAZA-BLANCA".into(), unidades: 8 });
+    }
+
+    #[test]
+    fn reponer_un_producto_desconocido_falla() {
+        let almacen = Almacen::con_stock(&amp;[("TAZA-BLANCA", 3)]);
+
+        let error = almacen.reponer("TE-VERDE", 1).unwrap_err();
+
+        assert_eq!(error, ErrorAlmacen::ProductoDesconocido("TE-VERDE".into()));
+    }
+}</code></pre>
+</div>
+<p>Fíjate en que los métodos de <code>Almacen</code> no saben nada de Tauri: reciben <code>&amp;self</code> y devuelven <code>Result</code>. Los comandos son una capa fina que traduce del IPC al dominio. Por eso los tests del final del fichero son tests normales de Rust, como los de <a href="rust-testing-y-produccion.html#tests-unitarios">tests unitarios</a>, sin nada de Tauri.</p>
+<p>La interfaz gana un botón «Reponer» y la tabla del inventario. Los dos botones son <code>submit</code> del mismo formulario, y cada uno lleva en su <code>value</code> el nombre del comando que dispara. Sustituye <code>src/index.html</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">html · src/index.html</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;link rel="stylesheet" href="styles.css" /&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+    &lt;title&gt;Almacén&lt;/title&gt;
+    &lt;script type="module" src="/main.js" defer&gt;&lt;/script&gt;
+  &lt;/head&gt;
+
+  &lt;body&gt;
+    &lt;main class="container"&gt;
+      &lt;h1&gt;Almacén de la tienda&lt;/h1&gt;
+
+      &lt;form class="row" id="movimiento"&gt;
+        &lt;label&gt;SKU &lt;input id="sku" value="CAFE-1KG" required /&gt;&lt;/label&gt;
+        &lt;label&gt;Unidades &lt;input id="unidades" type="number" min="1" value="2" required /&gt;&lt;/label&gt;
+        &lt;button type="submit" value="retirar_stock"&gt;Retirar&lt;/button&gt;
+        &lt;button type="submit" value="reponer"&gt;Reponer&lt;/button&gt;
+      &lt;/form&gt;
+      &lt;p id="resultado" role="status"&gt;&lt;/p&gt;
+
+      &lt;table&gt;
+        &lt;caption&gt;Inventario&lt;/caption&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;&lt;th scope="col"&gt;SKU&lt;/th&gt;&lt;th scope="col"&gt;Unidades&lt;/th&gt;&lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody id="inventario"&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+</div>
+<p>Y <code>src/main.js</code>. <code>evento.submitter</code> es el botón que envió el formulario; al pulsar Intro en un campo, es el primero, «Retirar».</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">js · src/main.js</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="js">const { invoke } = window.__TAURI__.core;
+
+const formulario = document.querySelector("#movimiento");
+const resultado = document.querySelector("#resultado");
+const inventario = document.querySelector("#inventario");
+
+function describirError(error) {
+  if (error.tipo === "StockInsuficiente") {
+    return `Solo quedan ${error.detalle.disponibles} unidades`;
+  }
+
+  if (error.tipo === "ProductoDesconocido") {
+    return `No existe el producto ${error.detalle}`;
+  }
+
+  return `Error inesperado: ${error}`;
+}
+
+function filaDe(existencias) {
+  const fila = document.createElement("tr");
+  const sku = document.createElement("td");
+  const unidades = document.createElement("td");
+
+  sku.textContent = existencias.sku;
+  unidades.textContent = existencias.unidades;
+  fila.append(sku, unidades);
+
+  return fila;
+}
+
+async function pintarInventario() {
+  const existencias = await invoke("listar");
+  inventario.replaceChildren(...existencias.map(filaDe));
+}
+
+async function moverStock(evento) {
+  evento.preventDefault();
+
+  const comando = evento.submitter.value;
+  const sku = formulario.querySelector("#sku").value;
+  const unidades = Number(formulario.querySelector("#unidades").value);
+
+  try {
+    const existencias = await invoke(comando, { sku, unidades });
+    resultado.textContent = `Quedan ${existencias.unidades} de ${existencias.sku}`;
+    await pintarInventario();
+  } catch (error) {
+    resultado.textContent = describirError(error);
+  }
+}
+
+formulario.addEventListener("submit", moverStock);
+pintarInventario();</code></pre>
+</div>
+<p>La tabla se pinta con <code>textContent</code> y nodos creados a mano, nunca con <code>innerHTML</code>: el SKU es un dato, y en una app con acceso al sistema conviene que ningún dato pueda convertirse en HTML ejecutable.</p>
+<h2 id="probar">
+            Probarlo: tests y ventana
+            <a href="#probar" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Primero los tests del dominio. Como no tocan Tauri, se ejecutan con <code>cargo test</code> dentro de <code>src-tauri</code>:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · los tests</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">docker run --rm -v "$PWD":/app -w /app/src-tauri \
+  -v almacen-cargo:/usr/local/cargo/registry \
+  -v almacen-target:/target -e CARGO_TARGET_DIR=/target \
+  tauri-almacen cargo test</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida (recortada)</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">   Compiling almacen v0.1.0 (/app/src-tauri)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.13s
+     Running unittests src/lib.rs (/target/debug/build/almacen/b7c558a4f66d2358/out/almacen_lib-b7c558a4f66d2358)
+
+running 3 tests
+test tests::las_retiradas_se_acumulan ... ok
+test tests::reponer_suma_al_stock ... ok
+test tests::reponer_un_producto_desconocido_falla ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre>
+</div>
+<p>Es el mismo <code>en_docker</code> de siempre con <code>-w /app/src-tauri</code>, porque <code>cargo</code> busca el <code>Cargo.toml</code> en el directorio actual. Luego compila el binario y pruébalo en la ventana. El formulario ha cambiado de sitio, así que las coordenadas son otras: el botón «Retirar» queda hacia (636, 166), «Reponer» hacia (737, 166), y los campos hacia (143, 178) y (434, 178). Este fichero retira dos veces 2 cafés y luego repone 5 tazas:</p>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · compilar</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker npm run tauri build -- --no-bundle</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · movimientos.xdo</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">mousemove 636 166 click 1
+sleep 1
+mousemove 636 166 click 1
+sleep 1
+mousemove 143 178 click 1
+key ctrl+a
+type TAZA-BLANCA
+sleep 1
+mousemove 434 178 click 1
+key ctrl+a
+type 5
+sleep 1
+mousemove 737 166 click 1</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">bash · arrancar y mover stock</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="bash">en_docker sh ver.sh movimientos.xdo</code></pre>
+</div>
+<div class="code-block">
+  <div class="code-block__head">
+    <span class="code-block__lang">text · salida</span>
+    <button class="copy-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      <span class="copy-btn__label">Copiar</span>
+    </button>
+  </div>
+  <pre><code data-lang="text">
+(almacen:10): dbind-WARNING **: 07:18:05.235: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+Almacén listo con 3 productos</code></pre>
+</div>
+<p>La última línea la imprime el <code>setup</code>: <code>app.state::&lt;Almacen&gt;()</code> encontró el inventario al arrancar. En <code>captura.png</code> la tabla muestra el stock inicial, 12, 3 y 5. En <code>captura-despues.png</code>, el mensaje dice «Quedan 8 de TAZA-BLANCA» y la tabla, <code>CAFE-1KG</code> 8, <code>TAZA-BLANCA</code> 8 y <code>TETERA-1L</code> 5. Las dos retiradas se acumularon (12, 10, 8), y la reposición la hizo el botón «Reponer», es decir, <code>evento.submitter.value</code> eligió bien el comando. Tres comandos, un solo inventario.</p>
+<div class="callout callout--tip">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Un sleep después de cada type</p>
+    <p>La primera versión de este fichero no llevaba los <code>sleep 1</code> tras escribir, y la captura enseñó «No existe el producto TAZA-BLA»: <code>xdotool</code> movió el ratón antes de que la webview recibiera todas las letras. El fallo es de la prueba, no de la app, pero de paso demuestra que <code>reponer</code> devuelve <code>ProductoDesconocido</code> igual que <code>retirar_stock</code>.</p>
+  </div>
+</div>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra <code>tauri</code> 2.13.1. Los mensajes «state not managed…», «state for type … is already being managed» y «state() called before manage()» son de esa versión. <code>Manager::unmanage</code>, que existía para retirar un estado, está marcado como obsoleto desde la 2.3.0 porque puede dejar referencias colgando; si necesitas «vaciar» un estado, guarda un <code>Mutex&lt;Option&lt;T&gt;&gt;</code> y usa <code>take</code>.</p>
+  </div>
+</div>
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>El estado de Tauri encaja cuando…</h4>
+    <ul>
+      <li>Varios comandos comparten un dato que vive mientras la app esté abierta: un inventario en memoria, una conexión o un pool de base de datos, una configuración cargada al arrancar</li>
+      <li>Necesitas ese dato también fuera de los comandos: en <code>setup</code>, en un hilo propio o en un manejador de eventos, vía <code>Manager</code></li>
+      <li>Quieres poder montar la app con otro estado en los tests</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>No es el sitio para…</h4>
+    <ul>
+      <li>Datos que deben sobrevivir al cierre: la memoria se pierde, y eso es trabajo de <a href="ta-sqlite-local.html">SQLite local</a> (el pool, eso sí, irá en el estado)</li>
+      <li>Estado propio de la interfaz, como qué pestaña está abierta: vive en JavaScript</li>
+      <li>Candados largos: si un comando tiene el Mutex mientras espera red o disco, todos los demás esperan con él</li>
+    </ul>
+  </div>
+</div>
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>manage</code> entrega un valor al core y <code>State&lt;'_, T&gt;</code> lo pide en un comando; Tauri lo inyecta y JavaScript no lo ve.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>No hace falta <code>Arc</code>: la app posee el valor y <code>State</code> es una referencia prestada. Sí hace falta un <code>Mutex</code> para modificarlo.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>std::sync::Mutex</code> por defecto; el de Tokio solo si el candado tiene que cruzar un <code>.await</code>, y mejor aún, no esperar con el candado cogido.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>El estado se busca por tipo al ejecutar: un tipo equivocado compila y falla con «state not managed»; un tipo propio como <code>Almacen</code> lo evita.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Fuera de los comandos, <code>Manager</code> da <code>state</code> y <code>try_state</code> en <code>App</code>, <code>AppHandle</code> y ventanas; <code>AppHandle</code> se clona y viaja a otros hilos.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-comandos.html">
+              <small>← Anterior</small>
+              <b>Comandos: llamar a Rust desde la interfaz</b>
+            </a>
+            <a href="ta-eventos-y-canales.html" class="next">
+              <small>Siguiente →</small>
+              <b>Eventos y canales: cuando Rust habla primero</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

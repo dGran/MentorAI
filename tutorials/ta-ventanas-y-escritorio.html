@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+  <head>
+    <script>
+      (function () {
+        var stored = null;
+
+        try {
+          stored = localStorage.getItem("academia-theme");
+        } catch (error) {
+          stored = null;
+        }
+
+        var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.setAttribute("data-theme", stored || (prefersDark ? "dark" : "light"));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ventanas, menú y bandeja del sistema — MentorAI</title>
+    <meta name="description" content="Abre una segunda ventana desde Rust con sus propios permisos, avísala con emit_to sin que se entere la principal, y dale al almacén lo que se espera de una app de escritorio: menú, icono en la bandeja, una sola instancia y ventanas que recuerdan dónde estaban." />
+    <link rel="stylesheet" href="../assets/css/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236d6df7'/><stop offset='1' stop-color='%234b3fe4'/></linearGradient></defs><rect width='100' height='100' rx='26' fill='url(%23g)'/><path d='M28 72L28 30L50 56L72 30L72 72' fill='none' stroke='%23fff' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/></svg>"
+    />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MentorAI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+  </head>
+  <body>
+    <div class="reading-progress"></div>
+
+    <header class="nav">
+      <div class="container nav__inner">
+        <a href="../index.html" class="brand">
+          <span class="brand__mark"><svg class="brand__logo" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="brandGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d6df7"/><stop offset="1" stop-color="#4b3fe4"/></linearGradient></defs><rect width="100" height="100" rx="26" fill="url(#brandGrad)"/><path d="M28 72L28 30L50 56L72 30L72 72" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          MentorAI
+        </a>
+        <nav class="nav__actions">
+          <a href="../index.html" class="nav__link">Inicio</a>
+          <a href="../rutas.html" class="nav__link">Rutas</a>
+          <a href="../cursos.html" class="nav__link">Cursos</a>
+          <a href="../articulos.html" class="nav__link">Artículos</a>
+          <button class="icon-btn theme-toggle" aria-label="Cambiar tema" title="Cambiar tema">
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+    <section class="tutorial-hero">
+      <div class="container">
+        <nav class="breadcrumb">
+          <a href="../index.html">Inicio</a>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <span>Tauri</span>
+        </nav>
+        <h1 class="tutorial-hero__title">Ventanas, menú y bandeja del sistema</h1>
+        <p class="tutorial-hero__lead">
+          Una app de escritorio no es una pestaña. Tiene más de una ventana, un menú, un icono junto al reloj y no se abre dos veces si haces doble clic otra vez. Aquí el almacén gana todo eso, y la segunda ventana llega con menos permisos que la primera.
+        </p>
+        <div class="tutorial-meta">
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            37 min de lectura
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Nivel Intermedio
+          </span>
+          <span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tauri
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="tutorial-layout">
+        <aside class="toc">
+          <p class="toc__title">En esta página</p>
+          <ul class="toc__list">
+            <li><a href="#ventanas">Dos formas de crear una ventana</a></li>
+            <li><a href="#permisos-por-ventana">Cada ventana, sus permisos</a></li>
+            <li><a href="#emit-to">Avisar a una sola ventana: emit_to</a></li>
+            <li><a href="#menu-y-bandeja">Menú de aplicación y bandeja del sistema</a></li>
+            <li><a href="#una-instancia">Una sola instancia y ventanas que recuerdan su sitio</a></li>
+            <li><a href="#verlo">Verlo funcionar en Docker</a></li>
+            <li><a href="#cuando">Cuándo aplicarlo</a></li>
+            <li><a href="#resumen">Resumen</a></li>
+          </ul>
+        </aside>
+
+        <article class="prose">
+          <p class="lead">Con <a href="ta-plugins.html">los plugins oficiales</a> el almacén ya exporta, recuerda preferencias y avisa. Pero sigue siendo una sola ventana que se comporta como una web. En esta lección añades una ventana de informe que se abre bajo demanda, un menú de aplicación, un icono en la bandeja del sistema con «Abrir / Informe / Sincronizar / Salir» y las dos piezas que la gente da por hechas en escritorio: que la app no se abra dos veces y que cada ventana vuelva a aparecer donde la dejaste.</p>
+
+<h2 id="ventanas">
+            Dos formas de crear una ventana
+            <a href="#ventanas" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>La ventana principal está declarada en <code>tauri.conf.json</code>, en <code>app.windows</code>, con su etiqueta <code>"main"</code>. Tauri la crea al arrancar. Es la forma cómoda para las ventanas que existen siempre.</p>
+<p>El informe de existencias es distinto: se abre cuando alguien lo pide y puede no abrirse nunca. Para eso está <code>WebviewWindowBuilder</code>, que crea la ventana desde Rust en el momento:</p>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th></th><th>En <code>tauri.conf.json</code></th><th>Desde Rust con <code>WebviewWindowBuilder</code></th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Cuándo existe</td><td>Desde el arranque</td><td>Cuando la creas</td></tr>
+      <tr><td>Qué carga</td><td><code>url</code> relativa a <code>frontendDist</code> (por defecto, <code>index.html</code>)</td><td><code>WebviewUrl::App("informe.html".into())</code> o una URL externa</td></tr>
+      <tr><td>Si ya existe</td><td>No aplica</td><td><code>build()</code> falla: la etiqueta es única. Compruébalo antes con <code>get_webview_window</code></td></tr>
+      <tr><td>Buena para</td><td>La ventana principal</td><td>Ventanas secundarias, bajo demanda</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>La <strong>etiqueta</strong> (<code>label</code>) es la identidad de la ventana en todo Tauri: con ella la buscas, le mandas eventos y, lo más importante, con ella la capabilities deciden qué puede hacer. Una ventana nueva con etiqueta <code>"informe"</code> recibe exactamente los permisos de las capabilities que dicen <code>"windows": ["informe"]</code>, ni uno más.</p>
+<p>Todo lo de escritorio va en un módulo propio, <code>escritorio.rs</code>, marcado con <code>#[cfg(desktop)]</code> en <code>lib.rs</code>. Este es el fichero entero; lo vamos recorriendo por partes:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/escritorio.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use tauri::menu::{MenuBuilder, MenuEvent, SubmenuBuilder};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
+
+use crate::VENTANA_INFORME;
+
+pub const EVENTO_SINCRONIZAR: &amp;str = "sincronizar-ahora";
+const VENTANA_PRINCIPAL: &amp;str = "main";
+const ABRIR: &amp;str = "abrir";
+const INFORME: &amp;str = "informe";
+const SINCRONIZAR: &amp;str = "sincronizar";
+const SALIR: &amp;str = "salir";
+
+#[tauri::command]
+pub async fn abrir_informe&lt;R: Runtime&gt;(app: AppHandle&lt;R&gt;) -&gt; Result&lt;(), String&gt; {
+    mostrar_informe(&amp;app).map_err(|error| error.to_string())
+}
+
+pub fn mostrar_informe&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) -&gt; tauri::Result&lt;()&gt; {
+    if let Some(informe) = app.get_webview_window(VENTANA_INFORME) {
+        return informe.set_focus();
+    }
+
+    WebviewWindowBuilder::new(app, VENTANA_INFORME, WebviewUrl::App("informe.html".into()))
+        .title("Informe de existencias")
+        .inner_size(520.0, 420.0)
+        .build()?;
+
+    Ok(())
+}
+
+pub fn mostrar_principal&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) {
+    let Some(principal) = app.get_webview_window(VENTANA_PRINCIPAL) else {
+        return;
+    };
+
+    let _ = principal.unminimize();
+    let _ = principal.show();
+    let _ = principal.set_focus();
+}
+
+pub fn instalar&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) -&gt; tauri::Result&lt;()&gt; {
+    let submenu = SubmenuBuilder::new(app, "Almacén")
+        .text(INFORME, "Informe de existencias")
+        .separator()
+        .text(SALIR, "Salir")
+        .build()?;
+    let menu = MenuBuilder::new(app).item(&amp;submenu).build()?;
+    app.set_menu(menu)?;
+    app.on_menu_event(atender_menu);
+
+    let menu_bandeja = MenuBuilder::new(app)
+        .text(ABRIR, "Abrir almacén")
+        .text(INFORME, "Informe de existencias")
+        .text(SINCRONIZAR, "Sincronizar ahora")
+        .separator()
+        .text(SALIR, "Salir")
+        .build()?;
+    let mut bandeja = TrayIconBuilder::with_id("bandeja")
+        .tooltip("Almacén de la tienda")
+        .menu(&amp;menu_bandeja);
+
+    if let Some(icono) = app.default_window_icon() {
+        bandeja = bandeja.icon(icono.clone());
+    }
+
+    bandeja.build(app)?;
+
+    Ok(())
+}
+
+fn atender_menu&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, evento: MenuEvent) {
+    match evento.id().as_ref() {
+        ABRIR =&gt; mostrar_principal(app),
+        INFORME =&gt; {
+            let _ = mostrar_informe(app);
+        }
+        SINCRONIZAR =&gt; {
+            let _ = app.emit(EVENTO_SINCRONIZAR, ());
+        }
+        SALIR =&gt; app.exit(0),
+        _ =&gt; {}
+    }
+}</code></pre>
+          </div>
+<p><code>mostrar_informe</code> hace lo que haría una persona: si el informe ya está abierto, lo trae al frente; si no, lo crea. Así da igual cuántas veces pulses el botón o el menú.</p>
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Crear ventanas desde un comando: que sea <code>async</code></p>
+    <p>La documentación de <code>WebviewWindowBuilder::new</code> en la 2.13.1 lo avisa en «Known issues»: en Windows, crear una ventana dentro de un comando <strong>síncrono</strong> o de un manejador de eventos se queda bloqueado para siempre, por un problema de WebView2. Por eso <code>abrir_informe</code> es <code>async</code> aunque no espere nada. En Linux y macOS el síncrono funciona, y es justo la clase de fallo que solo aparece cuando alguien prueba en Windows.</p>
+  </div>
+</div>
+
+<h2 id="permisos-por-ventana">
+            Cada ventana, sus permisos
+            <a href="#permisos-por-ventana" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El informe solo enseña existencias. No tiene por qué poder retirar stock, ni exportar, ni tocar preferencias. Su capability ya la escribiste en <a href="ta-capabilities.html">capabilities y permisos</a>, antes de que la ventana existiera, y no cambia: escuchar eventos y el conjunto <code>consultar-inventario</code>, que solo trae <code>allow-listar</code>.</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">json · src-tauri/capabilities/informe.json</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="json">{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "informe",
+  "description": "La ventana de informe: solo lee el inventario.",
+  "windows": ["informe"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "consultar-inventario"]
+}</code></pre>
+          </div>
+<p>La de la ventana principal solo gana <code>allow-abrir-informe</code>, para el botón «Ver informe»:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">json · src-tauri/capabilities/default.json</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="json">{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "La ventana principal: consulta y mueve stock, exporta, guarda preferencias, avisa y abre el informe.",
+  "windows": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "consultar-inventario",
+    "mover-stock",
+    "allow-inventario-csv",
+    "allow-abrir-informe",
+    "dialog:allow-save",
+    "fs:allow-write-text-file",
+    "store:allow-load",
+    "store:allow-get",
+    "store:allow-set",
+    "store:allow-save",
+    "notification:allow-is-permission-granted",
+    "notification:allow-request-permission",
+    "notification:allow-notify"
+  ]
+}</code></pre>
+          </div>
+<p>Y el comando nuevo entra en el manifiesto de la app (el de <code>inventario_csv</code> llegó en la lección anterior):</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/build.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">const COMANDOS: &amp;[&amp;str] = &amp;[
+    "listar",
+    "retirar_stock",
+    "reponer",
+    "importar_csv",
+    "inventario_csv",
+    "abrir_informe",
+];
+
+fn main() {
+    println!("cargo:rerun-if-changed=migrations");
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMANDOS)),
+    )
+    .expect("tauri-build no pudo generar el manifiesto de la app");
+}</code></pre>
+          </div>
+<p>Esto no es una buena intención: está probado desde la lección de capabilities. El test <code>el_informe_lee_pero_no_retira</code> de <code>tests/acl.rs</code> crea una ventana con la etiqueta <code>informe</code>, lista (funciona) e intenta retirar stock. La ventana real que abre <code>mostrar_informe</code> lleva la misma etiqueta, así que hereda exactamente ese resultado. El rechazo es más explícito que el de una ventana sin capability, porque esta vez el permiso existe, solo que para otra ventana: dice dónde se intentó (<code>window "informe"</code>), dónde está permitido (<code>windows: "main"</code>) y qué capability lo concede (<code>default</code>):</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · respuesta de retirar_stock desde la ventana informe</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">retirar_stock not allowed on window "informe", webview "informe", URL: local
+
+allowed on: [windows: "main", URL: local]
+
+referenced by: capability: default, permission: allow-retirar-stock</code></pre>
+          </div>
+<p>Si mañana alguien mete un XSS en el informe, lo peor que puede hacer es leer el inventario.</p>
+
+<h2 id="emit-to">
+            Avisar a una sola ventana: <code>emit_to</code>
+            <a href="#emit-to" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>El informe tiene que refrescarse cuando alguien retira o repone. <code>app.emit</code> mandaría el evento a todas las ventanas; <code>app.emit_to("informe", ...)</code> lo dirige a la que tiene esa etiqueta. Si el informe no está abierto, el evento no le llega a nadie y no pasa nada: los eventos no se encolan.</p>
+<p>Los tres comandos que cambian el stock (retirar, reponer e importar) ganan una línea al final, <code>avisar_al_informe(&amp;app)</code>; <code>reponer</code> e <code>importar_csv</code> reciben para eso el <code>AppHandle&lt;R&gt;</code>, genérico en el runtime por lo que viste en <a href="ta-tests.html">la lección de tests</a>. El aviso no lleva datos (<code>()</code>): el informe vuelve a pedir el listado, que es la única verdad. Está en <code>lib.rs</code>, que se muestra entero más abajo junto con el resto del registro.</p>
+<p>Ahora la trampa. En Tauri, un oyente que se registró con destino <code>Any</code> recibe el evento <strong>aunque se haya emitido a otra etiqueta</strong>. Lo dice el código del filtro de eventos (<code>tauri-2.13.1/src/event/listener.rs</code>):</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · tauri-2.13.1/src/event/listener.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">fn match_any_or_filter&lt;F: Fn(&amp;EventTarget) -&gt; bool&gt;(
+  target: &amp;EventTarget,
+  filter: &amp;Option&lt;F&gt;,
+) -&gt; bool {
+  *target == EventTarget::Any || filter.as_ref().map(|f| f(target)).unwrap_or(true)
+}</code></pre>
+          </div>
+<p>Y el <code>listen</code> global de JavaScript (<code>window.__TAURI__.event.listen</code>) se registra justo con <code>{kind: "Any"}</code> si no le pasas destino. Es decir: si la ventana principal hiciera <code>listen("inventario-cambiado", ...)</code>, recibiría también los avisos que mandas solo al informe. <code>emit_to</code> elige destinatario, pero no es un canal privado.</p>
+<p>Un test de <code>tests/escritorio.rs</code> lo demuestra desde Rust: tras una reposición, el oyente de la ventana <code>informe</code> cuenta 1, el de <code>main</code> cuenta 0 y el registrado con <code>listen_any</code> también cuenta 1. Por eso el informe escucha a través de su propia ventana, con <code>getCurrentWebviewWindow().listen</code>, que se registra con destino <code>WebviewWindow</code> y etiqueta <code>informe</code>:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/informe.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">const { invoke } = window.__TAURI__.core;
+const { getCurrentWebviewWindow } = window.__TAURI__.webviewWindow;
+
+const lista = document.querySelector("#existencias");
+const actualizado = document.querySelector("#actualizado");
+
+async function pintarExistencias() {
+  const existencias = await invoke("listar");
+  lista.replaceChildren(
+    ...existencias.map(({ sku, unidades }) =&gt; {
+      const fila = document.createElement("li");
+      fila.textContent = `${sku}: ${unidades}`;
+      return fila;
+    }),
+  );
+  actualizado.textContent = `Actualizado a las ${new Date().toLocaleTimeString("es-ES")}`;
+}
+
+await getCurrentWebviewWindow().listen("inventario-cambiado", pintarExistencias);
+pintarExistencias();</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">html · src/informe.html</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+    &lt;title&gt;Informe de existencias&lt;/title&gt;
+    &lt;script type="module" src="/informe.js" defer&gt;&lt;/script&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main&gt;
+      &lt;h1&gt;Informe de existencias&lt;/h1&gt;
+      &lt;ul id="existencias"&gt;&lt;/ul&gt;
+      &lt;p id="actualizado" role="status"&gt;&lt;/p&gt;
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+          </div>
+<div class="callout callout--danger">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Un evento no es un sitio para secretos</p>
+    <p>Como cualquier <code>listen</code> global de cualquier ventana recibe lo que emites, no mandes por evento nada que una ventana con menos permisos no deba ver. Si un dato es sensible, que la ventana lo pida con un comando: ahí sí decide el ACL.</p>
+  </div>
+</div>
+
+<h2 id="menu-y-bandeja">
+            Menú de aplicación y bandeja del sistema
+            <a href="#menu-y-bandeja" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los dos se construyen igual, con <code>MenuBuilder</code>: cada elemento tiene un <strong>id</strong> (<code>"informe"</code>, <code>"salir"</code>…) y un texto. Cuando alguien pulsa uno, Tauri llama a los manejadores de menú con ese id. <code>instalar</code> registra uno global con <code>app.on_menu_event</code>, y ese manejador recibe también los clics del menú de la bandeja; por eso <code>atender_menu</code> sirve para los dos y no se registra otra vez en el <code>TrayIconBuilder</code> (si lo hicieras, «Salir» se ejecutaría dos veces).</p>
+<p>Tres requisitos que no se ven en el código del módulo:</p>
+<ul>
+  <li><strong>La bandeja necesita la feature <code>tray-icon</code></strong> del crate <code>tauri</code>. Sin ella, <code>tauri::tray</code> no existe.</li>
+  <li><strong>Menú y bandeja son solo de escritorio.</strong> Los módulos <code>tauri::menu</code> y <code>tauri::tray</code> están detrás de <code>#[cfg(desktop)]</code>, así que todo lo que los usa también.</li>
+  <li><strong>En Linux la bandeja depende de <code>libayatana-appindicator3</code></strong>, que ya está en las dependencias de la doc y en la imagen del curso. En la <a href="ta-empaquetar-y-firmar.html">lección de empaquetado</a> verás cómo aparece en el <code>.deb</code>.</li>
+</ul>
+<p>«Sincronizar ahora» emite el evento <code>sincronizar-ahora</code>. Hoy no lo escucha nadie, así que pulsarlo no hace nada. En la <a href="ta-sincronizar.html">siguiente lección</a> el sincronizador se suscribe a él y lo usa para despertarse, sin tocar este módulo.</p>
+
+<h2 id="una-instancia">
+            Una sola instancia y ventanas que recuerdan su sitio
+            <a href="#una-instancia" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Dos plugins oficiales, los dos solo de escritorio:</p>
+<ul>
+  <li><strong><code>single-instance</code></strong>: si el almacén ya está abierto y alguien lo lanza otra vez, el segundo proceso no arranca; en su lugar, el primero recibe los argumentos y la carpeta del segundo en un callback. El nuestro trae la ventana principal al frente. En Linux se apoya en D-Bus.</li>
+  <li><strong><code>window-state</code></strong>: guarda tamaño, posición y estado de cada ventana al cerrarla (en <code>.window-state.json</code>, en el directorio de configuración de la app) y lo restaura al abrirla. Funciona entero desde Rust.</li>
+</ul>
+<p>Los dos se añaden con <code>tauri add</code>, primero <code>single-instance</code> y luego <code>window-state</code>, y el segundo trae una sorpresa:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">bash · en la raíz del proyecto</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="bash">$ en_docker npm run tauri add single-instance
+
+&gt; almacen@0.1.0 tauri
+&gt; tauri add single-instance
+
+        Info Installing Cargo dependency "tauri-plugin-single-instance"...
+        Info Adding plugin to /app/src-tauri/src/lib.rs
+        Info Running `cargo fmt`...
+$ en_docker npm run tauri add window-state
+
+&gt; almacen@0.1.0 tauri
+&gt; tauri add window-state
+
+        Info Installing Cargo dependency "tauri-plugin-window-state"...
+        Info Installing NPM dependency "@tauri-apps/plugin-window-state@~2"...
+        Info Capability matching platforms ["macOS", "windows", "linux"] not found, creating /app/src-tauri/capabilities/desktop.json
+       Added permission `window-state:default` to `desktop-capability` at /app/src-tauri/capabilities/desktop.json
+        Info Adding plugin to /app/src-tauri/src/lib.rs
+        Info Running `cargo fmt`...</code></pre>
+          </div>
+<p>Crea una capability nueva, <code>desktop.json</code>, que concede <code>window-state:default</code> a <code>main</code>. Ese permiso es para la API de JavaScript del plugin (guardar o restaurar el estado a mano desde la interfaz). Nosotros no la usamos: el plugin guarda y restaura solo, desde Rust, sin pasar por el ACL. Así que borramos <code>desktop.json</code>. Un permiso que nadie usa es superficie gratis para quien consiga ejecutar JS en la ventana.</p>
+<p>Y en <code>lib.rs</code> deja dos problemas, que se ven en la línea que escribe:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/lib.rs tras tauri add (fragmento)</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">    construir(tauri::Builder::default().plugin(tauri_plugin_window_state::Builder::new().build()).plugin(tauri_plugin_single_instance::init(|app, args, cwd| {})))</code></pre>
+          </div>
+<ol>
+  <li><strong>El orden.</strong> El README de <code>single-instance</code> pide registrarlo el primero, porque los plugins se inicializan en el orden en que se añaden y tiene que cortar el arranque del segundo proceso antes que nadie. <code>tauri add</code> lo deja en segundo lugar, detrás de <code>window-state</code>.</li>
+  <li><strong>El móvil.</strong> En <code>Cargo.toml</code> sí los mete bajo <code>[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]</code>, pero en <code>lib.rs</code> los usa sin condición. El día que compiles para Android, esos crates no existen y el build falla.</li>
+</ol>
+<p>Así queda <code>lib.rs</code>, ordenado a mano. Los dos plugins van en un <code>let builder</code> con <code>#[cfg(desktop)]</code>, <em>antes</em> de <code>construir</code> (que ya registra <code>store</code>); el comando de escritorio lleva su propio <code>#[cfg(desktop)]</code> dentro de <code>generate_handler!</code>, que admite atributos por comando:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/lib.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">mod almacen;
+#[cfg(desktop)]
+mod escritorio;
+mod exportar;
+mod importacion;
+mod preferencias;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use almacen::{Almacen, ErrorAlmacen, Existencias};
+use importacion::ProgresoImportacion;
+
+const EVENTO_STOCK_BAJO: &amp;str = "stock-bajo";
+const EVENTO_INVENTARIO_CAMBIADO: &amp;str = "inventario-cambiado";
+pub(crate) const VENTANA_INFORME: &amp;str = "informe";
+
+fn avisar_si_stock_bajo&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;, existencias: &amp;Existencias) {
+    if !existencias.por_debajo_de(preferencias::umbral_stock_bajo(app)) {
+        return;
+    }
+
+    if let Err(error) = app.emit(EVENTO_STOCK_BAJO, existencias) {
+        eprintln!("no se pudo avisar del stock bajo: {error}");
+    }
+}
+
+fn avisar_al_informe&lt;R: Runtime&gt;(app: &amp;AppHandle&lt;R&gt;) {
+    if let Err(error) = app.emit_to(VENTANA_INFORME, EVENTO_INVENTARIO_CAMBIADO, ()) {
+        eprintln!("no se pudo avisar al informe: {error}");
+    }
+}
+
+#[tauri::command]
+async fn listar(almacen: State&lt;'_, Almacen&gt;) -&gt; Result&lt;Vec&lt;Existencias&gt;, ErrorAlmacen&gt; {
+    almacen.listar().await
+}
+
+#[tauri::command]
+async fn retirar_stock&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.retirar(&amp;sku, unidades).await?;
+    avisar_si_stock_bajo(&amp;app, &amp;existencias);
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn reponer&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    sku: String,
+    unidades: u32,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;Existencias, ErrorAlmacen&gt; {
+    let existencias = almacen.reponer(&amp;sku, unidades).await?;
+    avisar_al_informe(&amp;app);
+
+    Ok(existencias)
+}
+
+#[tauri::command]
+async fn importar_csv&lt;R: Runtime&gt;(
+    app: AppHandle&lt;R&gt;,
+    contenido: String,
+    al_progresar: Channel&lt;ProgresoImportacion&gt;,
+    almacen: State&lt;'_, Almacen&gt;,
+) -&gt; Result&lt;usize, ErrorAlmacen&gt; {
+    let lineas = importacion::leer_csv(&amp;contenido)?;
+    let _ = al_progresar.send(ProgresoImportacion::Iniciada { total: lineas.len() });
+
+    let importadas = almacen
+        .importar(&amp;lineas, |numero, linea| {
+            let _ = al_progresar.send(ProgresoImportacion::Fila { numero, sku: linea.sku.clone() });
+        })
+        .await?;
+
+    let _ = al_progresar.send(ProgresoImportacion::Terminada { importadas });
+    avisar_al_informe(&amp;app);
+
+    Ok(importadas)
+}
+
+fn construir&lt;R: Runtime&gt;(builder: tauri::Builder&lt;R&gt;) -&gt; tauri::Builder&lt;R&gt; {
+    builder
+        .plugin(tauri_plugin_store::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            listar,
+            retirar_stock,
+            reponer,
+            importar_csv,
+            exportar::inventario_csv,
+            #[cfg(desktop)]
+            escritorio::abrir_informe,
+        ])
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_single_instance::init(|app, _argumentos, _carpeta| {
+            escritorio::mostrar_principal(app);
+        }))
+        .plugin(tauri_plugin_window_state::Builder::new().build());
+
+    construir(builder)
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let directorio = app.path().app_data_dir()?;
+            let almacen = tauri::async_runtime::block_on(Almacen::abrir(&amp;directorio))?;
+            println!("Almacén abierto en {}", Almacen::ruta_en(&amp;directorio).display());
+            app.manage(almacen);
+            preferencias::cargar(app.handle())?;
+            #[cfg(desktop)]
+            escritorio::instalar(app.handle())?;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests;</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">toml · src-tauri/Cargo.toml</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="ini">[package]
+name = "almacen"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "almacen_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio", "macros", "migrate"] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-fs = "2.8"
+tauri-plugin-store = "2.5"
+tauri-plugin-notification = "2.8"
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"</code></pre>
+          </div>
+<p>Solo falta el botón en la ventana principal:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">js · src/ventanas.js</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="js">const { invoke } = window.__TAURI__.core;
+
+document.querySelector("#ver-informe").addEventListener("click", () =&gt; invoke("abrir_informe"));</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">html · src/index.html</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="html">&lt;!doctype html&gt;
+&lt;html lang="es"&gt;
+  &lt;head&gt;
+    &lt;meta charset="UTF-8" /&gt;
+    &lt;link rel="stylesheet" href="styles.css" /&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+    &lt;title&gt;Almacén&lt;/title&gt;
+    &lt;script type="module" src="/main.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/exportar.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/preferencias.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/avisos.js" defer&gt;&lt;/script&gt;
+    &lt;script type="module" src="/ventanas.js" defer&gt;&lt;/script&gt;
+  &lt;/head&gt;
+
+  &lt;body&gt;
+    &lt;main class="container"&gt;
+      &lt;h1&gt;Almacén de la tienda&lt;/h1&gt;
+      &lt;p id="aviso" role="alert"&gt;&lt;/p&gt;
+
+      &lt;form class="row" id="movimiento"&gt;
+        &lt;label&gt;SKU &lt;input id="sku" value="CAFE-1KG" required /&gt;&lt;/label&gt;
+        &lt;label&gt;Unidades &lt;input id="unidades" type="number" min="1" value="2" required /&gt;&lt;/label&gt;
+        &lt;button type="submit" value="retirar_stock"&gt;Retirar&lt;/button&gt;
+        &lt;button type="submit" value="reponer"&gt;Reponer&lt;/button&gt;
+      &lt;/form&gt;
+      &lt;p id="resultado" role="status"&gt;&lt;/p&gt;
+
+      &lt;table&gt;
+        &lt;caption&gt;Inventario&lt;/caption&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;&lt;th scope="col"&gt;SKU&lt;/th&gt;&lt;th scope="col"&gt;Unidades&lt;/th&gt;&lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody id="inventario"&gt;&lt;/tbody&gt;
+      &lt;/table&gt;
+
+      &lt;form id="importacion"&gt;
+        &lt;label for="csv"&gt;CSV del proveedor&lt;/label&gt;
+        &lt;textarea id="csv" rows="4"&gt;sku,unidades
+CAFE-1KG,6
+TAZA-BLANCA,12
+TETERA-1L,4&lt;/textarea&gt;
+        &lt;button type="submit"&gt;Importar&lt;/button&gt;
+        &lt;progress id="progreso" max="1" value="0"&gt;&lt;/progress&gt;
+      &lt;/form&gt;
+
+      &lt;div class="row"&gt;
+        &lt;button id="exportar" type="button"&gt;Exportar CSV…&lt;/button&gt;
+        &lt;button id="ver-informe" type="button"&gt;Ver informe&lt;/button&gt;
+        &lt;label&gt;Avisar por debajo de &lt;input id="umbral" type="number" min="0" /&gt; unidades&lt;/label&gt;
+      &lt;/div&gt;
+    &lt;/main&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+          </div>
+
+<h2 id="verlo">
+            Verlo funcionar en Docker
+            <a href="#verlo" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<p>Los tests de escritorio van en su propio fichero de la carpeta de tests, con <code>#[cfg(desktop)]</code> en <code>tests/mod.rs</code> igual que el módulo:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/tests/escritorio.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
+use tauri::webview::InvokeRequest;
+use tauri::{App, Event, Listener, Manager, WebviewWindow, WebviewWindowBuilder};
+
+use super::almacen_en_memoria;
+use crate::construir;
+
+const ORIGEN_LOCAL: &amp;str = if cfg!(any(windows, target_os = "android")) {
+    "http://tauri.localhost"
+} else {
+    "tauri://localhost"
+};
+
+fn app_de_prueba() -&gt; (App&lt;MockRuntime&gt;, WebviewWindow&lt;MockRuntime&gt;) {
+    let app = construir(mock_builder())
+        .build(mock_context(noop_assets()))
+        .expect("la app de prueba arranca");
+    app.manage(almacen_en_memoria());
+    let ventana = WebviewWindowBuilder::new(&amp;app, "main", Default::default())
+        .build()
+        .expect("la ventana de prueba se crea");
+
+    (app, ventana)
+}
+
+fn invocar(ventana: &amp;WebviewWindow&lt;MockRuntime&gt;, comando: &amp;str, cuerpo: Value) -&gt; Result&lt;Value, Value&gt; {
+    get_ipc_response(
+        ventana,
+        InvokeRequest {
+            cmd: comando.into(),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            url: ORIGEN_LOCAL.parse().unwrap(),
+            body: InvokeBody::Json(cuerpo),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+    .map(|respuesta| respuesta.deserialize::&lt;Value&gt;().unwrap())
+}
+
+fn contador() -&gt; (Arc&lt;AtomicUsize&gt;, impl Fn(Event) + Send + 'static) {
+    let avisos = Arc::new(AtomicUsize::new(0));
+    let copia = Arc::clone(&amp;avisos);
+
+    (avisos, move |_| {
+        copia.fetch_add(1, Ordering::SeqCst);
+    })
+}
+
+#[test]
+fn abrir_el_informe_dos_veces_no_falla() {
+    let (app, principal) = app_de_prueba();
+
+    invocar(&amp;principal, "abrir_informe", json!({})).unwrap();
+    invocar(&amp;principal, "abrir_informe", json!({})).unwrap();
+
+    assert!(app.get_webview_window("informe").is_some());
+}
+
+#[test]
+fn el_aviso_va_dirigido_al_informe() {
+    let (app, principal) = app_de_prueba();
+    invocar(&amp;principal, "abrir_informe", json!({})).unwrap();
+    let informe = app.get_webview_window("informe").unwrap();
+    let (en_informe, oyente_informe) = contador();
+    let (en_principal, oyente_principal) = contador();
+    let (en_cualquiera, oyente_cualquiera) = contador();
+    informe.listen("inventario-cambiado", oyente_informe);
+    principal.listen("inventario-cambiado", oyente_principal);
+    app.listen_any("inventario-cambiado", oyente_cualquiera);
+
+    invocar(&amp;principal, "reponer", json!({ "sku": "TAZA-BLANCA", "unidades": 5 })).unwrap();
+
+    assert_eq!(en_informe.load(Ordering::SeqCst), 1);
+    assert_eq!(en_principal.load(Ordering::SeqCst), 0);
+    assert_eq!(en_cualquiera.load(Ordering::SeqCst), 1);
+}</code></pre>
+          </div>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">rust · src-tauri/src/tests/mod.rs</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="rust">mod acl;
+mod dominio;
+#[cfg(desktop)]
+mod escritorio;
+mod ipc;
+mod preferencias;
+
+use sqlx::sqlite::SqliteConnectOptions;
+
+use crate::almacen::Almacen;
+
+fn almacen_en_memoria() -&gt; Almacen {
+    let opciones: SqliteConnectOptions = "sqlite::memory:".parse().expect("la URL es válida");
+
+    tauri::async_runtime::block_on(Almacen::conectar(opciones)).expect("la base de datos arranca")
+}</code></pre>
+          </div>
+<p>Sumados a los anteriores, en el contenedor:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">text · cargo test (salida recortada a los tests)</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="text">running 22 tests
+test exportar::tests::el_csv_lleva_la_cabecera_del_importador ... ok
+test importacion::tests::senala_la_fila_que_no_se_entiende ... ok
+test importacion::tests::lee_las_filas_y_salta_la_cabecera ... ok
+test exportar::tests::un_sku_con_coma_va_entre_comillas ... ok
+test tests::dominio::reponer_un_producto_desconocido_falla ... ok
+test tests::acl::una_ventana_sin_capability_no_llega_a_nada ... ok
+test tests::dominio::importar_suma_y_avisa_fila_a_fila ... ok
+test tests::acl::un_origen_remoto_no_llega_a_los_comandos ... ok
+test tests::acl::el_informe_lee_pero_no_retira ... ok
+test tests::dominio::retirar_de_mas_no_toca_el_stock ... ok
+test tests::acl::la_ventana_principal_puede_retirar ... ok
+test tests::escritorio::abrir_el_informe_dos_veces_no_falla ... ok
+test tests::dominio::una_importacion_que_falla_se_deshace_entera ... ok
+test tests::dominio::las_retiradas_se_acumulan ... ok
+test tests::escritorio::el_aviso_va_dirigido_al_informe ... ok
+test tests::preferencias::el_umbral_sale_de_las_preferencias ... ok
+test tests::ipc::el_error_llega_con_tipo_y_detalle ... ok
+test tests::ipc::retirar_responde_con_las_existencias ... ok
+test tests::preferencias::el_inventario_se_exporta_en_csv ... ok
+test tests::ipc::los_argumentos_llegan_en_camel_case ... ok
+test tests::ipc::retirar_por_debajo_del_umbral_avisa ... ok
+test tests::preferencias::retirar_avisa_con_el_umbral_configurado ... ok
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s</code></pre>
+          </div>
+<p>Y la app de verdad, en el contenedor con Xvfb, manejada con <code>xdotool</code>. Al pulsar «Ver informe» aparece una segunda ventana de 520×420 con el título «Informe de existencias» y el inventario en una lista. La movemos a la derecha para ver las dos a la vez. Al pulsar «Retirar» en la principal, el informe pasa de 8 a 6 cafés y actualiza su hora al instante, sin recargar nada: es el <code>emit_to</code> llegando a su ventana. Un detalle que en macOS sería distinto: en Linux el menú de aplicación se pinta como una barra dentro de <strong>cada</strong> ventana, así que el informe también enseña «Almacén», con «Informe de existencias» y «Salir».</p>
+<p>Dos comprobaciones más en el mismo contenedor. Lanzar el binario otra vez, con la app abierta, termina con código 0 y deja un solo proceso: <code>single-instance</code> ha pasado el testigo a la primera, que trae su ventana al frente. Y al pulsar «Almacén → Salir», <code>window-state</code> deja esto en el directorio de configuración:</p>
+<div class="code-block">
+            <div class="code-block__head">
+              <span class="code-block__lang">json · ~/.config/com.tienda.almacen/.window-state.json, tras salir de la app</span>
+              <button class="copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span class="copy-btn__label">Copiar</span>
+              </button>
+            </div>
+            <pre><code data-lang="json">{
+  "main": {
+    "width": 800,
+    "height": 600,
+    "x": 0,
+    "y": 0,
+    "prev_x": 0,
+    "prev_y": 0,
+    "maximized": false,
+    "visible": true,
+    "decorated": true,
+    "fullscreen": false
+  },
+  "informe": {
+    "width": 520,
+    "height": 420,
+    "x": 760,
+    "y": 0,
+    "prev_x": 0,
+    "prev_y": 0,
+    "maximized": false,
+    "visible": true,
+    "decorated": true,
+    "fullscreen": false
+  }
+}</code></pre>
+          </div>
+<p>El informe recuerda que lo movimos a <code>x: 760</code>; la próxima vez que lo abras aparecerá ahí.</p>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Lo que Xvfb no enseña</p>
+    <p>Xvfb es un servidor X sin pantalla y, en el contenedor, sin gestor de ventanas ni área de notificación. Por eso las capturas salen sin bordes ni barra de título, el menú de aplicación no se ve igual que en un escritorio y <strong>la bandeja no se dibuja</strong>: no hay nadie que la aloje. La bandeja se crea sin error (si fallara, <code>setup</code> devolvería el error y la app no arrancaría), pero su aspecto y sus clics solo se comprueban en un escritorio de verdad, instalando el <code>.deb</code> de la <a href="ta-empaquetar-y-firmar.html">lección de empaquetado</a>.</p>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Errores típicos con ventanas</p>
+    <p><strong>Crear la ventana sin mirar si existe</strong>: el segundo clic falla porque la etiqueta ya está en uso. <strong>Olvidar su capability</strong>: la ventana nueva abre, pero cada <code>invoke</code> se rechaza. <strong>Escuchar con <code>listen</code> global</strong> y creer que <code>emit_to</code> filtra. <strong>Registrar el manejador de menú global y el de la bandeja</strong> para los mismos ids: cada clic se atiende dos veces. <strong>Usar menú, bandeja o plugins de escritorio sin <code>cfg(desktop)</code></strong>: compila hoy y rompe el día que llegue Android.</p>
+  </div>
+</div>
+
+<div class="callout callout--warning">
+  <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <div class="callout__body">
+    <p class="callout__title">Dato que caduca</p>
+    <p>Escrito contra Tauri 2.13.1, <code>tauri-plugin-single-instance</code> 2.5.5 y <code>tauri-plugin-window-state</code> 2.5.1. El comportamiento de <code>tauri add</code> (orden de los plugins, la capability <code>desktop.json</code>, la falta de <code>cfg</code> en <code>lib.rs</code>) es el del CLI 2.13.1, y es lo primero que puede cambiar.</p>
+  </div>
+</div>
+
+<h2 id="cuando">
+            Cuándo aplicarlo
+            <a href="#cuando" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="compare">
+  <div class="compare__col compare__col--good">
+    <h4>Una ventana más compensa cuando…</h4>
+    <ul>
+      <li>Es una vista que se consulta a la vez que la principal (un informe, un registro en vivo)</li>
+      <li>Necesita <strong>menos</strong> permisos que la principal y quieres que el ACL lo garantice</li>
+      <li>La app vive en segundo plano y la bandeja es su puerta de entrada</li>
+    </ul>
+  </div>
+  <div class="compare__col compare__col--bad">
+    <h4>Mejor una sola ventana cuando…</h4>
+    <ul>
+      <li>Es un paso de un flujo (un formulario, una confirmación): un diálogo o una sección de la misma página bastan</li>
+      <li>Vas a llevar la app a móvil, donde no hay ventanas nuevas, ni menú, ni bandeja</li>
+      <li>Solo quieres separar código: eso se hace con módulos, no con ventanas</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="resumen">
+            Resumen
+            <a href="#resumen" class="anchor" aria-hidden="true">#</a>
+          </h2>
+<div class="keypoints">
+  <h3>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    Lo que te llevas
+  </h3>
+  <ul>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Las ventanas fijas van en <code>tauri.conf.json</code>; las de bajo demanda, con <code>WebviewWindowBuilder</code> desde un comando <code>async</code>, mirando antes si ya existe.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>La etiqueta decide los permisos: una capability con <code>"windows": ["informe"]</code> hace que el informe solo pueda leer, y un test lo comprueba.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>emit_to</code> elige destinatario, pero un <code>listen</code> global (destino <code>Any</code>) lo recibe igual: escucha desde la ventana con <code>getCurrentWebviewWindow().listen</code> y no mandes secretos por evento.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Menú y bandeja se construyen con ids y un único manejador global; la bandeja pide la feature <code>tray-icon</code> y todo va bajo <code>cfg(desktop)</code>.</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <span><code>single-instance</code> se registra el primero; <code>window-state</code> funciona desde Rust y no necesita el permiso que le añade <code>tauri add</code>.</span>
+    </li>
+  </ul>
+</div>
+          <nav class="tutorial-nav">
+            <a href="ta-plugins.html">
+              <small>← Anterior</small>
+              <b>Plugins oficiales: diálogos, ficheros, preferencias y notificaciones</b>
+            </a>
+            <a href="ta-sincronizar.html" class="next">
+              <small>Siguiente →</small>
+              <b>Funcionar sin red y sincronizar: la outbox en el escritorio</b>
+            </a>
+          </nav>
+        </article>
+      </div>
+    </div>
+
+    </main>
+
+    <footer class="footer">
+      <div class="container footer__inner">
+        <span><strong>MentorAI</strong> · Formación técnica iterada con IA</span>
+        <span>© <span data-year>2026</span> · Hecho para leer con gusto</span>
+      </div>
+    </footer>
+
+    <script src="../tutorials/manifest.js"></script>
+    <script src="../tutorials/courses.js"></script>
+    <script src="../tutorials/paths.js"></script>
+    <script src="../tutorials/quiz-summary.js"></script>
+
+    <script src="../assets/js/modules/core.js"></script><script src="../assets/js/modules/theme.js"></script>
+    <script src="../assets/js/modules/storage.js"></script>
+    <script src="../assets/js/modules/ui-text.js"></script>
+    <script src="../assets/js/modules/data-loader.js"></script>
+    <script src="../assets/js/modules/ui-undo.js"></script>
+    <script src="../assets/js/modules/ui-icons.js"></script>
+    <script src="../assets/js/modules/catalog-card.js"></script>
+    <script src="../assets/js/modules/catalog-filters.js"></script>
+    <script src="../assets/js/modules/catalog.js"></script>
+    <script src="../assets/js/modules/courses.js"></script>
+    <script src="../assets/js/modules/practica.js"></script>
+    <script src="../assets/js/modules/exams.js"></script>
+    <script src="../assets/js/modules/paths.js"></script>
+    <script src="../assets/js/modules/examen-ruta.js"></script>
+    <script src="../assets/js/modules/home.js"></script>
+    <script src="../assets/js/modules/search.js"></script>
+    <script src="../assets/js/modules/search-engine.js"></script>
+    <script src="../assets/js/modules/modal.js"></script>
+    <script src="../assets/js/modules/search-palette-rows.js"></script>
+    <script src="../assets/js/modules/search-palette-results.js"></script>
+    <script src="../assets/js/modules/search-palette-view.js"></script>
+    <script src="../assets/js/modules/search-palette-interaction.js"></script>
+    <script src="../assets/js/modules/search-palette.js"></script>
+    <script src="../assets/js/modules/syntax.js"></script>
+    <script src="../assets/js/modules/tutorial-audio.js"></script>
+    <script src="../assets/js/modules/tutorial-nav.js"></script>
+    <script src="../assets/js/modules/tutorial-feedback.js"></script>
+    <script src="../assets/js/modules/tutorial.js"></script>
+    <script src="../assets/js/modules/highlights.js"></script>
+    <script src="../assets/js/modules/perfil.js"></script>
+    <script src="../assets/js/modules/sync.js"></script>
+    <script src="../assets/js/modules/checks.js"></script>
+    <script src="../assets/js/modules/repaso.js"></script>
+    <script src="../assets/js/modules/quiz.js"></script>
+    <script src="../assets/js/modules/offline.js"></script>
+    <script src="../assets/js/modules/init.js"></script>
+  </body>
+</html>

@@ -166,5 +166,9 @@ window.MENTORAI_QUIZ_SUMMARY = {
   "capacitor": {
     "total": 48,
     "passingScore": null
+  },
+  "tauri": {
+    "total": 48,
+    "passingScore": null
   }
 };

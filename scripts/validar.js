@@ -453,7 +453,7 @@ function validarTutoriales() {
       if (!ids.includes(ancla)) error(`${fichero}: el índice enlaza a #${ancla}, que no tiene <h2 id>`);
     }
 
-    for (const enlace of html.matchAll(/href="([a-z0-9-]+\.html)(?:#[^"]*)?"/g)) {
+    for (const enlace of html.matchAll(/<a\s[^>]*href="([a-z0-9-]+\.html)(?:#[^"]*)?"/g)) {
       if (!existe(`tutorials/${enlace[1]}`)) {
         error(`${fichero}: enlaza a ${enlace[1]}, que no existe en tutorials/`);
       }
