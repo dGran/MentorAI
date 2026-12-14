@@ -4351,7 +4351,7 @@ window.MENTORAI_CHECKS = {
   ],
   "lr-que-es-laravel-rust": [
     { id: "cb5e001", q: "¿Por qué la librería de tu aplicación se llama siempre `app`, pongas el nombre que pongas al proyecto?",
-      o: ["Porque la CLI renombra el crate a app al generar el proyecto con --rust", "Porque Cargo no admite guiones en el nombre de la librería del proyecto", "Porque `#[laravel::test]` genera código que llama a `::app::testing`"], a: 2,
+      o: ["Porque la CLI renombra el crate a app al generar el proyecto con --rust", "Porque Cargo no admite guiones en el nombre de la librería del proyecto", "Porque la macro de test genera código que llama al crate app"], a: 2,
       w: "La macro de test genera una llamada a ::app::testing::create, así que el nombre de la librería no se puede cambiar." },
     { id: "cb5e002", q: "¿Qué usas en vez de `tokio::spawn` para lanzar trabajo concurrente dentro de una petición?",
       o: ["tokio::task::spawn_local, que mantiene la tarea en el mismo hilo", "laravel::task::spawn, que conserva el contexto de la petición", "std::thread::spawn, que deja el trabajo ligado a la petición"], a: 1,
@@ -4402,7 +4402,7 @@ window.MENTORAI_CHECKS = {
       o: ["Compila y lo puede enviar cualquier visitante anónimo", "No compila, porque debe declarar quién puede enviarlo", "Sí compila, pero responde 403 a todas las peticiones"], a: 1,
       w: "Laravel Rust exige declarar quién envía cada entrada validada; sin esa línea, cargo build falla con E0277." },
     { id: "cb5e102", q: "En un PATCH que solo envía {\"stock\": 7}, ¿qué tipo deja el precio intacto y aun así valida el valor si llega?",
-      o: ["Option<Decimal>, que vale None cuando no llega el campo", "Decimal con la regla required quitada", "Sometimes<Decimal>, que distingue no enviado"], a: 2,
+      o: ["Option<Decimal>, que vale None cuando no llega el campo", "Decimal con la regla required quitada", "Sometimes<Decimal>, que distingue si llegó o no"], a: 2,
       w: "Sometimes<T> separa «no enviado» de «enviado vacío»; si falta, sus reglas no corren y update! no toca la columna." },
     { id: "cb5e103", q: "¿Qué devuelve una ruta del grupo web cuando falla la validación de un formulario HTML normal?",
       o: ["Un 302 a la página anterior con errores en sesión", "Un 422 con los errores de cada campo en el cuerpo JSON", "Un 400 con el primer error encontrado"], a: 0,

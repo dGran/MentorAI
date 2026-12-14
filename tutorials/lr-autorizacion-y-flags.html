@@ -108,7 +108,7 @@
             Una policy es un impl con funciones normales
             <a href="#policy" class="anchor" aria-hidden="true">#</a>
           </h2>
-<p>Una policy es una struct vacía con un bloque <code>#[policy] impl</code>. Cada método público es una habilidad: recibe el usuario y, si hace falta, el recurso, y devuelve <code>bool</code> o <code>Access</code>. No hay registro ni descubrimiento por nombre: la policy se referencia por la ruta de su función (<code>OrderPolicy::view</code>), así que un nombre mal escrito es un error de compilación, no un «This action is unauthorized» misterioso.</p>
+<p>Una policy es una struct vacía con un bloque <code>#[policy] impl</code>. Cada función del bloque, salvo <code>before</code>, es una habilidad: recibe el usuario y, si hace falta, el recurso, y devuelve <code>bool</code> o <code>Access</code>. No hay registro ni descubrimiento por nombre: la policy se referencia por la ruta de su función (<code>OrderPolicy::view</code>), así que un nombre mal escrito es un error de compilación, no un «This action is unauthorized» misterioso.</p>
 <p>Primero, el dato del que dependen las reglas. Los usuarios necesitan saber si son del equipo; una migración añade la columna:</p>
 <div class="code-block">
   <div class="code-block__head">
@@ -247,7 +247,7 @@ impl OrderPolicy {
 </div>
 <p>Tres decisiones de diseño, una por método:</p>
 <ul>
-  <li><strong><code>view</code> responde 404 a quien no es el dueño.</strong> <code>Access::deny_as_not_found()</code> hace que un pedido ajeno sea indistinguible de uno que no existe. Con un 403, cualquiera podría recorrer <code>/orders/1</code>, <code>/orders/2</code>… y saber cuántos pedidos tiene la tienda (es el IDOR de <a href="sec-autorizacion.html#idor">autorización</a>).</li>
+  <li><strong><code>view</code> responde 404 a quien no es el dueño.</strong> <code>Access::deny_as_not_found()</code> hace que un pedido ajeno sea indistinguible de uno que no existe. Con un 403, cualquiera podría recorrer <code>/orders/1</code>, <code>/orders/2</code>… y saber cuántos pedidos tiene la tienda. Eso es enumeración, la misma fuga que la de usuarios en <a href="sec-fuerza-bruta-y-limites.html#enumeracion">el login</a>: la respuesta delata qué existe aunque no enseñe su contenido.</li>
   <li><strong><code>cancel</code> mezcla las dos respuestas.</strong> Si el pedido no es tuyo, 404; si es tuyo pero ya está pagado, 403 con un mensaje que tiene sentido enseñar: <code>Access::deny("Solo puedes cancelar un pedido pendiente.")</code>.</li>
   <li><strong><code>before</code> da paso libre al equipo, salvo en <code>cancel</code>.</strong> <code>before</code> corre antes de cualquier habilidad: <code>Some(true)</code> concede sin preguntar más, <code>None</code> deja decidir al método. Si no excluyera <code>cancel</code>, un administrador podría «cancelar» un pedido ya enviado, porque la regla del estado ni se evaluaría. Por eso recibe el nombre de la habilidad como segundo parámetro y <code>cancel</code> trata al administrador dentro del método.</li>
 </ul>
@@ -544,7 +544,7 @@ pub async fn example_middleware(request: Request, next: Next) -&gt; Response {
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
     <p class="callout__title">El fichero no puede llamarse como la función</p>
-<p><code>#[middleware]</code> genera un tipo con el nombre de la función en PascalCase y una función con el mismo nombre. Si el módulo se llama <code>require_admin</code> y reexportas <code>require_admin::require_admin</code>, el compilador protesta con <code>E0255: the name `require_admin` is defined multiple times</code>. Llama al módulo por lo que protege (<code>admin</code>) y reexporta la función.</p>
+<p><code>#[middleware]</code> convierte la función en una struct con su mismo nombre, en snake_case (lleva <code>#[allow(non_camel_case_types)]</code>), que implementa <code>Middleware</code>. Si el módulo se llama <code>require_admin</code> y reexportas <code>require_admin::require_admin</code>, el módulo y la struct se llaman igual en el mismo ámbito y el compilador protesta con <code>E0255: the name `require_admin` is defined multiple times</code>. Llama al módulo por lo que protege (<code>admin</code>) y reexporta el middleware.</p>
   </div>
 </div>
 <p>El grupo <code>/admin</code> ya existía: tenía el CRUD de productos, abierto a cualquiera. Ahora suma <code>Authenticate</code> y <code>require_admin</code> (lo verás en el <code>web.rs</code> completo) y un listado de pedidos, un JSON paginado con el cliente de cada uno. Va junto a <code>products.rs</code>, dentro de <code>src/http/handlers/admin/</code>:</p>
@@ -749,7 +749,7 @@ GUEST 400 Bad Request {"message":"The `coupons` feature isn't active."}</code></
   <svg class="callout__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
   <div class="callout__body">
     <p class="callout__title">Dato que caduca</p>
-<p>Escrito contra <code>laravel-rust</code> v0.3.0. Policies y feature flags son de las partes más estables de la beta, pero la sección «Unreleased» del CHANGELOG cambia el extractor de usuario opcional (<code>Option&lt;Authenticated&lt;User&gt;&gt;</code>), que afecta a las habilidades para invitados. Antes de actualizar, revisa <code>docs/upgrade.md</code>.</p>
+<p>Escrito contra <code>laravel-rust</code> v0.3.0. La sección «Unreleased» del CHANGELOG añade un extractor de usuario opcional (<code>Option&lt;Authenticated&lt;User&gt;&gt;</code>), que afecta a las habilidades para invitados. Antes de actualizar, revisa <code>docs/upgrade.md</code>.</p>
   </div>
 </div>
 

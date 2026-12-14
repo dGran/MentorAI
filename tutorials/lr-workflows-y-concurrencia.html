@@ -169,7 +169,7 @@ pub struct Fulfillment {
     pub carriers_url: String,
 }</code></pre>
 </div>
-<p>En el laboratorio apuntan a un servidor simulado en otro contenedor de la misma red, <code>lr-mock-d</code>, que es el host que verás en las salidas de abajo. Cambia ese nombre por el de tu propio simulador; los tests no lo necesitan, porque usan <code>client::fake()</code>. Se añade al final del <code>.env</code>:</p>
+<p>En el laboratorio apuntan a un servidor simulado en otro contenedor de la misma red, <code>simulador</code>, que es el host que verás en las salidas de abajo. Cambia ese nombre por el de tu propio simulador; los tests no lo necesitan, porque usan <code>client::fake()</code>. Se añade al final del <code>.env</code>:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">ini · .env (añadir al final)</span>
@@ -178,8 +178,8 @@ pub struct Fulfillment {
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="ini">PAYMENTS_URL=http://lr-mock-D:9000/payments
-CARRIERS_URL=http://lr-mock-D:9000/carriers</code></pre>
+  <pre><code data-lang="ini">PAYMENTS_URL=http://simulador:9000/payments
+CARRIERS_URL=http://simulador:9000/carriers</code></pre>
 </div>
 <p>Los envíos se guardan en la tabla <code>shipments</code> de <a href="lr-base-de-datos.html">base de datos</a>, que hasta ahora no tenía modelo:</p>
 <div class="code-block">
@@ -439,7 +439,7 @@ pub use fulfill_order::{Charge, FulfillOrder, Label, Quote};</code></pre>
 <p>Lo que hay que leer con calma:</p>
 <ul>
   <li><strong><code>name = "orders.fulfill"</code></strong>. Las ejecuciones en vuelo encuentran su código por ese nombre. Sin él, el nombre sería la ruta del módulo, y mover el fichero dejaría huérfanas las ejecuciones que estén esperando un reintento.</li>
-  <li><strong><code>run.step(nombre, futuro)</code></strong> recibe el futuro <em>sin</em> <code>.await</code>: Laravel solo lo espera si el paso no está grabado. Cada paso se reintenta por defecto hasta 3 veces, con esperas de 10 segundos y de un minuto (<code>.tries(..)</code>, <code>.backoff(..)</code> y <code>.timeout(..)</code> lo cambian).</li>
+  <li><strong><code>run.step(nombre, futuro)</code></strong> recibe el futuro <em>sin</em> <code>.await</code>: Laravel solo lo espera si el paso no está grabado. Cada paso tiene por defecto hasta 3 intentos en total, con esperas de 10 segundos y de un minuto (<code>.tries(..)</code>, <code>.backoff(..)</code> y <code>.timeout(..)</code> lo cambian).</li>
   <li><strong>La compensación es Rust normal.</strong> No hay API de sagas: si <code>run.step(..)</code> devuelve error, el <code>if let Err</code> ejecuta otros pasos que deshacen lo hecho y luego propaga el error. Esos pasos (<code>refund</code>, <code>release stock</code>) son pasos como los demás: se reintentan y quedan grabados. En una misma ejecución solo corre una de las dos ramas, así que el nombre <code>"release stock"</code> no se repite.</li>
   <li><strong><code>workflow::fatal</code></strong> marca un fallo que no se reintenta: una tarjeta rechazada (402) no se arregla probando tres veces.</li>
   <li><strong><code>workflow::current_step().key()</code></strong> combina el ID de la ejecución y el nombre del paso, y es el mismo en todos los reintentos. Enviado como <code>Idempotency-Key</code>, la pasarela puede reconocer un cobro repetido. Hace falta porque, si el worker muere después de cobrar y antes de grabar el paso, el paso se ejecuta otra vez.</li>
@@ -652,17 +652,17 @@ pub use app::{configure, create};</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --stop-when-empty (spans recortados)</span>
+    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --stop-when-empty (spans y texto del correo recortados)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
-2026-12-13T16:48:47.770403Z  INFO [...] laravel::mail: Mail logged id="01a2704e-947a-79d9-ae09-a5b9963c4814" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #4 confirmado" attachments=0 text="..."
-listeners::send_order_confirmation  117.1ms
-2026-12-13T16:48:50.963683Z  WARN [...] app::workflows::fulfill_order: Carrier did not quote in time carrier="economy"
-workflow orders.fulfill  3.00s</code></pre>
+2026-12-14T09:05:55.983969Z  INFO [...] laravel::mail: Mail logged id="01a273cd-2d0b-7658-85ce-6bbd33d656ef" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #4 confirmado" attachments=0 text="..."
+listeners::send_order_confirmation  8.8ms
+2026-12-14T09:05:58.036939Z  WARN [...] app::workflows::fulfill_order: Carrier did not quote in time carrier="economy"
+workflow orders.fulfill  2.06s</code></pre>
 </div>
 <p>El mismo worker procesó el correo de la lección anterior y el workflow. <code>economy</code> no llegó en 2 segundos, así que ganó <code>express</code> aunque era más caro. Lo que vio el servidor simulado:</p>
 <div class="code-block">
@@ -674,34 +674,34 @@ workflow orders.fulfill  3.00s</code></pre>
     </button>
   </div>
   <pre><code data-lang="text">mock listening on :9000
-POST /payments/charges -&gt; 201 idempotency-key=01a2704e-8ad0-7ef3-bb53-af84ff404f10:charge body={"order_id":4,"amount":"25.00"}
+POST /payments/charges -&gt; 201 idempotency-key=01a273cd-2be4-7e4c-bcd5-515a5d6f3979:charge body={"order_id":4,"amount":"25.00"}
 GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
-POST /carriers/express/shipments -&gt; 201 idempotency-key=01a2704e-8ad0-7ef3-bb53-af84ff404f10:create shipment body={"order_id":4}</code></pre>
+POST /carriers/express/shipments -&gt; 201 idempotency-key=01a273cd-2be4-7e4c-bcd5-515a5d6f3979:create shipment body={"order_id":4}</code></pre>
 </div>
 <p>La clave de idempotencia es <code>&lt;run&gt;:&lt;paso&gt;</code>. Y la petición lenta de <code>economy</code> ni siquiera aparece: <code>task::timeout</code> la canceló antes de que respondiera. Para inspeccionar la ejecución, el binario trae <code>workflow:list</code> y <code>workflow:show</code>:</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · ./tienda workflow:list; ./tienda workflow:show &amp;lt;id&amp;gt;; psql</span>
+    <span class="code-block__lang">text · ./tienda workflow:list; ./tienda workflow:show &lt;id&gt;; psql</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">ID                                    Workflow        Status     Started at
-01a2704e-8ad0-7ef3-bb53-af84ff404f10  orders.fulfill  completed  2026-12-13 16:48:45
+01a273cd-2be4-7e4c-bcd5-515a5d6f3979  orders.fulfill  completed  2026-12-14 09:05:55
 
-Run       01a2704e-8ad0-7ef3-bb53-af84ff404f10
+Run       01a273cd-2be4-7e4c-bcd5-515a5d6f3979
 Workflow  orders.fulfill
 Status    completed
 Queue     database:default
 Input     {"order_id":4}
-Started   2026-12-13 16:48:45
-Finished  2026-12-13 16:48:51
+Started   2026-12-14 09:05:55
+Finished  2026-12-14 09:05:58
 Output    null
 
-Kind  Name             Status     Tries  Took     Error
-step  charge           completed  1      726.5ms
-step  create shipment  completed  1      2.06s
+Kind  Name             Status     Tries  Took    Error
+step  charge           completed  1      30.5ms
+step  create shipment  completed  1      2.02s
  id | status 
 ----+--------
   4 | paid
@@ -719,22 +719,22 @@ step  create shipment  completed  1      2.06s
 <p>Ahora el transportista responde siempre 503. Pedido de tres tazas, con stock 8:</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · ./tienda queue:work --max-time=95 (spans recortados)</span>
+    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --max-time=95 (spans y texto del correo recortados)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
-2026-12-13T16:49:18.118688Z  INFO [...] laravel::mail: Mail logged id="01a2704f-0af9-7095-b551-2830c6011b08" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #5 confirmado" attachments=0 text="..."
-listeners::send_order_confirmation  90.8ms
-2026-12-13T16:49:19.194943Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a2704e-df24-70c4-a891-6b286fac1442 workflow="orders.fulfill" step="create shipment" attempt=1 error="the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
-workflow orders.fulfill  1.16s
-2026-12-13T16:49:31.713820Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a2704e-df24-70c4-a891-6b286fac1442 workflow="orders.fulfill" step="create shipment" attempt=2 error="the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
-workflow orders.fulfill  253.5ms
-2026-12-13T16:50:34.531473Z ERROR [...] laravel::errors: the step `create shipment` failed: the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"} type="laravel::workflow::run::StepFailed" location=laravel-rust-workflow-0.3.0/src/workflow/run.rs:633:64
-workflow orders.fulfill failed  1.90s
-the step `create shipment` failed: the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}</code></pre>
+2026-12-14T09:06:12.531048Z  INFO [...] laravel::mail: Mail logged id="01a273cd-6db0-7011-84da-04d38f72366e" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #5 confirmado" attachments=0 text="..."
+listeners::send_order_confirmation  6.6ms
+2026-12-14T09:06:12.577400Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9 workflow="orders.fulfill" step="create shipment" attempt=1 error="the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
+workflow orders.fulfill  51.2ms
+2026-12-14T09:06:24.631723Z  WARN [...] laravel::workflow: A workflow step failed, and will be tried again run=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9 workflow="orders.fulfill" step="create shipment" attempt=2 error="the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {\"error\":\"unavailable\"}"
+workflow orders.fulfill  20.7ms
+2026-12-14T09:07:24.809112Z ERROR [...] laravel::errors: the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"} type="laravel::workflow::run::StepFailed" location=laravel-rust-workflow-0.3.0/src/workflow/run.rs:633:64
+workflow orders.fulfill failed  39.2ms
+the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
@@ -745,44 +745,44 @@ the step `create shipment` failed: the HTTP request to http://lr-mock-d:9000/car
     </button>
   </div>
   <pre><code data-lang="text">mock listening on :9000
-POST /payments/charges -&gt; 201 idempotency-key=01a2704e-df24-70c4-a891-6b286fac1442:charge body={"order_id":5,"amount":"37.50"}
+POST /payments/charges -&gt; 201 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:charge body={"order_id":5,"amount":"37.50"}
 GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
 GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
-POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a2704e-df24-70c4-a891-6b286fac1442:create shipment body={"order_id":5}
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
 GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
 GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
-POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a2704e-df24-70c4-a891-6b286fac1442:create shipment body={"order_id":5}
-GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
 GET /carriers/economy/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
-POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a2704e-df24-70c4-a891-6b286fac1442:create shipment body={"order_id":5}
-POST /payments/refunds -&gt; 201 idempotency-key=01a2704e-df24-70c4-a891-6b286fac1442:refund body={"charge":"ch_5"}</code></pre>
+GET /carriers/express/rates -&gt; 200 idempotency-key=- body=(tras 0 ms)
+POST /carriers/economy/shipments -&gt; 503 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:create shipment body={"order_id":5}
+POST /payments/refunds -&gt; 201 idempotency-key=01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9:refund body={"charge":"ch_5"}</code></pre>
 </div>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · ./tienda workflow:show &amp;lt;id&amp;gt;; psql</span>
+    <span class="code-block__lang">text · ./tienda workflow:show &lt;id&gt;; psql</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="text">Run       01a2704e-df24-70c4-a891-6b286fac1442
+  <pre><code data-lang="text">Run       01a273cd-6c94-79cc-ab6a-0a4ff34bb0b9
 Workflow  orders.fulfill
 Status    failed
 Queue     database:default
 Input     {"order_id":5}
-Started   2026-12-13 16:49:06
-Finished  2026-12-13 16:50:34
-Error     the step `create shipment` failed: the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
+Started   2026-12-14 09:06:12
+Finished  2026-12-14 09:07:24
+Error     the step `create shipment` failed: the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
 
-Kind  Name             Status     Tries  Took     Error
-step  charge           completed  1      693.0ms
-step  create shipment  failed     3      1m 14s   the HTTP request to http://lr-mock-d:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
-step  refund           completed  1      13.5ms
-step  release stock    completed  1      152.8ms
+Kind  Name             Status     Tries  Took    Error
+step  charge           completed  1      23.5ms
+step  create shipment  failed     3      1m 12s  the HTTP request to http://simulador:9000/carriers/economy/shipments returned 503 Service Unavailable: {"error":"unavailable"}
+step  refund           completed  1      1.9ms
+step  release stock    completed  1      6.2ms
  id | stock 
 ----+-------
   1 |     8
-  2 |    10
+  2 |     9
 (2 rows)
 
  id |  status   
@@ -938,6 +938,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
       <li><strong>Reintentar lo que no se arregla.</strong> Sin <code>workflow::fatal</code>, una tarjeta rechazada se volvería a presentar a la pasarela dos veces más, con un minuto de espera para nada.</li>
       <li><strong>Usar <code>tokio::spawn</code> en el código de la app.</strong> La tarea pierde el contexto de Laravel: configuración, servicios y los fakes del cliente HTTP en los tests.</li>
       <li><strong>Olvidar la migración de las tablas.</strong> Las apps nuevas no las traen.</li>
+      <li><strong>Dar por hecho que el pedido sigue pendiente.</strong> <code>charge</code> no mira el estado: si el cliente cancela antes de que el worker llegue al paso, se cobra igual, el pedido pasa de <code>cancelled</code> a <code>paid</code> y <code>create shipment</code> lo envía, con el stock ya repuesto por la cancelación. En el laboratorio, un pedido cancelado con el worker parado acabó así. Se evita comprobando el estado al empezar el paso: si el pedido ya no está <code>pending</code>, <code>charge</code> devuelve un <code>workflow::fatal</code> sin llamar a la pasarela, y <code>release stock</code> no repone nada porque lo encuentra cancelado.</li>
     </ul>
   </div>
 </div>

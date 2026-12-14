@@ -714,7 +714,7 @@ const stamp = () =&gt; new Date().toISOString().slice(11, 23);
 const log = (...parts) =&gt; console.log(stamp(), ...parts);
 
 const login = await fetch(`${appUrl}/login`, {
-    method: 'POST',
+    method: 'POST', redirect: 'manual',
     headers: { ...sameOrigin, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: process.env.EMAIL, password: process.env.PASSWORD }),
 });
@@ -731,7 +731,7 @@ socket.addEventListener('message', async ({ data }) =&gt; {
     if (message.event === 'pusher:connection_established') {
         const { socket_id } = JSON.parse(message.data);
         const auth = await fetch(`${appUrl}/broadcasting/auth`, {
-            method: 'POST',
+            method: 'POST', redirect: 'manual',
             headers: { ...sameOrigin, 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie },
             body: new URLSearchParams({ socket_id, channel_name: channel }),
         });
@@ -756,6 +756,7 @@ socket.addEventListener('message', async ({ data }) =&gt; {
     }
 });</code></pre>
 </div>
+<p>Los dos <code>fetch</code> llevan <code>redirect: 'manual'</code> porque Node no guarda cookies entre los saltos de una redirección: si siguiera el 302 del login, pediría <code>/account</code> sin la sesión recién abierta (401), y con la cookie de esa respuesta <code>/broadcasting/auth</code> daría 403.</p>
 <p>Se pide un pedido de cinco tazas, se arranca el cliente sobre ese pedido y después el worker. Lo que vio el cliente:</p>
 <div class="code-block">
   <div class="code-block__head">
@@ -765,29 +766,29 @@ socket.addEventListener('message', async ({ data }) =&gt; {
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="text">18:38:40.819 login 200
-18:38:41.065 &lt;- {"event":"pusher:connection_established","data":"{\"socket_id\":\"542352589.1\",\"activity_timeout\":30}"}
-18:38:41.117 POST /broadcasting/auth 200 {"auth":"tienda-key:efee8f347b67c36c44bf5c85e33f349248f082243f0bd1e026b3f1119fb9c91a"}
-18:38:41.122 -&gt; {"event":"pusher:subscribe","data":{"channel":"private-orders.6","auth":"tienda-key:efee8f347b67c36c44bf5c85e33f349248f082243f0bd1e026b3f1119fb9c91a"}}
-18:38:41.131 &lt;- {"event":"pusher_internal:subscription_succeeded","data":"{}","channel":"private-orders.6"}
-18:38:46.247 &lt;- {"event":"OrderShipped","data":"{\"order_id\":6,\"carrier\":\"economy\",\"tracking_number\":\"ECO-6\"}","channel":"private-orders.6"}</code></pre>
+  <pre><code data-lang="text">09:09:43.493 login 302
+09:09:43.498 &lt;- {"event":"pusher:connection_established","data":"{\"socket_id\":\"85436324.1\",\"activity_timeout\":30}"}
+09:09:43.507 POST /broadcasting/auth 200 {"auth":"tienda-key:ba6a35153c1280fa6f6c7d80c11e20a8a631eb6a8eddc96ffc4778542e7dd62b"}
+09:09:43.507 -&gt; {"event":"pusher:subscribe","data":{"channel":"private-orders.7","auth":"tienda-key:ba6a35153c1280fa6f6c7d80c11e20a8a631eb6a8eddc96ffc4778542e7dd62b"}}
+09:09:43.508 &lt;- {"event":"pusher_internal:subscription_succeeded","data":"{}","channel":"private-orders.7"}
+09:09:46.840 &lt;- {"event":"OrderShipped","data":"{\"order_id\":7,\"carrier\":\"economy\",\"tracking_number\":\"ECO-7\"}","channel":"private-orders.7"}</code></pre>
 </div>
 <p>Y el worker, que procesó el correo de confirmación, el workflow, la emisión y el aviso de stock (recortado):</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --stop-when-empty (spans recortados)</span>
+    <span class="code-block__lang">text · ./tienda queue:work --queue=emails,default --stop-when-empty (spans y campos del correo recortados)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
-2026-12-13T18:38:45.148424Z  INFO [...] laravel::mail: Mail logged to="Test User &lt;test@example.com&gt;" subject="Pedido #6 confirmado" attachments=0 text="..."
-listeners::send_order_confirmation  193.5ms
-2026-12-13T18:38:45.251692Z  INFO [...] laravel::mail: Mail logged to="Almacén &lt;almacen@tienda.test&gt;" subject="Stock bajo: TAZA-1" attachments=0 text="..."
-notifications::LowStock  143.1ms
-workflow orders.fulfill  760.7ms
-events::OrderShipped  74.5ms</code></pre>
+2026-12-14T09:09:46.756044Z  INFO [...] laravel::mail: Mail logged to="Test User &lt;test@example.com&gt;" subject="Pedido #7 confirmado" attachments=0 text="..."
+listeners::send_order_confirmation  7.4ms
+2026-12-14T09:09:46.764596Z  INFO [...] laravel::mail: Mail logged to="Almacén &lt;almacen@tienda.test&gt;" subject="Stock bajo: TAZA-1" attachments=0 text="..."
+notifications::LowStock  2.8ms
+workflow orders.fulfill  51.2ms
+events::OrderShipped  19.1ms</code></pre>
 </div>
 <p>Del lado de Reverb, con <code>--debug</code>, se ve la conexión, la suscripción autorizada y la publicación:</p>
 <div class="code-block">
@@ -799,23 +800,23 @@ events::OrderShipped  74.5ms</code></pre>
     </button>
   </div>
   <pre><code data-lang="text">Reverb running at `ws://0.0.0.0:8080`. Press Ctrl+C to stop.
-Connection `542352589.1` opened.
-Connection `542352589.1` subscribed to `private-orders.6`.
-Event `OrderShipped` published on `private-orders.6` to 1 connection.
-Connection `542352589.1` closed.</code></pre>
+Connection `85436324.1` opened.
+Connection `85436324.1` subscribed to `private-orders.7`.
+Event `OrderShipped` published on `private-orders.7` to 1 connection.
+Connection `85436324.1` closed.</code></pre>
 </div>
-<p>El evento llegó unos cinco segundos después de suscribirse: lo que tardó en arrancar el worker, en cobrar y en pedir las tarifas. Si se recarga ahora la página de seguimiento, la respuesta Inertia ya trae el envío desde la base de datos; y un pedido que no es tuyo, o que no existe, da 404:</p>
+<p>El evento llegó unos tres segundos después de suscribirse: lo que tardó en arrancar el worker, en cobrar y en pedir las tarifas. Si se recarga ahora la página de seguimiento, la respuesta Inertia ya trae el envío desde la base de datos; y un pedido que no es tuyo, o que no existe, da 404:</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · curl /orders/6/tracking (props del data-page, resumidas); curl /orders/9999/tracking</span>
+    <span class="code-block__lang">text · curl /orders/7/tracking (props del data-page, resumidas); curl /orders/9999/tracking</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">component: Orders/Tracking
-order: {"id":6,"status":"paid","total":"62.50"}
-shipment: {"carrier":"economy","tracking_number":"ECO-6","status":"label_created"}
+order: {"id":7,"status":"paid","total":"62.50"}
+shipment: {"carrier":"economy","tracking_number":"ECO-7","status":"label_created"}
 otro pedido inexistente: 404</code></pre>
 </div>
 <h2 id="notificaciones">

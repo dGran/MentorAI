@@ -554,7 +554,7 @@ app::jobs::ExpireCoupons  0 3 * * *  2026-12-14 03:00:00</code></pre>
             El worker, de verdad
             <a href="#worker" class="anchor" aria-hidden="true">#</a>
           </h2>
-<p>Hasta aquí, todo compila. Falta verlo con una cola real: la conexión <code>database</code> de la plantilla (tabla <code>jobs</code>), el servidor en un contenedor y el worker en otro. En el laboratorio, la base está recién migrada, con el usuario <code>test@example.com</code> del seeder y dos productos creados a mano: una taza a 12,50 € con stock 3 (id 1) y una camiseta con stock 10 (id 2). Con la sesión de ese usuario iniciada en <code>jar</code> mediante el login de <a href="lr-autenticacion.html">autenticación</a>, el pedido:</p>
+<p>Hasta aquí, todo compila. Falta verlo con una cola real: la conexión <code>database</code> de la plantilla (tabla <code>jobs</code>), el servidor en un contenedor y el worker en otro. En el laboratorio, la base está recién migrada y sembrada, con el usuario <code>test@example.com</code> del seeder, los productos de prueba del catálogo borrados y dos productos creados a mano con <code>psql</code>: una taza a 12,50 € con stock 3 (id 1) y una camiseta con stock 10 (id 2). Con la sesión de ese usuario iniciada en <code>jar</code> mediante el login de <a href="lr-autenticacion.html">autenticación</a>, el pedido:</p>
 <div class="code-block">
   <div class="code-block__head">
     <span class="code-block__lang">bash · pedido de dos tazas</span>
@@ -577,24 +577,30 @@ app::jobs::ExpireCoupons  0 3 * * *  2026-12-14 03:00:00</code></pre>
   </div>
   <pre><code data-lang="text">HTTP/1.1 201 Created
 content-type: application/json
-content-length: 141
+x-shop-currency: EUR
+vary: X-Inertia
+content-length: 140
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+x-request-id: 64f9321678ba3d6b2f7960a99864b755
+date: Mon, 14 Dec 2026 09:02:44 GMT
 
-{"id":1,"user_id":1,"status":"pending","total":"25.00","created_at":"2026-12-13T16:32:16.455024Z","updated_at":"2026-12-13T16:32:16.455024Z"}
+{"id":1,"user_id":1,"status":"pending","total":"25.00","created_at":"2026-12-14T09:02:44.92566Z","updated_at":"2026-12-14T09:02:44.927514Z"}
 Server running at `http://0.0.0.0:8000`. Press Ctrl+C to stop.
-POST    201  /orders  53.5ms</code></pre>
+POST    201  /orders  15.8ms</code></pre>
 </div>
-<p>El 201 llegó en unos 50 ms: el correo no estaba en su camino. El stock ya está descontado y en la tabla <code>jobs</code> espera un único job en la cola <code>emails</code>:</p>
+<p>El 201 llegó en unos 16 ms: el correo no estaba en su camino. El stock ya está descontado y en la tabla <code>jobs</code> espera un único job en la cola <code>emails</code>:</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · psql: select id, queue, attempts, left(payload, 120) from jobs</span>
+    <span class="code-block__lang">text · psql: select id, queue, attempts, left(payload, 120) from jobs; select id, stock from products</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
-  <pre><code data-lang="text"> id | queue  | attempts |                                                         payload                                                          
+  <pre><code data-lang="text"> id | queue  | attempts |                                                           left                                                           
 ----+--------+----------+--------------------------------------------------------------------------------------------------------------------------
-  1 | emails |        0 | {"version":1,"id":"01a2703f-745d-7633-9c48-cc36e38d4ef2","job":"app::listeners::send_order_confirmation","data":{"order_
+  1 | emails |        0 | {"version":1,"id":"01a273ca-42c3-75d2-9da8-8060584ebb45","job":"app::listeners::send_order_confirmation","data":{"order_
 (1 row)
 
  id | stock 
@@ -623,13 +629,13 @@ POST    201  /orders  53.5ms</code></pre>
     </button>
   </div>
   <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
-2026-12-13T16:32:24.450127Z  INFO job{id=01a2703f-745d-7633-9c48-cc36e38d4ef2 job=app::listeners::send_order_confirmation connection="database" queue="emails" attempt=1}: laravel::mail: Mail logged id="01a2703f-937d-743a-b821-6e905e09d6fe" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #1 confirmado" attachments=0 text="Laravel: http://localhost:8000\n\nGracias, Test User\n==================\n\nHemos recibido tu pedido #1. Te avisaremos cuando salga del almacén.\n\n    Total\n    25.00 €\n\n© Laravel. All rights reserved."
-listeners::send_order_confirmation  14.6ms</code></pre>
+2026-12-14T09:02:48.703249Z  INFO job{id=01a273ca-42c3-75d2-9da8-8060584ebb45 job=app::listeners::send_order_confirmation connection="database" queue="emails" attempt=1}: laravel::mail: Mail logged id="01a273ca-5179-7b39-bb9a-a305aa3327de" from="Laravel &lt;hello@example.com&gt;" to="Test User &lt;test@example.com&gt;" cc="" bcc="" subject="Pedido #1 confirmado" attachments=0 text="Laravel: http://localhost:8000\n\nGracias, Test User\n==================\n\nHemos recibido tu pedido #1. Te avisaremos cuando salga del almacén.\n\n    Total\n    25.00 €\n\n© Laravel. All rights reserved."
+listeners::send_order_confirmation  11.1ms</code></pre>
 </div>
 <p>El correo salió por el transporte <code>log</code>, con el asunto interpolado y la versión en texto generada. Ahora un pedido que no cabe: una camiseta y cinco tazas cuando solo queda una.</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · salida del pedido sin stock (recortada)</span>
+    <span class="code-block__lang">text · salida del pedido sin stock (sin cabeceras de cookies)</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
@@ -637,35 +643,36 @@ listeners::send_order_confirmation  14.6ms</code></pre>
   </div>
   <pre><code data-lang="text">HTTP/1.1 409 Conflict
 content-type: application/json
+x-shop-currency: EUR
 vary: X-Inertia
 content-length: 44
 x-frame-options: SAMEORIGIN
 x-content-type-options: nosniff
-x-request-id: ee58648d19d0e2707ddcc89e342d8c9f
-date: Sun, 13 Dec 2026 16:32:34 GMT
+x-request-id: 108d5f43f7f1a4dde8084db3863132c8
+date: Mon, 14 Dec 2026 09:02:52 GMT
 
 {"message":"Not enough stock for product 1"}</code></pre>
 </div>
 <p>Tras el 409, la tabla <code>jobs</code> sigue vacía, no hay pedido nuevo y la camiseta conserva su stock de 10: lo que <code>reserve_stock</code> hubiera descontado antes de fallar con la taza se deshizo con el rollback. Es exactamente lo que <code>at_dispatch</code> promete.</p>
-<p>Queda el fallo transitorio. Con el worker arrancado con <code>MAIL_MAILER=resend</code> y sin clave, el envío falla, y los tres intentos con su espera se ven en la salida:</p>
+<p>Queda el fallo transitorio. Tras otro pedido, de una camiseta, y con el worker arrancado con <code>MAIL_MAILER=resend</code> y sin clave, el envío falla, y los tres intentos con su espera se ven en la salida:</p>
 <div class="code-block">
   <div class="code-block__head">
-    <span class="code-block__lang">text · MAIL_MAILER=resend ./tienda queue:work --max-time=85; ./tienda queue:failed</span>
+    <span class="code-block__lang">text · MAIL_MAILER=resend ./tienda queue:work --queue=emails,default --max-time=85; ./tienda queue:failed</span>
     <button class="copy-btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       <span class="copy-btn__label">Copiar</span>
     </button>
   </div>
   <pre><code data-lang="text">Processing jobs from `database:emails`, `database:default`. Press Ctrl+C to stop.
-listeners::send_order_confirmation retrying  118.3ms
+listeners::send_order_confirmation retrying  9.3ms
 the Resend mailer has no API key; set `RESEND_API_KEY`
-listeners::send_order_confirmation retrying  35.5ms
+listeners::send_order_confirmation retrying  6.1ms
 the Resend mailer has no API key; set `RESEND_API_KEY`
-listeners::send_order_confirmation failed  37.8ms
+listeners::send_order_confirmation failed  34.9ms
 the Resend mailer has no API key; set `RESEND_API_KEY`
 --- queue:failed
 ID                                    Queue            Job                                 Failed at
-01a27042-c528-7d1f-abda-01c61e1e1701  database:emails  listeners::send_order_confirmation  2026-12-13 16:37:08</code></pre>
+01a273ca-700c-7a55-b4bc-0b0be3db238b  database:emails  listeners::send_order_confirmation  2026-12-14 09:04:08</code></pre>
 </div>
 <p>El segundo intento llegó a los 10 segundos y el tercero al minuto, como pedía <code>backoff</code>. Al tercer fallo, el job pasa a <code>failed_jobs</code>, donde lo gestionan <code>queue:failed</code>, <code>queue:retry &lt;id&gt;</code> y <code>queue:forget</code>. Por último, el planificador: con un cupón caducado y otro vigente, y la tarea cambiada un momento a <code>every_minute()</code> para no esperar a las 03:00, <code>schedule:run</code> encola el job y el worker lo ejecuta:</p>
 <div class="code-block">
