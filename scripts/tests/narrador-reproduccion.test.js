@@ -242,3 +242,31 @@ test("a paused reading stays paused when the page goes to the background", async
 
   assert.equal(reader.spoken.length, 1);
 });
+
+test("leaving the page stops the reading instead of queueing the rest of the lesson", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.leavePage();
+
+  assert.equal(reader.spoken.length, 1);
+  assert.ok(reader.synthesisCalls.includes("cancel"));
+  assert.equal(reader.findPanel(), null);
+});
+
+test("when the engine drops the queue in the background the reading pauses at the first lost sentence", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.goToBackground();
+  reader.finish(reader.spoken[0]);
+  reader.spoken[1].onerror?.({ error: "interrupted" });
+  reader.spoken[2].onerror?.({ error: "interrupted" });
+
+  assert.notEqual(reader.findPanel(), null);
+  assert.equal(reader.findPanel().querySelector(".audio-bar__status").textContent, "Pausado");
+
+  await reader.clickInPanel(".audio-bar__toggle");
+
+  assert.equal(reader.spoken.at(-1).text, "Segundo");
+});

@@ -196,6 +196,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   const synthesisCalls = [];
   const loadDataCalls = [];
   const documentListeners = {};
+  const windowListeners = {};
   const heroElements = {
     ".tutorial-hero__title": hero.title === undefined ? null : proseNode("h2", hero.title),
     ".tutorial-hero__lead": hero.lead === undefined ? null : proseNode("p", hero.lead),
@@ -231,7 +232,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
       querySelector: (selector) => heroElements[selector] ?? null,
       addEventListener: (type, listener) => (documentListeners[type] ??= []).push(listener),
     },
-    addEventListener() {},
+    addEventListener: (type, listener) => (windowListeners[type] ??= []).push(listener),
   };
 
   sandbox.window = sandbox;
@@ -264,6 +265,11 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     },
     finish: (utterance) => utterance.onend?.(),
     goToBackground: () => {
+      sandbox.document.hidden = true;
+      (documentListeners.visibilitychange ?? []).forEach((listener) => listener());
+    },
+    leavePage: () => {
+      (windowListeners.pagehide ?? []).forEach((listener) => listener());
       sandbox.document.hidden = true;
       (documentListeners.visibilitychange ?? []).forEach((listener) => listener());
     },

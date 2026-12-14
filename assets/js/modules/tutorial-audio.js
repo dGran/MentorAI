@@ -155,7 +155,7 @@
     let pendingIndex = null;
     let nextIndex = 0;
     let isQueuedInBackground = false;
-    let utteranceInProgress = null;
+    const utterancesInEngine = new Set();
     let playToken = 0;
 
     const setIdle = () => {
@@ -195,7 +195,7 @@
 
       if (isPaused) window.speechSynthesis.resume();
 
-      utteranceInProgress = null;
+      utterancesInEngine.clear();
       completedChars = 0;
       currentChars = 0;
       isPaused = false;
@@ -232,10 +232,17 @@
       const { text } = chunks[index];
       const utterance = buildUtterance(text);
       let isSettled = false;
-      const settle = () => {
+      const settle = (hasFailed) => {
         if (isSettled) return;
 
         isSettled = true;
+        utterancesInEngine.delete(utterance);
+
+        if (hasFailed && isQueuedInBackground) {
+          pauseAtLostSentence(index, token);
+          return;
+        }
+
         advanceAfter(index, token);
       };
 
@@ -245,9 +252,9 @@
         currentChars = Math.min(event.charIndex || 0, text.length);
         renderPercent();
       };
-      utterance.onend = settle;
-      utterance.onerror = settle;
-      utteranceInProgress = utterance;
+      utterance.onend = () => settle(false);
+      utterance.onerror = () => settle(true);
+      utterancesInEngine.add(utterance);
       nextIndex = index + 1;
       window.speechSynthesis.speak(utterance);
     };
@@ -268,6 +275,18 @@
       if (isQueuedInBackground) return;
 
       window.setTimeout(() => speakChunk(index + 1, token), pauseAfterMs);
+    };
+
+    const pauseAtLostSentence = (index, token) => {
+      if (token !== playToken) return;
+
+      playToken += 1;
+      window.speechSynthesis.cancel();
+      utterancesInEngine.clear();
+      isQueuedInBackground = false;
+      isPaused = true;
+      pendingIndex = index;
+      renderToggle();
     };
 
     const togglePause = () => {
@@ -295,6 +314,7 @@
 
       if (isPaused) window.speechSynthesis.resume();
 
+      utterancesInEngine.clear();
       completedChars = offsets[startIndex] ?? 0;
       currentChars = 0;
       isPaused = false;
@@ -353,7 +373,7 @@
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) queueRemainingInBackground();
     });
-    window.addEventListener("beforeunload", () => window.speechSynthesis.cancel());
+    window.addEventListener("pagehide", stop);
 
     return button;
   }
