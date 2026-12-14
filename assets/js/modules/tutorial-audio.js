@@ -25,6 +25,7 @@
   const IDENTIFIER_PREFIXES = "$>";
   const SPEECH_LANGUAGE = "es-ES";
   const SPEECH_RATE = 1;
+  const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
 
   function escapeForRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -155,7 +156,7 @@
     let pendingIndex = null;
     let nextIndex = 0;
     let isQueuedInBackground = false;
-    const utterancesInEngine = new Set();
+    const utterancesInEngine = new Map();
     let playToken = 0;
 
     const setIdle = () => {
@@ -232,13 +233,13 @@
       const { text } = chunks[index];
       const utterance = buildUtterance(text);
       let isSettled = false;
-      const settle = (hasFailed) => {
+      const settle = (hasLostQueue) => {
         if (isSettled) return;
 
         isSettled = true;
         utterancesInEngine.delete(utterance);
 
-        if (hasFailed && isQueuedInBackground) {
+        if (hasLostQueue && isQueuedInBackground) {
           pauseAtLostSentence(index, token);
           return;
         }
@@ -253,8 +254,8 @@
         renderPercent();
       };
       utterance.onend = () => settle(false);
-      utterance.onerror = () => settle(true);
-      utterancesInEngine.add(utterance);
+      utterance.onerror = (event) => settle(QUEUE_DROPPED_ERRORS.has(event?.error));
+      utterancesInEngine.set(utterance, index);
       nextIndex = index + 1;
       window.speechSynthesis.speak(utterance);
     };
@@ -280,12 +281,14 @@
     const pauseAtLostSentence = (index, token) => {
       if (token !== playToken) return;
 
+      const firstUnfinishedIndex = Math.min(index, ...utterancesInEngine.values());
+
       playToken += 1;
       window.speechSynthesis.cancel();
       utterancesInEngine.clear();
       isQueuedInBackground = false;
       isPaused = true;
-      pendingIndex = index;
+      pendingIndex = firstUnfinishedIndex;
       renderToggle();
     };
 

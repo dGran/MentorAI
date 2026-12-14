@@ -270,3 +270,28 @@ test("when the engine drops the queue in the background the reading pauses at th
 
   assert.equal(reader.spoken.at(-1).text, "Segundo");
 });
+
+test("in the background a sentence that fails on its own is skipped and the reading goes on", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.goToBackground();
+  reader.finish(reader.spoken[0]);
+  reader.spoken[1].onerror?.({ error: "synthesis-failed" });
+
+  assert.notEqual(reader.findPanel(), null);
+  assert.equal(reader.findPanel().querySelector(".audio-bar__status").textContent, "Escuchando");
+  assert.equal(reader.spoken.length, 3);
+});
+
+test("when the queue is dropped the reading pauses at the first sentence that had not finished", async () => {
+  const reader = createReader({ nodes: paragraphs("Primero", "Segundo", "Tercero") });
+
+  await reader.start();
+  reader.goToBackground();
+  reader.finish(reader.spoken[0]);
+  reader.spoken[2].onerror?.({ error: "interrupted" });
+  await reader.clickInPanel(".audio-bar__toggle");
+
+  assert.equal(reader.spoken.at(-1).text, "Segundo");
+});
