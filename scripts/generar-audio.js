@@ -57,6 +57,15 @@ function lessonsOfCourse(courseSlug) {
 async function narrationOf(page, slug) {
   await page.goto(pathToFileURL(path.join(ROOT, "tutorials", `${slug}.html`)).href);
   await page.waitForFunction(() => window.MENTORAI_PRONUNCIATION && window.MentorAI?.TutorialAudio?.textChunks);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForFunction(() => {
+    const slug = window.MentorAI.currentTutorialSlug();
+    const prose = document.querySelector("article.prose");
+    const isChecksShown = !window.MENTORAI_CHECKS?.[slug] || Boolean(prose.querySelector(".check"));
+    const isExamShown = !window.MentorAI.TutorialNav?.examCourseOf(slug) || Boolean(prose.querySelector(".quiz"));
+
+    return Boolean(window.MENTORAI_CHECKS) && isChecksShown && isExamShown;
+  });
 
   return page.evaluate(() =>
     window.MentorAI.TutorialAudio.textChunks(document.querySelector("article.prose")).map(({ text, pauseAfterMs }) => ({ text, pauseAfterMs })),
