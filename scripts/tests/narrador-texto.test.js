@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { CODE_BLOCK_NOTICE, createReader, readTexts, paragraphs, proseNode } = require("./narrador-fixture.js");
+const { CODE_BLOCK_NOTICE, REVIEW_QUESTIONS_NOTICE, COURSE_EXAM_NOTICE, createReader, readTexts, paragraphs, proseNode } = require("./narrador-fixture.js");
 
 test("the pronunciation dictionary is requested when the button is built", () => {
   const reader = createReader({ nodes: paragraphs("Hola"), dictionary: { SQL: "ese cu ele" } });
@@ -132,3 +132,27 @@ test("the audio generator gets the same sentences and pauses the narrator reads"
   assert.deepEqual(narration.map((chunk) => chunk.text), reader.readEverything());
   assert.deepEqual(narration.map((chunk) => chunk.pauseAfterMs), [700, 700, 350]);
 });
+
+test("the review questions are announced instead of read", async () => {
+  const nodes = [
+    proseNode("p", "Antes"),
+    proseNode("check", "Comprueba lo que te llevas Pregunta Opcion a Opcion b"),
+    proseNode("h2", "Comprueba lo que te llevas", [], "check"),
+    proseNode("p", "Pregunta", [], "check"),
+    proseNode("li", "Opcion a", [], "check"),
+  ];
+
+  assert.deepEqual(await readTexts({ nodes }), ["Antes", REVIEW_QUESTIONS_NOTICE]);
+});
+
+test("the course exam is announced instead of read", async () => {
+  const nodes = [
+    proseNode("p", "Resumen"),
+    proseNode("quiz", "Examen Pregunta Opcion a"),
+    proseNode("h3", "Pregunta", [], "quiz"),
+    proseNode("li", "Opcion a", [], "quiz"),
+  ];
+
+  assert.deepEqual(await readTexts({ nodes }), ["Resumen", COURSE_EXAM_NOTICE]);
+});
+
