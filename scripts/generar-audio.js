@@ -9,9 +9,11 @@ const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 const { textFingerprint, staleLessons, renderDataFile, readDataFile } = require("./audio-grabado.js");
 
-const ROOT = process.cwd();
-const DATA_FILE = path.join(ROOT, "tutorials", "audios.js");
-const COURSES_FILE = path.join(ROOT, "tutorials", "courses.js");
+const TUTORIALS_DIRECTORY = path.join(process.cwd(), "tutorials");
+const DATA_FILE = path.join(TUTORIALS_DIRECTORY, "audios.js");
+const COURSES_FILE = path.join(TUTORIALS_DIRECTORY, "courses.js");
+const FLAGS = Object.freeze({ course: "--curso", output: "--salida", release: "--release", force: "--forzar", stale: "--desfasados" });
+const ERROR_TAIL_CHARACTERS = 800;
 const RELEASES_URL = "https://github.com/dGran/MentorAI/releases/download";
 const VOICE = { id: "es_ES-sharvard-medium:F", model: "es_ES-sharvard-medium", speaker: "1" };
 const PIPER_VOICES_DIRECTORY = path.join(os.homedir(), ".local", "share", "agent-flow", "piper-voices");
@@ -25,10 +27,14 @@ const BYTES_PER_KILOBYTE = 1024;
 const STALE_EXIT_CODE = 1;
 const FAILURE_EXIT_CODE = 2;
 const USAGE = `Uso:
-  node scripts/generar-audio.js --curso <slug> [--salida <carpeta>] [--release <etiqueta>] [--forzar]
-  node scripts/generar-audio.js --desfasados
+  node scripts/generar-audio.js ${FLAGS.course} <slug> [${FLAGS.output} <carpeta>] [${FLAGS.release} <etiqueta>] [${FLAGS.force}]
+  node scripts/generar-audio.js ${FLAGS.stale}
 
 Necesita Playwright (global), Piper con la voz ${VOICE.model} y ffmpeg con libmp3lame.`;
+
+function lessonFile(slug) {
+  return path.join(TUTORIALS_DIRECTORY, `${slug}.html`);
+}
 
 function option(name) {
   const index = process.argv.indexOf(name);
@@ -51,11 +57,11 @@ function lessonsOfCourse(courseSlug) {
 
   if (!course) throw new Error(`no existe el curso ${courseSlug}`);
 
-  return course.modules ? course.modules.flatMap((module) => module.lessons) : course.lessons;
+  return course.modules ? course.modules.flatMap((courseModule) => courseModule.lessons) : course.lessons;
 }
 
 async function narrationOf(page, slug) {
-  await page.goto(pathToFileURL(path.join(ROOT, "tutorials", `${slug}.html`)).href);
+  await page.goto(pathToFileURL(lessonFile(slug)).href);
   await page.waitForFunction(() => window.MENTORAI_PRONUNCIATION && window.MentorAI?.TutorialAudio?.textChunks);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForFunction(() => {
@@ -67,9 +73,11 @@ async function narrationOf(page, slug) {
     return Boolean(window.MENTORAI_CHECKS) && isChecksShown && isExamShown;
   });
 
-  return page.evaluate(() =>
-    window.MentorAI.TutorialAudio.textChunks(document.querySelector("article.prose")).map(({ text, pauseAfterMs }) => ({ text, pauseAfterMs })),
-  );
+  return page.evaluate(() => {
+    const chunks = window.MentorAI.TutorialAudio.textChunks(document.querySelector("article.prose"));
+
+    return chunks.map(({ text, pauseAfterMs }) => ({ text, pauseAfterMs }));
+  });
 }
 
 async function withNarrations(slugs, onLesson) {
@@ -91,7 +99,7 @@ function run(command, args, input) {
 
   if (result.status === 0) return;
 
-  throw new Error(`${command} falló:\n${(result.stderr || result.error?.message || "").slice(-800)}`);
+  throw new Error(`${command} falló:\n${(result.stderr || result.error?.message || "").slice(-ERROR_TAIL_CHARACTERS)}`);
 }
 
 function synthesizeSentence(text, wavFile) {
@@ -118,8 +126,11 @@ function joinWithPauses(sentences, fingerprint, mp3File) {
 
 function durationSeconds(file) {
   const result = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
+  const seconds = Number(result.stdout);
 
-  return Number(Number(result.stdout).toFixed(1));
+  if (result.status !== 0 || !(seconds > 0)) throw new Error(`ffprobe no pudo medir ${file}:\n${result.stderr ?? ""}`);
+
+  return Number(seconds.toFixed(1));
 }
 
 function recordLesson(chunks, mp3File) {
@@ -140,10 +151,34 @@ function recordLesson(chunks, mp3File) {
   }
 }
 
+function recordAndMeasure(chunks, mp3File) {
+  const startedAt = performance.now();
+
+  recordLesson(chunks, mp3File);
+
+  return {
+    synthesisSeconds: (performance.now() - startedAt) / MILLISECONDS_PER_SECOND,
+    seconds: durationSeconds(mp3File),
+    bytes: fs.statSync(mp3File).size,
+  };
+}
+
+function lessonReport(slug, sentenceCount, { seconds, bytes, synthesisSeconds }) {
+  const kilobytes = Math.round(bytes / BYTES_PER_KILOBYTE);
+
+  return `${slug}: ${sentenceCount} frases, ${seconds} s de audio, ${kilobytes} KB, generado en ${synthesisSeconds.toFixed(1)} s`;
+}
+
+function addMeasure(totals, measure) {
+  for (const key of Object.keys(totals)) {
+    totals[key] += measure[key];
+  }
+}
+
 async function generateCourse(courseSlug) {
-  const outputDirectory = path.join(option("--salida") ?? DEFAULT_OUTPUT_DIRECTORY, courseSlug);
-  const release = option("--release") ?? `audio-${courseSlug}`;
-  const isForced = process.argv.includes("--forzar");
+  const outputDirectory = path.join(option(FLAGS.output) ?? DEFAULT_OUTPUT_DIRECTORY, courseSlug);
+  const release = option(FLAGS.release) ?? `audio-${courseSlug}`;
+  const isForced = process.argv.includes(FLAGS.force);
   const data = readDataFile(DATA_FILE);
   const totals = { seconds: 0, bytes: 0, synthesisSeconds: 0 };
 
@@ -159,18 +194,13 @@ async function generateCourse(courseSlug) {
       return;
     }
 
-    const startedAt = performance.now();
-
-    recordLesson(chunks, mp3File);
-
-    const synthesisSeconds = (performance.now() - startedAt) / MILLISECONDS_PER_SECOND;
-    const seconds = durationSeconds(mp3File);
-    const bytes = fs.statSync(mp3File).size;
+    const measure = recordAndMeasure(chunks, mp3File);
+    const { seconds, bytes } = measure;
 
     data.lessons[slug] = { url: `${RELEASES_URL}/${release}/${slug}.mp3`, voice: VOICE.id, textSha256: fingerprint, seconds, bytes };
     fs.writeFileSync(DATA_FILE, renderDataFile(data));
-    Object.assign(totals, { seconds: totals.seconds + seconds, bytes: totals.bytes + bytes, synthesisSeconds: totals.synthesisSeconds + synthesisSeconds });
-    console.log(`${slug}: ${chunks.length} frases, ${seconds} s de audio, ${Math.round(bytes / BYTES_PER_KILOBYTE)} KB, generado en ${synthesisSeconds.toFixed(1)} s`);
+    addMeasure(totals, measure);
+    console.log(lessonReport(slug, chunks.length, measure));
   });
 
   printTotals(totals, outputDirectory, release);
@@ -181,8 +211,11 @@ function printTotals({ seconds, bytes, synthesisSeconds }, outputDirectory, rele
 
   const minutes = seconds / SECONDS_PER_MINUTE;
 
-  console.log(`Total: ${minutes.toFixed(1)} min de audio, ${(bytes / BYTES_PER_KILOBYTE / BYTES_PER_KILOBYTE).toFixed(1)} MB, ` +
-    `${Math.round(bytes / BYTES_PER_KILOBYTE / minutes)} KB/min, ${(synthesisSeconds / minutes).toFixed(1)} s de generación por minuto`);
+  const kilobytes = bytes / BYTES_PER_KILOBYTE;
+  const megabytes = kilobytes / BYTES_PER_KILOBYTE;
+
+  console.log(`Total: ${minutes.toFixed(1)} min de audio, ${megabytes.toFixed(1)} MB, ${Math.round(kilobytes / minutes)} KB/min, ` +
+    `${(synthesisSeconds / minutes).toFixed(1)} s de generación por minuto`);
   console.log(`Ficheros en ${outputDirectory}; súbelos a la Release ${release}.`);
 }
 
@@ -190,7 +223,9 @@ async function listStale() {
   const recordings = readDataFile(DATA_FILE).lessons;
   const fingerprints = {};
 
-  await withNarrations(Object.keys(recordings).filter((slug) => fs.existsSync(path.join(ROOT, "tutorials", `${slug}.html`))), async (slug, chunks) => {
+  const lessonsStillPublished = Object.keys(recordings).filter((slug) => fs.existsSync(lessonFile(slug)));
+
+  await withNarrations(lessonsStillPublished, async (slug, chunks) => {
     fingerprints[slug] = textFingerprint(chunks, recordings[slug].voice);
   });
 
@@ -206,9 +241,9 @@ async function listStale() {
 }
 
 async function main() {
-  if (process.argv.includes("--desfasados")) return listStale();
+  if (process.argv.includes(FLAGS.stale)) return listStale();
 
-  const courseSlug = option("--curso");
+  const courseSlug = option(FLAGS.course);
 
   if (!courseSlug) {
     console.log(USAGE);

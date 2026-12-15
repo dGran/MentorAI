@@ -3,6 +3,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { FakeAudio } = require("./narrador-audio-fixture.js");
 
 const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modules");
 const PANEL_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "audio-panel.js"), "utf8");
@@ -23,41 +24,6 @@ const SEEK_RATIO = 0.6;
 const CHROME_DEAF_AFTER_CANCEL_MS = 150;
 
 const LESSON_SLUG = "gk-leccion";
-
-class FakeAudio {
-  constructor() {
-    this.listeners = {};
-    this.src = "";
-    this.currentTime = 0;
-    this.duration = NaN;
-    this.paused = true;
-    this.isPlayRejected = false;
-  }
-
-  addEventListener(type, listener) {
-    (this.listeners[type] ??= []).push(listener);
-  }
-
-  emit(type) {
-    (this.listeners[type] ?? []).forEach((listener) => listener({ type }));
-  }
-
-  play() {
-    this.paused = false;
-
-    return this.isPlayRejected ? Promise.reject(Object.assign(new Error("not allowed"), { name: "NotAllowedError" })) : Promise.resolve();
-  }
-
-  pause() {
-    this.paused = true;
-  }
-
-  removeAttribute(name) {
-    if (name === "src") this.src = "";
-  }
-
-  load() {}
-}
 
 const NODE_SELECTOR_TOKENS = {
   h2: ["h2"],
