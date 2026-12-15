@@ -3,10 +3,11 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { FakeAudio } = require("./narrador-audio-fixture.js");
+const { FakeAudio, injectMissingModules } = require("./narrador-audio-fixture.js");
 
 const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modules");
 const PANEL_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "audio-panel.js"), "utf8");
+const NARRATION_TEXT_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "narration-text.js"), "utf8");
 const PRONUNCIATION_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "pronunciation.js"), "utf8");
 const MODULE_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "tutorial-audio.js"), "utf8");
 const RECORDED_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "recorded-audio.js"), "utf8");
@@ -207,7 +208,7 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false, recordings, isOnline = true, isRecordedModuleMissing = false } = {}) {
+function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false, recordings, isOnline = true, isRecordedModuleMissing = false, isSavedWithOlderHtml = false } = {}) {
   const clock = createClock();
   const body = new FakeElement("body");
   const spoken = [];
@@ -217,6 +218,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   const audios = [];
   const audioBehaviour = { isPlayRejected: false };
   const loadDataCalls = [];
+  const loadModulesCalls = [];
   const documentListeners = {};
   const windowListeners = {};
   const heroElements = {
@@ -270,6 +272,12 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     },
     MentorAI: {
       currentTutorialSlug: () => LESSON_SLUG,
+      loadModules: (names) => {
+        loadModulesCalls.push(Array.from(names));
+        injectMissingModules(sandbox, names, { "audio-panel": PANEL_SOURCE, "narration-text": NARRATION_TEXT_SOURCE });
+
+        return Promise.resolve();
+      },
       loadData: (names) => {
         loadDataCalls.push(Array.from(names));
 
@@ -293,7 +301,11 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   if (recordings && !isLoadFailing) sandbox.MENTORAI_RECORDED_AUDIO = recordings;
 
   vm.createContext(sandbox);
-  vm.runInContext(PANEL_SOURCE, sandbox);
+
+  if (!isSavedWithOlderHtml) {
+    vm.runInContext(PANEL_SOURCE, sandbox);
+    vm.runInContext(NARRATION_TEXT_SOURCE, sandbox);
+  }
 
   if (!isPronunciationModuleMissing) vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
 
@@ -316,6 +328,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     rejectPlay: () => (audioBehaviour.isPlayRejected = true),
     synthesisCalls,
     loadDataCalls,
+    loadModulesCalls,
     findPanel,
     narrationText: () => Array.from(sandbox.MentorAI.TutorialAudio.textChunks(prose), (chunk) => ({ ...chunk })),
     start: async () => {

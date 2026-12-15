@@ -4,7 +4,7 @@
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
   const RECORDINGS_DATA = "audios";
-  const START_TIMEOUT_MS = 8000;
+  const WAIT_TIMEOUT_MS = 8000;
   const INTERRUPTED_BY_THE_READER = "AbortError";
 
   function ignoreMissingRecordings() {}
@@ -22,14 +22,21 @@
   function play(recording, { panel, onEnd, onFail }) {
     const audio = new window.Audio();
     let isSettled = false;
-    let hasStarted = false;
-    let startTimer = null;
+    let isPlaying = false;
+    let isHeldPaused = false;
+    let waitTimer = null;
+    let pendingSeekRatio = null;
 
     const playedRatio = () => (Number.isFinite(audio.duration) && audio.duration > 0 ? audio.currentTime / audio.duration : 0);
 
+    const clearWaitTimer = () => {
+      window.clearTimeout(waitTimer);
+      waitTimer = null;
+    };
+
     const release = () => {
       isSettled = true;
-      window.clearTimeout(startTimer);
+      clearWaitTimer();
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
@@ -41,13 +48,21 @@
       const ratio = playedRatio();
 
       release();
-      onFail(ratio);
+      onFail(ratio, isHeldPaused);
     };
 
-    const failIfNotStarted = () => {
-      if (hasStarted || audio.paused) return;
+    const failIfStillWaiting = () => {
+      waitTimer = null;
+
+      if (isPlaying || audio.paused) return;
 
       fail();
+    };
+
+    const armWaitTimer = () => {
+      if (waitTimer !== null) return;
+
+      waitTimer = window.setTimeout(failIfStillWaiting, WAIT_TIMEOUT_MS);
     };
 
     const failUnlessInterrupted = (error) => {
@@ -56,17 +71,40 @@
       fail();
     };
 
-    const startPlaying = () => {
-      window.clearTimeout(startTimer);
+    const showHeldPaused = (isPausedNow) => {
+      if (isSettled) return;
 
-      if (!hasStarted) startTimer = window.setTimeout(failIfNotStarted, START_TIMEOUT_MS);
+      isHeldPaused = isPausedNow;
+      panel.showPaused(isPausedNow);
+    };
+
+    const startPlaying = () => {
+      if (!isPlaying) armWaitTimer();
 
       audio.play().catch(failUnlessInterrupted);
     };
 
+    const applyPendingSeek = () => {
+      if (pendingSeekRatio === null || !Number.isFinite(audio.duration)) return;
+
+      audio.currentTime = pendingSeekRatio * audio.duration;
+      pendingSeekRatio = null;
+    };
+
     audio.addEventListener("playing", () => {
-      hasStarted = true;
+      isPlaying = true;
+      clearWaitTimer();
     });
+    audio.addEventListener("waiting", () => {
+      isPlaying = false;
+      armWaitTimer();
+    });
+    audio.addEventListener("pause", () => {
+      isPlaying = false;
+      showHeldPaused(true);
+    });
+    audio.addEventListener("play", () => showHeldPaused(false));
+    audio.addEventListener("loadedmetadata", applyPendingSeek);
     audio.addEventListener("timeupdate", () => panel.showProgress(playedRatio()));
     audio.addEventListener("error", fail);
     audio.addEventListener("ended", () => {
@@ -82,22 +120,22 @@
 
     const resume = () => {
       startPlaying();
-      panel.showPaused(false);
+      showHeldPaused(false);
     };
 
     return {
       toggle() {
         if (!audio.paused) {
           audio.pause();
-          panel.showPaused(true);
+          showHeldPaused(true);
           return;
         }
 
         resume();
       },
       seek(ratio) {
-        if (Number.isFinite(audio.duration)) audio.currentTime = ratio * audio.duration;
-
+        pendingSeekRatio = ratio;
+        applyPendingSeek();
         resume();
       },
       stop: release,

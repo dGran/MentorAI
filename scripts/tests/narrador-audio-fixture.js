@@ -1,5 +1,7 @@
 "use strict";
 
+const vm = require("node:vm");
+
 class FakeAudio {
   constructor() {
     this.listeners = {};
@@ -35,4 +37,12 @@ class FakeAudio {
   load() {}
 }
 
-module.exports = { FakeAudio };
+const GLOBALS_BY_MODULE = Object.freeze({ "audio-panel": "AudioPanel", "narration-text": "NarrationText" });
+
+function injectMissingModules(sandbox, names, sourcesByModule) {
+  names
+    .filter((name) => sourcesByModule[name] && !sandbox.MentorAI[GLOBALS_BY_MODULE[name]])
+    .forEach((name) => vm.runInContext(sourcesByModule[name], sandbox));
+}
+
+module.exports = { FakeAudio, injectMissingModules };

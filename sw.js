@@ -69,6 +69,7 @@ var SHELL_PATHS = [
   "assets/js/modules/syntax.js",
   "assets/js/modules/audio-panel.js",
   "assets/js/modules/pronunciation.js",
+  "assets/js/modules/narration-text.js",
   "assets/js/modules/recorded-audio.js",
   "assets/js/modules/tutorial-audio.js",
   "assets/js/modules/tutorial-nav.js",

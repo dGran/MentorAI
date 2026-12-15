@@ -239,3 +239,88 @@ test("when the recording fails in a lesson with nothing to read, the bar closes 
   assert.equal(reader.findPanel(), null);
   assert.equal(reader.button.classList.contains("is-playing"), false);
 });
+
+test("when the recording fails while the page is hidden, the system voice queues the rest at once", async () => {
+  const reader = lessonWithRecording();
+  const recording = await startPlaying(reader);
+
+  reader.goToBackground();
+  recording.emit("error");
+
+  assert.deepEqual(reader.spoken.map((utterance) => utterance.text), ["Titulo uno", "Entradilla", "Parrafo aa", "Parrafo bb", "Parrafo cc", "Parrafo dd"]);
+});
+
+test("a recording that fails while paused hands over to the system voice, still paused", async () => {
+  const reader = lessonWithRecording();
+  const recording = await startPlaying(reader);
+
+  recording.currentTime = RECORDING_SECONDS * 0.7;
+  await reader.clickInPanel(".audio-bar__toggle");
+  recording.emit("error");
+  reader.clock.advance(FAR_FUTURE_MS);
+
+  assert.equal(reader.spoken.length, 0);
+  assert.equal(status(reader), "Pausado");
+
+  await reader.clickInPanel(".audio-bar__toggle");
+  reader.clock.advance(FAR_FUTURE_MS);
+
+  assert.equal(reader.spoken[0].text, "Parrafo cc");
+});
+
+test("a recording that stalls half way hands over to the system voice", async () => {
+  const reader = lessonWithRecording();
+  const recording = await startPlaying(reader);
+
+  recording.currentTime = RECORDING_SECONDS * 0.7;
+  recording.emit("waiting");
+  reader.clock.advance(FAR_FUTURE_MS);
+
+  assert.equal(recording.src, "");
+  assert.equal(reader.spoken.at(-1).text, "Parrafo cc");
+});
+
+test("a short wait that recovers keeps the recording", async () => {
+  const reader = lessonWithRecording();
+  const recording = await startPlaying(reader);
+
+  recording.emit("waiting");
+  reader.clock.advance(1000);
+  recording.emit("playing");
+  reader.clock.advance(FAR_FUTURE_MS);
+
+  assert.equal(reader.spoken.length, 0);
+  assert.equal(recording.src, RECORDING_URL);
+});
+
+test("a seek before the recording knows its length is applied once it does", async () => {
+  const reader = lessonWithRecording();
+
+  await reader.start();
+
+  const recording = reader.audios[0];
+  const track = reader.findPanel().querySelector(".audio-bar__track");
+  track.rect = { left: TRACK_LEFT, width: TRACK_WIDTH };
+
+  await reader.clickInPanel(".audio-bar__track", { clientX: TRACK_LEFT + SEEK_RATIO * TRACK_WIDTH });
+  recording.duration = RECORDING_SECONDS;
+  recording.emit("loadedmetadata");
+
+  assert.equal(recording.currentTime, RECORDING_SECONDS * SEEK_RATIO);
+});
+
+test("pausing and resuming from outside the bar, like the lock screen, shows on the bar", async () => {
+  const reader = lessonWithRecording();
+  const recording = await startPlaying(reader);
+
+  recording.paused = true;
+  recording.emit("pause");
+
+  assert.equal(status(reader), "Pausado");
+
+  recording.paused = false;
+  recording.emit("play");
+
+  assert.equal(status(reader), "Escuchando");
+});
+

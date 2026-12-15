@@ -3,63 +3,15 @@
 
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
-  const HEADING_PAUSE_MS = 700;
-  const BLOCK_PAUSE_MS = 350;
-  const CODE_BLOCK_ANNOUNCEMENT = "Bloque de código.";
-  const EXERCISE_NOTICES = Object.freeze({ ".check": "Preguntas de repaso.", ".quiz": "Examen del curso." });
-  const EXERCISE_SELECTOR = Object.keys(EXERCISE_NOTICES).join(", ");
-  const READABLE_SELECTOR = `h2, h3, p, li, .code-block, ${EXERCISE_SELECTOR}`;
-  const HEADING_SELECTOR = "h2, h3";
-  const CODE_BLOCK_SELECTOR = ".code-block";
-  const HIDDEN_FROM_ASSISTIVE_TECHNOLOGY = '[aria-hidden="true"]';
   const PRONUNCIATION_DATA = "pronunciacion";
+  const MODULES_OLDER_SAVED_LESSONS_LACK = Object.freeze(["audio-panel", "narration-text", "recorded-audio"]);
   const SPEECH_LANGUAGE = "es-ES";
   const SPEECH_RATE = 1;
   const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
   const ENGINE_DEAF_AFTER_CANCEL_MS = 150;
-  const READ_AS_WRITTEN = (text) => text;
-
-  function audibleText(node) {
-    const copy = node.cloneNode(true);
-
-    copy.querySelectorAll(HIDDEN_FROM_ASSISTIVE_TECHNOLOGY).forEach((hidden) => hidden.remove());
-
-    return copy.textContent.replace(/\s+/g, " ").trim();
-  }
-
-  function chunkOf(node, pauseAfterMs) {
-    return { text: audibleText(node), pauseAfterMs };
-  }
-
-  function isReadable(node) {
-    return node.matches(EXERCISE_SELECTOR) || !node.closest(EXERCISE_SELECTOR);
-  }
-
-  function exerciseNotice(node) {
-    return Object.entries(EXERCISE_NOTICES).find(([selector]) => node.matches(selector))?.[1];
-  }
-
-  function bodyChunk(node) {
-    const notice = exerciseNotice(node);
-
-    if (notice) return { text: notice, pauseAfterMs: BLOCK_PAUSE_MS };
-
-    if (node.matches(CODE_BLOCK_SELECTOR)) return { text: CODE_BLOCK_ANNOUNCEMENT, pauseAfterMs: BLOCK_PAUSE_MS, isCodeNotice: true };
-
-    return chunkOf(node, node.matches(HEADING_SELECTOR) ? HEADING_PAUSE_MS : BLOCK_PAUSE_MS);
-  }
 
   function speechChunks(prose) {
-    const title = document.querySelector(".tutorial-hero__title");
-    const lead = document.querySelector(".tutorial-hero__lead");
-    const hero = [title && chunkOf(title, HEADING_PAUSE_MS), lead && chunkOf(lead, BLOCK_PAUSE_MS)].filter(Boolean);
-    const body = Array.from(prose.querySelectorAll(READABLE_SELECTOR)).filter(isReadable).map(bodyChunk);
-    const pronounce = MentorAI.Pronunciation?.pronouncer(window.MENTORAI_PRONUNCIATION) ?? READ_AS_WRITTEN;
-
-    return [...hero, ...body]
-      .filter((chunk) => chunk.text.length > 0)
-      .filter((chunk, index, all) => !(chunk.isCodeNotice && all[index - 1]?.isCodeNotice))
-      .map((chunk) => ({ ...chunk, text: pronounce(chunk.text) }));
+    return MentorAI.NarrationText.chunks(prose);
   }
 
   function readWithoutPronunciation() {}
@@ -101,14 +53,24 @@
     let playToken = 0;
     let engineListensAt = 0;
 
+    const icon = (name) => MentorAI.AudioPanel?.icons[name] ?? "";
+
     const setIdle = () => {
       button.classList.remove("is-playing");
-      button.innerHTML = `${MentorAI.AudioPanel.icons.play}<span>Escuchar</span>`;
+      button.innerHTML = `${icon("play")}<span>Escuchar</span>`;
     };
 
     const setPlaying = () => {
       button.classList.add("is-playing");
-      button.innerHTML = `${MentorAI.AudioPanel.icons.stop}<span>Detener</span>`;
+      button.innerHTML = `${icon("stop")}<span>Detener</span>`;
+    };
+
+    const loadMissingModules = () => MentorAI.loadModules?.(MODULES_OLDER_SAVED_LESSONS_LACK) ?? Promise.resolve();
+
+    const hasEveryModule = () => Boolean(MentorAI.AudioPanel && MentorAI.NarrationText);
+
+    const hideNarrator = () => {
+      button.hidden = true;
     };
 
     const renderPercent = () => {
@@ -286,16 +248,29 @@
       speakChunk(startIndex, token);
     };
 
+    const indexAtRatio = (ratio) => {
+      const targetChar = Math.max(0, Math.min(1, ratio)) * totalChars;
+
+      return Math.max(0, offsets.findLastIndex((offset) => offset <= targetChar));
+    };
+
     const seekToRatio = (ratio) => {
       if (chunks.length === 0) return;
 
-      const targetChar = Math.max(0, Math.min(1, ratio)) * totalChars;
-      const index = offsets.findLastIndex((offset) => offset <= targetChar);
-
-      speakFrom(Math.max(0, index));
+      speakFrom(indexAtRatio(ratio));
     };
 
-    const readAloud = (startRatio) => {
+    const waitPausedAt = (index) => {
+      playToken += 1;
+      isPaused = true;
+      pendingIndex = index;
+      completedChars = offsets[index];
+      currentChars = 0;
+      renderPercent();
+      renderToggle();
+    };
+
+    const readAloud = (startRatio, shouldStartPaused = false) => {
       chunks = speechChunks(prose);
 
       if (chunks.length === 0) return;
@@ -314,18 +289,29 @@
         onSeek: seekToRatio,
       });
 
-      seekToRatio(startRatio);
       setPlaying();
+
+      if (shouldStartPaused) {
+        waitPausedAt(indexAtRatio(startRatio));
+        return;
+      }
+
+      seekToRatio(startRatio);
       renderToggle();
     };
 
-    const fallBackToSystemVoice = (ratio) => {
+    const fallBackToSystemVoice = (ratio, wasPaused) => {
       recordedPlayer = null;
       panel.remove();
       panel = null;
-      readAloud(ratio);
+      readAloud(ratio, wasPaused);
 
-      if (!panel) stop();
+      if (!panel) {
+        stop();
+        return;
+      }
+
+      if (document.hidden) queueRemainingInBackground();
     };
 
     const playRecording = (recording) => {
@@ -344,6 +330,11 @@
     };
 
     const play = () => {
+      if (!hasEveryModule()) {
+        loadMissingModules().then(() => hasEveryModule() && play(), hideNarrator);
+        return;
+      }
+
       const recording = MentorAI.RecordedAudio?.recordingFor(MentorAI.currentTutorialSlug?.());
 
       if (recording) {
@@ -355,6 +346,11 @@
     };
 
     setIdle();
+    loadMissingModules().then(() => {
+      MentorAI.RecordedAudio?.prepare();
+
+      if (!panel) setIdle();
+    }, hideNarrator);
     MentorAI.loadData?.([PRONUNCIATION_DATA]).catch(readWithoutPronunciation);
     MentorAI.RecordedAudio?.prepare();
 
@@ -376,7 +372,7 @@
   }
 
   MentorAI.TutorialAudio = {
-    isSupported: () => "speechSynthesis" in window && Boolean(MentorAI.AudioPanel),
+    isSupported: () => "speechSynthesis" in window,
     build: buildAudioButton,
     textChunks: speechChunks,
   };
