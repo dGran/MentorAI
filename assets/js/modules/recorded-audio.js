@@ -64,7 +64,9 @@
       audio.play().catch(failUnlessInterrupted);
     };
 
-    audio.addEventListener("playing", () => (hasStarted = true));
+    audio.addEventListener("playing", () => {
+      hasStarted = true;
+    });
     audio.addEventListener("timeupdate", () => panel.showProgress(playedRatio()));
     audio.addEventListener("error", fail);
     audio.addEventListener("ended", () => {

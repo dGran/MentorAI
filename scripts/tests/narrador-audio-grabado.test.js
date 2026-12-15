@@ -229,3 +229,13 @@ test("listening again after a recording that fell back to the system voice tries
   assert.equal(reader.audios.length, 2);
   assert.equal(reader.audios[1].src, RECORDING_URL);
 });
+
+test("when the recording fails in a lesson with nothing to read, the bar closes instead of hanging", async () => {
+  const reader = createReader({ nodes: [], recordings: RECORDINGS });
+
+  await reader.start();
+  reader.audios[0].emit("error");
+
+  assert.equal(reader.findPanel(), null);
+  assert.equal(reader.button.classList.contains("is-playing"), false);
+});

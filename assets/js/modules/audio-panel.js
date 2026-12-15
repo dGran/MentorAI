@@ -3,6 +3,7 @@
 
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
+  const PERCENT_SCALE = 100;
   const ICON_ATTRIBUTES =
     'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = Object.freeze({
@@ -46,16 +47,16 @@
     toggleButton.addEventListener("click", onToggle);
     closeButton.addEventListener("click", onClose);
     trackButton.addEventListener("click", (event) => {
-      const rect = trackButton.getBoundingClientRect();
+      const trackBounds = trackButton.getBoundingClientRect();
 
-      if (rect.width === 0) return;
+      if (trackBounds.width === 0) return;
 
-      onSeek((event.clientX - rect.left) / rect.width);
+      onSeek((event.clientX - trackBounds.left) / trackBounds.width);
     });
 
     return {
       showProgress(ratio) {
-        const percent = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+        const percent = Math.round(Math.max(0, Math.min(1, ratio)) * PERCENT_SCALE);
 
         barFill.style.width = `${percent}%`;
         percentLabel.textContent = `${percent}%`;

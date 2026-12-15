@@ -114,7 +114,7 @@
     const renderPercent = () => {
       if (!panel) return;
 
-      panel.showProgress(totalChars ? Math.min(1, (completedChars + currentChars) / totalChars) : 0);
+      panel.showProgress(totalChars ? (completedChars + currentChars) / totalChars : 0);
     };
 
     const renderToggle = () => {
@@ -319,6 +319,15 @@
       renderToggle();
     };
 
+    const fallBackToSystemVoice = (ratio) => {
+      recordedPlayer = null;
+      panel.remove();
+      panel = null;
+      readAloud(ratio);
+
+      if (!panel) stop();
+    };
+
     const playRecording = (recording) => {
       panel = MentorAI.AudioPanel.create({
         onToggle: () => recordedPlayer.toggle(),
@@ -328,11 +337,7 @@
       recordedPlayer = MentorAI.RecordedAudio.play(recording, {
         panel,
         onEnd: stop,
-        onFail: (ratio) => {
-          recordedPlayer = null;
-          panel.remove();
-          readAloud(ratio);
-        },
+        onFail: fallBackToSystemVoice,
       });
       panel.showPaused(false);
       setPlaying();
