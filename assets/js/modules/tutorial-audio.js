@@ -3,15 +3,6 @@
 
   const MentorAI = (window.MentorAI = window.MentorAI || {});
 
-  const PLAY_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
-  const STOP_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-  const PAUSE_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/></svg>';
-  const CLOSE_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-
   const HEADING_PAUSE_MS = 700;
   const BLOCK_PAUSE_MS = 350;
   const CODE_BLOCK_ANNOUNCEMENT = "Bloque de código.";
@@ -76,54 +67,6 @@
     return utterance;
   }
 
-  function createPanel({ onToggle, onClose, onSeek }) {
-    const panel = document.createElement("div");
-    panel.className = "audio-bar";
-
-    const toggleButton = document.createElement("button");
-    toggleButton.type = "button";
-    toggleButton.className = "audio-bar__toggle";
-
-    const meta = document.createElement("div");
-    meta.className = "audio-bar__meta";
-    meta.innerHTML = `
-      <div class="audio-bar__label">
-        <span class="audio-bar__status">Escuchando</span>
-        <span class="audio-bar__percent">0%</span>
-      </div>
-      <button type="button" class="audio-bar__track" aria-label="Avanzar o retroceder"><span></span></button>`;
-
-    const closeButton = document.createElement("button");
-    closeButton.type = "button";
-    closeButton.className = "audio-bar__close";
-    closeButton.setAttribute("aria-label", "Cerrar");
-    closeButton.innerHTML = CLOSE_SVG;
-
-    panel.append(toggleButton, meta, closeButton);
-    document.body.appendChild(panel);
-
-    const trackButton = meta.querySelector(".audio-bar__track");
-
-    toggleButton.addEventListener("click", onToggle);
-    closeButton.addEventListener("click", onClose);
-    trackButton.addEventListener("click", (event) => {
-      const rect = trackButton.getBoundingClientRect();
-
-      if (rect.width === 0) return;
-
-      onSeek((event.clientX - rect.left) / rect.width);
-    });
-
-    return {
-      el: panel,
-      toggleButton,
-      trackButton,
-      barFill: trackButton.querySelector("span"),
-      statusLabel: meta.querySelector(".audio-bar__status"),
-      percentLabel: meta.querySelector(".audio-bar__percent"),
-    };
-  }
-
   function buildAudioButton(prose) {
     const button = document.createElement("button");
     button.type = "button";
@@ -145,33 +88,24 @@
 
     const setIdle = () => {
       button.classList.remove("is-playing");
-      button.innerHTML = `${PLAY_SVG}<span>Escuchar</span>`;
+      button.innerHTML = `${MentorAI.AudioPanel.icons.play}<span>Escuchar</span>`;
     };
 
     const setPlaying = () => {
       button.classList.add("is-playing");
-      button.innerHTML = `${STOP_SVG}<span>Detener</span>`;
+      button.innerHTML = `${MentorAI.AudioPanel.icons.stop}<span>Detener</span>`;
     };
 
     const renderPercent = () => {
       if (!panel) return;
 
-      const ratio = totalChars
-        ? Math.min(1, (completedChars + currentChars) / totalChars)
-        : 0;
-      const percent = Math.round(ratio * 100);
-
-      panel.barFill.style.width = `${percent}%`;
-      panel.percentLabel.textContent = `${percent}%`;
+      panel.showProgress(totalChars ? Math.min(1, (completedChars + currentChars) / totalChars) : 0);
     };
 
     const renderToggle = () => {
       if (!panel) return;
 
-      panel.toggleButton.innerHTML = isPaused
-        ? `${PLAY_SVG}<span>Reanudar</span>`
-        : `${PAUSE_SVG}<span>Pausa</span>`;
-      panel.statusLabel.textContent = isPaused ? "Pausado" : "Escuchando";
+      panel.showPaused(isPaused);
     };
 
     const engineDeafForMs = () => engineListensAt - window.performance.now();
@@ -196,7 +130,7 @@
       isQueuedInBackground = false;
       setIdle();
 
-      panel?.el.remove();
+      panel?.remove();
       panel = null;
     };
 
@@ -357,7 +291,7 @@
         totalChars += text.length;
       }
 
-      panel = createPanel({
+      panel = MentorAI.AudioPanel.create({
         onToggle: togglePause,
         onClose: stop,
         onSeek: seekToRatio,
@@ -389,7 +323,7 @@
   }
 
   MentorAI.TutorialAudio = {
-    isSupported: () => "speechSynthesis" in window,
+    isSupported: () => "speechSynthesis" in window && Boolean(MentorAI.AudioPanel),
     build: buildAudioButton,
   };
 })();

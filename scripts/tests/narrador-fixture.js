@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modules");
+const PANEL_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "audio-panel.js"), "utf8");
 const PRONUNCIATION_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "pronunciation.js"), "utf8");
 const MODULE_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "tutorial-audio.js"), "utf8");
 
@@ -265,6 +266,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   if (dictionary && !isLoadFailing) sandbox.MENTORAI_PRONUNCIATION = dictionary;
 
   vm.createContext(sandbox);
+  vm.runInContext(PANEL_SOURCE, sandbox);
 
   if (!isPronunciationModuleMissing) vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
 
