@@ -10,28 +10,29 @@ Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 **470 tutoriales · 44 cursos · 9 rutas · 957 preguntas de examen · 1187 checks ·
 133 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v119**.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v120**.
 
 **El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3),
-MEN-102 (datos raros de `localStorage` en el inicio, P3), **MEN-107** (al saltar con la barra en Chrome se
-pierde la frase destino; `speak()` justo tras `cancel()` falla con `canceled`, con 150 ms de espera no, P2),
+MEN-102 (datos raros de `localStorage` en el inicio, P3),
 **MEN-106** (piloto de audio pregenerado con voces locales en el curso de Gherkin, alojado en Releases; para en
 la elección de voz entre Piper «Sharvard F» y Qwen3 «Anuncio cercana», P2) y **MEN-104** (piloto de una lección
 en vídeo, `gk-behat-primeros-pasos`: el vídeo enseña la lección **entera** de otra forma, no la resume; alojado
 en Releases, P3). Si el volumen de audio o vídeo crece, se replantea el alojamiento. La voz «Marta» es una voz
 clonada de una persona real: fuera hasta que conste su consentimiento.
 
-**Narrador de lecciones (2026-12-15, MEN-103, v119).** «Escuchar» lee con `speechSynthesis` frase a frase:
+**Narrador de lecciones (2026-12-15, MEN-103 y MEN-107, v120).** «Escuchar» lee con `speechSynthesis` frase a frase:
 título y entradilla, luego `h2`, `h3`, `p`, `li` de `.prose`; 700 ms tras un título, 350 ms entre bloques; un
 bloque de código se anuncia («Bloque de código.», uno por racha) y no se lee; lo `aria-hidden` (el «#» de los
 anclajes) no se lee. Antes de hablar, el texto pasa por `tutorials/pronunciacion.js`
-(`window.MENTORAI_PRONUNCIATION`, cargado bajo demanda por `loadData`): palabra completa, con mayúsculas, una
+(`window.MENTORAI_PRONUNCIATION`, cargado bajo demanda por `loadData`) con el módulo `pronunciation.js`
+(`MentorAI.Pronunciation`, antes de `tutorial-audio.js` en cada lección): palabra completa, con mayúsculas, una
 pasada, gana la más larga, sin lookbehind (Safari < 16.4). No toca una palabra pegada a `.`, `:`, `/`, `-`, `$`
 o `>` (identificadores como `cache:clear`), salvo las entradas que empiezan por punto, que son extensiones y se
 dicen tras cualquier nombre de fichero (`cupones.feature` → «cupones punto fícher»). Con la página oculta encola
 el resto de golpe para que el navegador no lo corte (diseño mixto elegido por el usuario: al volver, sigue sin
-pausas hasta un salto o reinicio). `tutorial-audio.js` está en **397 líneas**: lo siguiente que lo toque empieza
-por sacar la pronunciación a un módulo propio.
+pausas hasta un salto o reinicio). Tras un `cancel()` que corta una frase sonando, el narrador espera 150 ms
+antes del siguiente `speak()` (MEN-107: saltar, cerrar y volver a escuchar, pasar a segundo plano). Si falta
+`MentorAI.Pronunciation` lee el texto tal cual. `tutorial-audio.js` está en 395 líneas.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
@@ -475,8 +476,16 @@ Cada una costó una depuración; están aquí para no repetirlas.
   se lanza.** El integrador de lecciones escribió en el working tree principal (con un
   revisor y un offline leyéndolo) en vez de en el worktree de revisión. Los scripts que
   escriben en el repo usan `process.cwd()`, y los borradores se leen por ruta absoluta.
-- **Chrome descarta un `speak()` lanzado justo después de `cancel()`** (error `canceled`, 2 de 2; con 150 ms de
-  espera termina bien). Afecta a saltar con la barra del narrador: MEN-107.
+- **Chrome deja atascado un `speak()` lanzado en los ~150 ms siguientes a un `cancel()` que corta una frase
+  sonando**: no da `start` y solo sale con `canceled` en el siguiente `cancel()` (3 de 6 saltos en v119). Tras
+  un `cancel()` en reposo no pasa, y en pausa `speaking` sigue en `true`. Resuelto en MEN-107 con la espera.
+- **Una lección guardada para viajar conserva su HTML de cuando se guardó** (`academia-content` no lleva
+  versión) y se sirve sin red con el JS del shell nuevo. Un módulo nuevo que las lecciones cargan con `<script>`
+  no estará en ese HTML: el código que lo usa lo trata como opcional (`MentorAI.X?.`), o el botón muere sin red
+  hasta volver a abrir la lección con conexión (lo cazó la review de MEN-107).
+- **El service worker y la caché HTTP de un puerto ya usado sirven el módulo viejo** aunque se desregistre el
+  SW, se borren las cachés y se pida con `cache: "reload"` (MEN-107, en 8000). El QA de un cambio de módulo va
+  en un puerto sin uso previo; se comprueba con `MentorAI.X.toString().includes(...)` qué código corre.
 - **El arnés de navegador no puede ocultar la pestaña** (`document.hidden` siempre `false`): la lectura en
   segundo plano del narrador solo se mide con el `document.hidden` falso de los tests o en un dispositivo real.
 - **Un `http.server` que sobrevive de otra sesión ocupa el puerto** y sirve otro
@@ -515,7 +524,7 @@ el resto del catálogo (SQL, OOP, Linux…) envejece a décadas, no a meses.
 | `node scripts/verificar-offline.js` | Comprueba el offline con el servidor apagado y el scroll horizontal a 320/375 px. Corre en CI |
 | `node --test 'scripts/tests/**/*.test.js'` | Tests de la lógica pura (`node:test` + `vm`, sin dependencias). Corre en CI |
 
-Al tocar `sw.js` o el shell (módulos, CSS, `quizzes.js`, `checks.js`, `manifest.js`), **subir `VERSION`** (va por `v98`). La
+Al tocar `sw.js` o el shell (módulos, CSS, `quizzes.js`, `checks.js`, `manifest.js`), **subir `VERSION`** (va por `v120`). La
 caché de contenido guardado (`academia-content`) ya no lleva versión: un
 despliegue no borra lo que el lector guardó para viajar.
 
