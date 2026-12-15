@@ -12,7 +12,7 @@
    navegadores que ya lo tienen cacheado se traigan lo nuevo.
    ============================================================ */
 
-var VERSION = "v119";
+var VERSION = "v120";
 var SHELL = "academia-shell-" + VERSION;
 var CACHE_PREFIX = "academia-";
 var CONTENT = "academia-content";
@@ -67,6 +67,7 @@ var SHELL_PATHS = [
   "assets/js/modules/search-palette-interaction.js",
   "assets/js/modules/search-palette.js",
   "assets/js/modules/syntax.js",
+  "assets/js/modules/pronunciation.js",
   "assets/js/modules/tutorial-audio.js",
   "assets/js/modules/tutorial-nav.js",
   "assets/js/modules/tutorial-feedback.js",

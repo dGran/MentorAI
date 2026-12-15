@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const MODULE_SOURCE = fs.readFileSync(path.join(__dirname, "..", "..", "assets", "js", "modules", "tutorial-audio.js"), "utf8");
+const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modules");
+const PRONUNCIATION_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "pronunciation.js"), "utf8");
+const MODULE_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "tutorial-audio.js"), "utf8");
 
 const MIN_AUDIBLE_PAUSE_MS = 250;
 const PAUSE_SEARCH_LIMIT_MS = 5000;
@@ -240,6 +242,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   if (dictionary && !isLoadFailing) sandbox.MENTORAI_PRONUNCIATION = dictionary;
 
   vm.createContext(sandbox);
+  vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
   vm.runInContext(MODULE_SOURCE, sandbox);
 
   const button = sandbox.MentorAI.TutorialAudio.build(createProse(nodes));
