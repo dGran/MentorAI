@@ -10,14 +10,28 @@ Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 **470 tutoriales · 44 cursos · 9 rutas · 957 preguntas de examen · 1187 checks ·
 133 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v118**.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v119**.
 
 **El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3),
-MEN-102 (datos raros de `localStorage` en el inicio, P3), **MEN-103** (narrador con voz natural: diccionario de
-pronunciación y pausas para todas las lecciones, y piloto de audio pregenerado del curso de Gherkin alojado en
-Releases, P2) y **MEN-104** (piloto de una lección en vídeo, `gk-behat-primeros-pasos`: el vídeo enseña la
-lección **entera** de otra forma, no la resume; alojado en Releases, P3). Si el volumen de audio o vídeo crece,
-se replantea el alojamiento.
+MEN-102 (datos raros de `localStorage` en el inicio, P3), **MEN-107** (al saltar con la barra en Chrome se
+pierde la frase destino; `speak()` justo tras `cancel()` falla con `canceled`, con 150 ms de espera no, P2),
+**MEN-106** (piloto de audio pregenerado con voces locales en el curso de Gherkin, alojado en Releases; para en
+la elección de voz entre Piper «Sharvard F» y Qwen3 «Anuncio cercana», P2) y **MEN-104** (piloto de una lección
+en vídeo, `gk-behat-primeros-pasos`: el vídeo enseña la lección **entera** de otra forma, no la resume; alojado
+en Releases, P3). Si el volumen de audio o vídeo crece, se replantea el alojamiento. La voz «Marta» es una voz
+clonada de una persona real: fuera hasta que conste su consentimiento.
+
+**Narrador de lecciones (2026-12-15, MEN-103, v119).** «Escuchar» lee con `speechSynthesis` frase a frase:
+título y entradilla, luego `h2`, `h3`, `p`, `li` de `.prose`; 700 ms tras un título, 350 ms entre bloques; un
+bloque de código se anuncia («Bloque de código.», uno por racha) y no se lee; lo `aria-hidden` (el «#» de los
+anclajes) no se lee. Antes de hablar, el texto pasa por `tutorials/pronunciacion.js`
+(`window.MENTORAI_PRONUNCIATION`, cargado bajo demanda por `loadData`): palabra completa, con mayúsculas, una
+pasada, gana la más larga, sin lookbehind (Safari < 16.4). No toca una palabra pegada a `.`, `:`, `/`, `-`, `$`
+o `>` (identificadores como `cache:clear`), salvo las entradas que empiezan por punto, que son extensiones y se
+dicen tras cualquier nombre de fichero (`cupones.feature` → «cupones punto fícher»). Con la página oculta encola
+el resto de golpe para que el navegador no lo corte (diseño mixto elegido por el usuario: al volver, sigue sin
+pausas hasta un salto o reinicio). `tutorial-audio.js` está en **397 líneas**: lo siguiente que lo toque empieza
+por sacar la pronunciación a un módulo propio.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
@@ -461,6 +475,10 @@ Cada una costó una depuración; están aquí para no repetirlas.
   se lanza.** El integrador de lecciones escribió en el working tree principal (con un
   revisor y un offline leyéndolo) en vez de en el worktree de revisión. Los scripts que
   escriben en el repo usan `process.cwd()`, y los borradores se leen por ruta absoluta.
+- **Chrome descarta un `speak()` lanzado justo después de `cancel()`** (error `canceled`, 2 de 2; con 150 ms de
+  espera termina bien). Afecta a saltar con la barra del narrador: MEN-107.
+- **El arnés de navegador no puede ocultar la pestaña** (`document.hidden` siempre `false`): la lectura en
+  segundo plano del narrador solo se mide con el `document.hidden` falso de los tests o en un dispositivo real.
 - **Un `http.server` que sobrevive de otra sesión ocupa el puerto** y sirve otro
   directorio: el QA lo midió y falló contra él (pasó en #113 con el 8001). `readlink
   /proc/<pid>/cwd` antes de medir, y un puerto propio por QA.
