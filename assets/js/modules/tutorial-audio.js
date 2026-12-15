@@ -20,37 +20,11 @@
   const CODE_BLOCK_SELECTOR = ".code-block";
   const HIDDEN_FROM_ASSISTIVE_TECHNOLOGY = '[aria-hidden="true"]';
   const PRONUNCIATION_DATA = "pronunciacion";
-  const WORD_CHARACTERS = "\\p{L}\\p{N}_";
-  const IDENTIFIER_JOINERS = ".:/\\-";
-  const IDENTIFIER_PREFIXES = "$>";
-  const FILE_EXTENSION_MARK = ".";
   const SPEECH_LANGUAGE = "es-ES";
   const SPEECH_RATE = 1;
   const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
-
-  function escapeForRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
-  function pronouncer(dictionary) {
-    const terms = Object.keys(dictionary ?? {}).sort((first, second) => second.length - first.length);
-
-    if (terms.length === 0) return (text) => text;
-
-    const start = `(^|[^${WORD_CHARACTERS}${IDENTIFIER_JOINERS}${IDENTIFIER_PREFIXES}])`;
-    const end = `(?![${WORD_CHARACTERS}]|[${IDENTIFIER_JOINERS}][${WORD_CHARACTERS}])`;
-    const extensions = terms.filter((term) => term.startsWith(FILE_EXTENSION_MARK));
-    const anyTerm = `${start}(${terms.map(escapeForRegExp).join("|")})${end}`;
-    const extensionEnd = `(?![${WORD_CHARACTERS}])`;
-    const extensionAfterFileName = `([${WORD_CHARACTERS}])(${extensions.map(escapeForRegExp).join("|")})${extensionEnd}`;
-    const alternatives = extensions.length === 0 ? [anyTerm] : [anyTerm, extensionAfterFileName];
-    const pattern = new RegExp(alternatives.join("|"), "gu");
-
-    return (text) =>
-      text.replace(pattern, (match, before, term, fileName, extension) =>
-        term === undefined ? `${fileName} ${dictionary[extension]}` : before + dictionary[term],
-      );
-  }
+  const ENGINE_DEAF_AFTER_CANCEL_MS = 150;
+  const READ_AS_WRITTEN = (text) => text;
 
   function audibleText(node) {
     const copy = node.cloneNode(true);
@@ -75,7 +49,7 @@
     const lead = document.querySelector(".tutorial-hero__lead");
     const hero = [title && chunkOf(title, HEADING_PAUSE_MS), lead && chunkOf(lead, BLOCK_PAUSE_MS)].filter(Boolean);
     const body = Array.from(prose.querySelectorAll(READABLE_SELECTOR)).map(bodyChunk);
-    const pronounce = pronouncer(window.MENTORAI_PRONUNCIATION);
+    const pronounce = MentorAI.Pronunciation?.pronouncer(window.MENTORAI_PRONUNCIATION) ?? READ_AS_WRITTEN;
 
     return [...hero, ...body]
       .filter((chunk) => chunk.text.length > 0)
@@ -167,6 +141,7 @@
     let isQueuedInBackground = false;
     const utterancesInEngine = new Map();
     let playToken = 0;
+    let engineListensAt = 0;
 
     const setIdle = () => {
       button.classList.remove("is-playing");
@@ -199,9 +174,17 @@
       panel.statusLabel.textContent = isPaused ? "Pausado" : "Escuchando";
     };
 
+    const engineDeafForMs = () => engineListensAt - window.performance.now();
+
+    const cancelEngine = () => {
+      if (window.speechSynthesis.speaking) engineListensAt = window.performance.now() + ENGINE_DEAF_AFTER_CANCEL_MS;
+
+      window.speechSynthesis.cancel();
+    };
+
     const stop = () => {
       playToken += 1;
-      window.speechSynthesis.cancel();
+      cancelEngine();
 
       if (isPaused) window.speechSynthesis.resume();
 
@@ -225,11 +208,25 @@
         return;
       }
 
+      const deafForMs = engineDeafForMs();
+
+      if (deafForMs > 0) {
+        window.setTimeout(() => speakChunk(index, token), deafForMs);
+        return;
+      }
+
       sendChunk(index, token);
     };
 
     const queueRemainingInBackground = () => {
       if (!panel || isPaused || isQueuedInBackground) return;
+
+      const deafForMs = engineDeafForMs();
+
+      if (deafForMs > 0) {
+        window.setTimeout(queueRemainingInBackground, deafForMs);
+        return;
+      }
 
       isQueuedInBackground = true;
 
@@ -322,11 +319,12 @@
     const speakFrom = (startIndex) => {
       const token = (playToken += 1);
 
-      window.speechSynthesis.cancel();
+      cancelEngine();
 
       if (isPaused) window.speechSynthesis.resume();
 
       utterancesInEngine.clear();
+      nextIndex = startIndex;
       completedChars = offsets[startIndex] ?? 0;
       currentChars = 0;
       isPaused = false;
