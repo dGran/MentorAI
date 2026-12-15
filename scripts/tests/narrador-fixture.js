@@ -16,6 +16,7 @@ const SPANISH_LANGUAGE = "es-ES";
 const TRACK_LEFT = 100;
 const TRACK_WIDTH = 200;
 const SEEK_RATIO = 0.6;
+const CHROME_DEAF_AFTER_CANCEL_MS = 150;
 
 const NODE_SELECTOR_TOKENS = {
   h2: ["h2"],
@@ -191,10 +192,12 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [] } = {}) {
+function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false } = {}) {
   const clock = createClock();
   const body = new FakeElement("body");
   const spoken = [];
+  const stuck = [];
+  const engine = { interruptedAt: -Infinity };
   const synthesisCalls = [];
   const loadDataCalls = [];
   const documentListeners = {};
@@ -208,14 +211,34 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     console,
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
+    performance: { now: () => clock.now },
     SpeechSynthesisUtterance: class {
       constructor(text) {
         this.text = text;
       }
     },
     speechSynthesis: {
-      speak: (utterance) => spoken.push(utterance),
-      cancel: () => synthesisCalls.push("cancel"),
+      get speaking() {
+        return spoken.some((utterance) => !utterance.hasEnded);
+      },
+      speak: (utterance) => {
+        const isDeaf = isEngineDeafAfterCancel && clock.now - engine.interruptedAt < CHROME_DEAF_AFTER_CANCEL_MS;
+
+        if (isDeaf) {
+          stuck.push(utterance);
+          return;
+        }
+
+        spoken.push(utterance);
+      },
+      cancel: () => {
+        synthesisCalls.push("cancel");
+        const sounding = spoken.filter((utterance) => !utterance.hasEnded);
+
+        if (sounding.length > 0) engine.interruptedAt = clock.now;
+
+        sounding.forEach((utterance) => (utterance.hasEnded = true));
+      },
       pause: () => synthesisCalls.push("pause"),
       resume: () => synthesisCalls.push("resume"),
       getVoices: () => voices,
@@ -254,6 +277,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     button,
     clock,
     spoken,
+    stuck,
     synthesisCalls,
     loadDataCalls,
     findPanel,
@@ -266,7 +290,10 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
       click(findPanel().querySelector(selector), event);
       await flush();
     },
-    finish: (utterance) => utterance.onend?.(),
+    finish: (utterance) => {
+      utterance.hasEnded = true;
+      utterance.onend?.();
+    },
     goToBackground: () => {
       sandbox.document.hidden = true;
       (documentListeners.visibilitychange ?? []).forEach((listener) => listener());
@@ -278,6 +305,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     },
     readEverything: () => {
       for (let index = 0; index < spoken.length; index += 1) {
+        spoken[index].hasEnded = true;
         spoken[index].onend?.();
         clock.advance(FAR_FUTURE_MS);
       }

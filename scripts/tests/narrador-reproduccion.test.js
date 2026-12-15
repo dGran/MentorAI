@@ -102,6 +102,7 @@ test("seeking with the track starts from the sentence at that proportion and can
   const spokenBefore = reader.spoken.length;
 
   await reader.clickInPanel(".audio-bar__track", { clientX: TRACK_LEFT + SEEK_RATIO * TRACK_WIDTH });
+  reader.clock.advance(PAUSE_SEARCH_LIMIT_MS);
 
   assert.ok(reader.synthesisCalls.filter((call) => call === "cancel").length > cancelsBefore);
   assert.equal(reader.spoken[spokenBefore].text, "Parrafo aa");
@@ -195,6 +196,7 @@ test("pausing and then closing leaves the speech ready for the next reading", as
   await reader.clickInPanel(".audio-bar__toggle");
   await reader.clickInPanel(".audio-bar__close");
   await reader.start();
+  reader.clock.advance(PAUSE_SEARCH_LIMIT_MS);
 
   assert.deepEqual(
     reader.synthesisCalls.filter((call) => call !== "cancel"),
@@ -294,4 +296,60 @@ test("when the queue is dropped the reading pauses at the first sentence that ha
   await reader.clickInPanel(".audio-bar__toggle");
 
   assert.equal(reader.spoken.at(-1).text, "Segundo");
+});
+
+test("seeking while a sentence sounds speaks the target sentence even when the engine ignores speech right after a cancel", async () => {
+  const reader = createReader({
+    hero: { title: "Titulo uno", lead: "Entradilla" },
+    nodes: paragraphs("Parrafo aa", "Parrafo bb"),
+    isEngineDeafAfterCancel: true,
+  });
+
+  await reader.start();
+
+  const track = reader.findPanel().querySelector(".audio-bar__track");
+  track.rect = { left: TRACK_LEFT, width: TRACK_WIDTH };
+
+  await reader.clickInPanel(".audio-bar__track", { clientX: TRACK_LEFT + SEEK_RATIO * TRACK_WIDTH });
+  reader.clock.advance(PAUSE_SEARCH_LIMIT_MS);
+
+  assert.deepEqual(reader.stuck.map((utterance) => utterance.text), []);
+  assert.equal(reader.spoken.at(-1).text, "Parrafo aa");
+});
+
+test("closing while a sentence sounds and listening again right away speaks the first sentence", async () => {
+  const reader = createReader({
+    hero: { title: "Titulo uno", lead: "Entradilla" },
+    nodes: paragraphs("Parrafo aa"),
+    isEngineDeafAfterCancel: true,
+  });
+
+  await reader.start();
+  await reader.clickInPanel(".audio-bar__close");
+  await reader.start();
+  reader.clock.advance(PAUSE_SEARCH_LIMIT_MS);
+
+  assert.deepEqual(reader.stuck.map((utterance) => utterance.text), []);
+  assert.equal(reader.spoken.at(-1).text, "Titulo uno");
+});
+
+test("going to the background right after seeking queues the lesson from the target sentence", async () => {
+  const reader = createReader({
+    hero: { title: "Titulo uno", lead: "Entradilla" },
+    nodes: paragraphs("Parrafo aa", "Parrafo bb"),
+    isEngineDeafAfterCancel: true,
+  });
+
+  await reader.start();
+
+  const track = reader.findPanel().querySelector(".audio-bar__track");
+  track.rect = { left: TRACK_LEFT, width: TRACK_WIDTH };
+  const spokenBefore = reader.spoken.length;
+
+  await reader.clickInPanel(".audio-bar__track", { clientX: TRACK_LEFT + SEEK_RATIO * TRACK_WIDTH });
+  reader.goToBackground();
+  reader.clock.advance(PAUSE_SEARCH_LIMIT_MS);
+
+  assert.deepEqual(reader.stuck.map((utterance) => utterance.text), []);
+  assert.deepEqual(reader.spoken.slice(spokenBefore).map((utterance) => utterance.text), ["Parrafo aa", "Parrafo bb"]);
 });

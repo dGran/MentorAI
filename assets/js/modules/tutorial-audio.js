@@ -23,6 +23,7 @@
   const SPEECH_LANGUAGE = "es-ES";
   const SPEECH_RATE = 1;
   const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
+  const ENGINE_DEAF_AFTER_CANCEL_MS = 150;
 
   function audibleText(node) {
     const copy = node.cloneNode(true);
@@ -139,6 +140,7 @@
     let isQueuedInBackground = false;
     const utterancesInEngine = new Map();
     let playToken = 0;
+    let engineListensAt = 0;
 
     const setIdle = () => {
       button.classList.remove("is-playing");
@@ -171,9 +173,17 @@
       panel.statusLabel.textContent = isPaused ? "Pausado" : "Escuchando";
     };
 
+    const engineDeafForMs = () => engineListensAt - window.performance.now();
+
+    const cancelEngine = () => {
+      if (window.speechSynthesis.speaking) engineListensAt = window.performance.now() + ENGINE_DEAF_AFTER_CANCEL_MS;
+
+      window.speechSynthesis.cancel();
+    };
+
     const stop = () => {
       playToken += 1;
-      window.speechSynthesis.cancel();
+      cancelEngine();
 
       if (isPaused) window.speechSynthesis.resume();
 
@@ -197,11 +207,25 @@
         return;
       }
 
+      const deafForMs = engineDeafForMs();
+
+      if (deafForMs > 0) {
+        window.setTimeout(() => speakChunk(index, token), deafForMs);
+        return;
+      }
+
       sendChunk(index, token);
     };
 
     const queueRemainingInBackground = () => {
       if (!panel || isPaused || isQueuedInBackground) return;
+
+      const deafForMs = engineDeafForMs();
+
+      if (deafForMs > 0) {
+        window.setTimeout(queueRemainingInBackground, deafForMs);
+        return;
+      }
 
       isQueuedInBackground = true;
 
@@ -294,11 +318,12 @@
     const speakFrom = (startIndex) => {
       const token = (playToken += 1);
 
-      window.speechSynthesis.cancel();
+      cancelEngine();
 
       if (isPaused) window.speechSynthesis.resume();
 
       utterancesInEngine.clear();
+      nextIndex = startIndex;
       completedChars = offsets[startIndex] ?? 0;
       currentChars = 0;
       isPaused = false;
