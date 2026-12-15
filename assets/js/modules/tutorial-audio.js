@@ -24,6 +24,7 @@
   const SPEECH_RATE = 1;
   const QUEUE_DROPPED_ERRORS = new Set(["interrupted", "canceled"]);
   const ENGINE_DEAF_AFTER_CANCEL_MS = 150;
+  const READ_AS_WRITTEN = (text) => text;
 
   function audibleText(node) {
     const copy = node.cloneNode(true);
@@ -48,7 +49,7 @@
     const lead = document.querySelector(".tutorial-hero__lead");
     const hero = [title && chunkOf(title, HEADING_PAUSE_MS), lead && chunkOf(lead, BLOCK_PAUSE_MS)].filter(Boolean);
     const body = Array.from(prose.querySelectorAll(READABLE_SELECTOR)).map(bodyChunk);
-    const pronounce = MentorAI.Pronunciation.pronouncer(window.MENTORAI_PRONUNCIATION);
+    const pronounce = MentorAI.Pronunciation?.pronouncer(window.MENTORAI_PRONUNCIATION) ?? READ_AS_WRITTEN;
 
     return [...hero, ...body]
       .filter((chunk) => chunk.text.length > 0)

@@ -59,6 +59,12 @@ test("the lesson is read unchanged when the dictionary global does not exist", a
   assert.deepEqual(texts, ["Aprende SQL hoy"]);
 });
 
+test("a lesson saved before the pronunciation module existed is read unchanged", async () => {
+  const texts = await readTexts({ nodes: paragraphs("Aprende SQL hoy"), dictionary: { SQL: "ese cu ele" }, isPronunciationModuleMissing: true });
+
+  assert.deepEqual(texts, ["Aprende SQL hoy"]);
+});
+
 test("the title and the lead come first and the body follows in document order with subheadings", async () => {
   const nodes = [proseNode("h2", "Seccion"), proseNode("p", "Parrafo"), proseNode("h3", "Subseccion"), proseNode("li", "Elemento")];
 

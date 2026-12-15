@@ -192,7 +192,7 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false } = {}) {
+function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false } = {}) {
   const clock = createClock();
   const body = new FakeElement("body");
   const spoken = [];
@@ -265,7 +265,9 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
   if (dictionary && !isLoadFailing) sandbox.MENTORAI_PRONUNCIATION = dictionary;
 
   vm.createContext(sandbox);
-  vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
+
+  if (!isPronunciationModuleMissing) vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
+
   vm.runInContext(MODULE_SOURCE, sandbox);
 
   const button = sandbox.MentorAI.TutorialAudio.build(createProse(nodes));
