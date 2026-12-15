@@ -8,7 +8,7 @@ const { CODE_BLOCK_NOTICE, createReader, readTexts, paragraphs, proseNode } = re
 test("the pronunciation dictionary is requested when the button is built", () => {
   const reader = createReader({ nodes: paragraphs("Hola"), dictionary: { SQL: "ese cu ele" } });
 
-  assert.deepEqual(reader.loadDataCalls, [["pronunciacion"]]);
+  assert.ok(reader.loadDataCalls.some((names) => names.includes("pronunciacion")));
 });
 
 test("a dictionary term is replaced by its pronunciation", async () => {
@@ -119,4 +119,16 @@ test("consecutive code blocks are announced once", async () => {
   const texts = await readTexts({ nodes });
 
   assert.deepEqual(texts, ["Antes", CODE_BLOCK_NOTICE, "Despues"]);
+});
+
+test("the audio generator gets the same sentences and pauses the narrator reads", async () => {
+  const options = { hero: { title: "Titulo" }, nodes: [proseNode("h2", "Seccion"), proseNode("p", "Aprende SQL hoy")], dictionary: { SQL: "ese cu ele" } };
+  const reader = createReader(options);
+
+  await reader.start();
+
+  const narration = reader.narrationText();
+
+  assert.deepEqual(narration.map((chunk) => chunk.text), reader.readEverything());
+  assert.deepEqual(narration.map((chunk) => chunk.pauseAfterMs), [700, 700, 350]);
 });

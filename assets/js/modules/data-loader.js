@@ -7,6 +7,7 @@
     quizzes: "MENTORAI_QUIZZES",
     checks: "MENTORAI_CHECKS",
     pronunciacion: "MENTORAI_PRONUNCIATION",
+    audios: "MENTORAI_RECORDED_AUDIO",
   };
 
   const pending = {};

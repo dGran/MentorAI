@@ -8,6 +8,7 @@ const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modu
 const PANEL_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "audio-panel.js"), "utf8");
 const PRONUNCIATION_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "pronunciation.js"), "utf8");
 const MODULE_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "tutorial-audio.js"), "utf8");
+const RECORDED_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "recorded-audio.js"), "utf8");
 
 const MIN_AUDIBLE_PAUSE_MS = 250;
 const PAUSE_SEARCH_LIMIT_MS = 5000;
@@ -18,6 +19,43 @@ const TRACK_LEFT = 100;
 const TRACK_WIDTH = 200;
 const SEEK_RATIO = 0.6;
 const CHROME_DEAF_AFTER_CANCEL_MS = 150;
+
+const LESSON_SLUG = "gk-leccion";
+
+class FakeAudio {
+  constructor() {
+    this.listeners = {};
+    this.src = "";
+    this.currentTime = 0;
+    this.duration = NaN;
+    this.paused = true;
+    this.isPlayRejected = false;
+  }
+
+  addEventListener(type, listener) {
+    (this.listeners[type] ??= []).push(listener);
+  }
+
+  emit(type) {
+    (this.listeners[type] ?? []).forEach((listener) => listener({ type }));
+  }
+
+  play() {
+    this.paused = false;
+
+    return this.isPlayRejected ? Promise.reject(Object.assign(new Error("not allowed"), { name: "NotAllowedError" })) : Promise.resolve();
+  }
+
+  pause() {
+    this.paused = true;
+  }
+
+  removeAttribute(name) {
+    if (name === "src") this.src = "";
+  }
+
+  load() {}
+}
 
 const NODE_SELECTOR_TOKENS = {
   h2: ["h2"],
@@ -193,13 +231,15 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false } = {}) {
+function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false, recordings, isOnline = true, isRecordedModuleMissing = false } = {}) {
   const clock = createClock();
   const body = new FakeElement("body");
   const spoken = [];
   const stuck = [];
   const engine = { interruptedAt: -Infinity };
   const synthesisCalls = [];
+  const audios = [];
+  const audioBehaviour = { isPlayRejected: false };
   const loadDataCalls = [];
   const documentListeners = {};
   const windowListeners = {};
@@ -213,6 +253,14 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     performance: { now: () => clock.now },
+    navigator: { onLine: isOnline },
+    Audio: class extends FakeAudio {
+      constructor() {
+        super();
+        this.isPlayRejected = audioBehaviour.isPlayRejected;
+        audios.push(this);
+      }
+    },
     SpeechSynthesisUtterance: class {
       constructor(text) {
         this.text = text;
@@ -245,6 +293,7 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
       getVoices: () => voices,
     },
     MentorAI: {
+      currentTutorialSlug: () => LESSON_SLUG,
       loadData: (names) => {
         loadDataCalls.push(Array.from(names));
 
@@ -265,14 +314,19 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
 
   if (dictionary && !isLoadFailing) sandbox.MENTORAI_PRONUNCIATION = dictionary;
 
+  if (recordings && !isLoadFailing) sandbox.MENTORAI_RECORDED_AUDIO = recordings;
+
   vm.createContext(sandbox);
   vm.runInContext(PANEL_SOURCE, sandbox);
 
   if (!isPronunciationModuleMissing) vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
 
+  if (!isRecordedModuleMissing) vm.runInContext(RECORDED_SOURCE, sandbox);
+
   vm.runInContext(MODULE_SOURCE, sandbox);
 
-  const button = sandbox.MentorAI.TutorialAudio.build(createProse(nodes));
+  const prose = createProse(nodes);
+  const button = sandbox.MentorAI.TutorialAudio.build(prose);
 
   const findPanel = () => body.children.find((child) => child.hasClass("audio-bar")) ?? null;
   const click = (element, event = {}) => (element.listeners.click ?? []).forEach((listener) => listener(event));
@@ -282,9 +336,12 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     clock,
     spoken,
     stuck,
+    audios,
+    rejectPlay: () => (audioBehaviour.isPlayRejected = true),
     synthesisCalls,
     loadDataCalls,
     findPanel,
+    narrationText: () => Array.from(sandbox.MentorAI.TutorialAudio.textChunks(prose), (chunk) => ({ ...chunk })),
     start: async () => {
       await flush();
       click(button);
@@ -332,6 +389,7 @@ function paragraphs(...texts) {
 }
 
 module.exports = {
+  LESSON_SLUG,
   MIN_AUDIBLE_PAUSE_MS,
   PAUSE_SEARCH_LIMIT_MS,
   FAR_FUTURE_MS,

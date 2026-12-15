@@ -73,6 +73,7 @@
     button.className = "tutorial-action";
 
     let panel = null;
+    let recordedPlayer = null;
     let chunks = [];
     let offsets = [];
     let totalChars = 0;
@@ -117,6 +118,8 @@
     };
 
     const stop = () => {
+      recordedPlayer?.stop();
+      recordedPlayer = null;
       playToken += 1;
       cancelEngine();
 
@@ -153,7 +156,7 @@
     };
 
     const queueRemainingInBackground = () => {
-      if (!panel || isPaused || isQueuedInBackground) return;
+      if (!panel || recordedPlayer || isPaused || isQueuedInBackground) return;
 
       const deafForMs = engineDeafForMs();
 
@@ -278,7 +281,7 @@
       speakFrom(Math.max(0, index));
     };
 
-    const play = () => {
+    const readAloud = (startRatio) => {
       chunks = speechChunks(prose);
 
       if (chunks.length === 0) return;
@@ -297,13 +300,44 @@
         onSeek: seekToRatio,
       });
 
-      speakFrom(0);
+      seekToRatio(startRatio);
       setPlaying();
       renderToggle();
     };
 
+    const playRecording = (recording) => {
+      panel = MentorAI.AudioPanel.create({
+        onToggle: () => recordedPlayer.toggle(),
+        onClose: stop,
+        onSeek: (ratio) => recordedPlayer.seek(ratio),
+      });
+      recordedPlayer = MentorAI.RecordedAudio.play(recording, {
+        panel,
+        onEnd: stop,
+        onFail: (ratio) => {
+          recordedPlayer = null;
+          panel.remove();
+          readAloud(ratio);
+        },
+      });
+      panel.showPaused(false);
+      setPlaying();
+    };
+
+    const play = () => {
+      const recording = MentorAI.RecordedAudio?.recordingFor(MentorAI.currentTutorialSlug?.());
+
+      if (recording) {
+        playRecording(recording);
+        return;
+      }
+
+      readAloud(0);
+    };
+
     setIdle();
     MentorAI.loadData?.([PRONUNCIATION_DATA]).catch(readWithoutPronunciation);
+    MentorAI.RecordedAudio?.prepare();
 
     button.addEventListener("click", () => {
       if (button.classList.contains("is-playing")) {
@@ -325,5 +359,6 @@
   MentorAI.TutorialAudio = {
     isSupported: () => "speechSynthesis" in window && Boolean(MentorAI.AudioPanel),
     build: buildAudioButton,
+    textChunks: speechChunks,
   };
 })();

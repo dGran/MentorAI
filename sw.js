@@ -69,6 +69,7 @@ var SHELL_PATHS = [
   "assets/js/modules/syntax.js",
   "assets/js/modules/audio-panel.js",
   "assets/js/modules/pronunciation.js",
+  "assets/js/modules/recorded-audio.js",
   "assets/js/modules/tutorial-audio.js",
   "assets/js/modules/tutorial-nav.js",
   "assets/js/modules/tutorial-feedback.js",
@@ -89,6 +90,7 @@ var SHELL_PATHS = [
   "tutorials/quizzes.js",
   "tutorials/checks.js",
   "tutorials/pronunciacion.js",
+  "tutorials/audios.js",
   "tutorials/practica.js",
   "manifest.webmanifest",
 ];
