@@ -7,6 +7,13 @@
     quizzes: "MENTORAI_QUIZZES",
     checks: "MENTORAI_CHECKS",
     pronunciacion: "MENTORAI_PRONUNCIATION",
+    audios: "MENTORAI_RECORDED_AUDIO",
+  };
+
+  const MODULE_GLOBALS = {
+    "audio-panel": "AudioPanel",
+    "narration-text": "NarrationText",
+    "recorded-audio": "RecordedAudio",
   };
 
   const pending = {};
@@ -25,18 +32,29 @@
     });
   }
 
-  function loadOne(name) {
-    if (window[DATA_GLOBALS[name]]) return Promise.resolve();
-
-    pending[name] ??= inject(`${MentorAI.basePath()}tutorials/${name}.js`).catch((error) => {
-      delete pending[name];
+  function injectOnce(src) {
+    pending[src] ??= inject(src).catch((error) => {
+      delete pending[src];
       throw error;
     });
 
-    return pending[name];
+    return pending[src];
   }
 
-  MentorAI.loadData = (names) => Promise.all(names.map(loadOne));
+  function loadDataFile(name) {
+    if (window[DATA_GLOBALS[name]]) return Promise.resolve();
+
+    return injectOnce(`${MentorAI.basePath()}tutorials/${name}.js`);
+  }
+
+  function loadModule(name) {
+    if (MentorAI[MODULE_GLOBALS[name]]) return Promise.resolve();
+
+    return injectOnce(`${MentorAI.basePath()}assets/js/modules/${name}.js`);
+  }
+
+  MentorAI.loadData = (names) => Promise.all(names.map(loadDataFile));
+  MentorAI.loadModules = (names) => Promise.all(names.map(loadModule));
 
   MentorAI.examSummary = (courseSlug) => {
     const quiz = window.MENTORAI_QUIZZES?.[courseSlug];

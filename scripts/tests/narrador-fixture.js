@@ -3,20 +3,28 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const { FakeAudio, injectMissingModules } = require("./narrador-audio-fixture.js");
 
 const MODULES_DIRECTORY = path.join(__dirname, "..", "..", "assets", "js", "modules");
+const PANEL_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "audio-panel.js"), "utf8");
+const NARRATION_TEXT_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "narration-text.js"), "utf8");
 const PRONUNCIATION_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "pronunciation.js"), "utf8");
 const MODULE_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "tutorial-audio.js"), "utf8");
+const RECORDED_SOURCE = fs.readFileSync(path.join(MODULES_DIRECTORY, "recorded-audio.js"), "utf8");
 
 const MIN_AUDIBLE_PAUSE_MS = 250;
 const PAUSE_SEARCH_LIMIT_MS = 5000;
 const FAR_FUTURE_MS = 60000;
 const CODE_BLOCK_NOTICE = "Bloque de código.";
+const REVIEW_QUESTIONS_NOTICE = "Preguntas de repaso.";
+const COURSE_EXAM_NOTICE = "Examen del curso.";
 const SPANISH_LANGUAGE = "es-ES";
 const TRACK_LEFT = 100;
 const TRACK_WIDTH = 200;
 const SEEK_RATIO = 0.6;
 const CHROME_DEAF_AFTER_CANCEL_MS = 150;
+
+const LESSON_SLUG = "gk-leccion";
 
 const NODE_SELECTOR_TOKENS = {
   h2: ["h2"],
@@ -24,6 +32,8 @@ const NODE_SELECTOR_TOKENS = {
   p: ["p"],
   li: ["li"],
   code: [".code-block"],
+  check: [".check"],
+  quiz: [".quiz"],
 };
 
 class FakeElement {
@@ -119,13 +129,19 @@ class FakeElement {
 
 const HIDDEN_FROM_ASSISTIVE_TECHNOLOGY = '[aria-hidden="true"]';
 
-function proseNode(kind, text, hiddenTexts = []) {
+function proseNode(kind, text, hiddenTexts = [], insideOf = null) {
   const hiddenChildren = hiddenTexts.map((hiddenText) => ({ hiddenText, isRemoved: false }));
   const textWith = (children) => [text, ...children.filter((child) => !child.isRemoved).map((child) => child.hiddenText)].join(" ");
 
   return {
     kind,
     textContent: textWith(hiddenChildren),
+    closest: (selector) => {
+      const tokens = selector.split(",").map((token) => token.trim());
+      const containers = [kind, insideOf].filter(Boolean);
+
+      return containers.some((container) => NODE_SELECTOR_TOKENS[container]?.some((token) => tokens.includes(token))) ? {} : null;
+    },
     matches: (selector) =>
       selector
         .split(",")
@@ -192,14 +208,17 @@ function flush() {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false } = {}) {
+function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false, voices = [], isEngineDeafAfterCancel = false, isPronunciationModuleMissing = false, recordings, isOnline = true, isRecordedModuleMissing = false, isSavedWithOlderHtml = false } = {}) {
   const clock = createClock();
   const body = new FakeElement("body");
   const spoken = [];
   const stuck = [];
   const engine = { interruptedAt: -Infinity };
   const synthesisCalls = [];
+  const audios = [];
+  const audioBehaviour = { isPlayRejected: false };
   const loadDataCalls = [];
+  const loadModulesCalls = [];
   const documentListeners = {};
   const windowListeners = {};
   const heroElements = {
@@ -212,6 +231,14 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     performance: { now: () => clock.now },
+    navigator: { onLine: isOnline },
+    Audio: class extends FakeAudio {
+      constructor() {
+        super();
+        this.isPlayRejected = audioBehaviour.isPlayRejected;
+        audios.push(this);
+      }
+    },
     SpeechSynthesisUtterance: class {
       constructor(text) {
         this.text = text;
@@ -244,6 +271,13 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
       getVoices: () => voices,
     },
     MentorAI: {
+      currentTutorialSlug: () => LESSON_SLUG,
+      loadModules: (names) => {
+        loadModulesCalls.push(Array.from(names));
+        injectMissingModules(sandbox, names, { "audio-panel": PANEL_SOURCE, "narration-text": NARRATION_TEXT_SOURCE });
+
+        return Promise.resolve();
+      },
       loadData: (names) => {
         loadDataCalls.push(Array.from(names));
 
@@ -264,13 +298,23 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
 
   if (dictionary && !isLoadFailing) sandbox.MENTORAI_PRONUNCIATION = dictionary;
 
+  if (recordings && !isLoadFailing) sandbox.MENTORAI_RECORDED_AUDIO = recordings;
+
   vm.createContext(sandbox);
+
+  if (!isSavedWithOlderHtml) {
+    vm.runInContext(PANEL_SOURCE, sandbox);
+    vm.runInContext(NARRATION_TEXT_SOURCE, sandbox);
+  }
 
   if (!isPronunciationModuleMissing) vm.runInContext(PRONUNCIATION_SOURCE, sandbox);
 
+  if (!isRecordedModuleMissing) vm.runInContext(RECORDED_SOURCE, sandbox);
+
   vm.runInContext(MODULE_SOURCE, sandbox);
 
-  const button = sandbox.MentorAI.TutorialAudio.build(createProse(nodes));
+  const prose = createProse(nodes);
+  const button = sandbox.MentorAI.TutorialAudio.build(prose);
 
   const findPanel = () => body.children.find((child) => child.hasClass("audio-bar")) ?? null;
   const click = (element, event = {}) => (element.listeners.click ?? []).forEach((listener) => listener(event));
@@ -280,9 +324,13 @@ function createReader({ nodes = [], hero = {}, dictionary, isLoadFailing = false
     clock,
     spoken,
     stuck,
+    audios,
+    rejectPlay: () => (audioBehaviour.isPlayRejected = true),
     synthesisCalls,
     loadDataCalls,
+    loadModulesCalls,
     findPanel,
+    narrationText: () => Array.from(sandbox.MentorAI.TutorialAudio.textChunks(prose), (chunk) => ({ ...chunk })),
     start: async () => {
       await flush();
       click(button);
@@ -330,10 +378,13 @@ function paragraphs(...texts) {
 }
 
 module.exports = {
+  LESSON_SLUG,
   MIN_AUDIBLE_PAUSE_MS,
   PAUSE_SEARCH_LIMIT_MS,
   FAR_FUTURE_MS,
   CODE_BLOCK_NOTICE,
+  REVIEW_QUESTIONS_NOTICE,
+  COURSE_EXAM_NOTICE,
   SPANISH_LANGUAGE,
   TRACK_LEFT,
   TRACK_WIDTH,

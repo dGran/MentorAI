@@ -73,3 +73,20 @@ test("exam totals come from the loaded quizzes and otherwise from the summary", 
   assert.deepEqual({ ...withSummaryOnly.MentorAI.examSummary("git") }, { total: 9, passingScore: null });
   assert.equal(withSummaryOnly.MentorAI.examSummary("rust"), null);
 });
+
+test("a module that an older saved page does not load is injected from the site", async () => {
+  const { MentorAI, injected } = loadLoader();
+
+  await MentorAI.loadModules(["audio-panel", "recorded-audio"]);
+
+  assert.deepEqual(injected, ["assets/js/modules/audio-panel.js", "assets/js/modules/recorded-audio.js"]);
+});
+
+test("a module already in the page is not injected again", async () => {
+  const { MentorAI, injected } = loadLoader({ preloaded: { MentorAI: { basePath: () => "", AudioPanel: {} } } });
+
+  await MentorAI.loadModules(["audio-panel"]);
+
+  assert.deepEqual(injected, []);
+});
+

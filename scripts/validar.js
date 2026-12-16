@@ -550,7 +550,7 @@ const PAGINAS_CON_DATOS_COMPLETOS = ["curso.html", "repaso.html", "perfil.html",
 function validarScripts() {
   const modulos = (html) => [...html.matchAll(/modules\/([a-z-]+)\.js/g)].map((m) => m[1]);
   const referencia = new Set(modulos(leer("index.html")));
-  const soloTutorial = new Set(["tutorial", "pronunciation", "tutorial-audio", "tutorial-nav", "tutorial-feedback", "checks", "quiz"]);
+  const soloTutorial = new Set(["tutorial", "audio-panel", "narration-text", "pronunciation", "recorded-audio", "tutorial-audio", "tutorial-nav", "tutorial-feedback", "checks", "quiz"]);
 
   for (const fichero of htmlDelCatalogo()) {
     const presentes = new Set(modulos(leer(fichero)));
