@@ -23,10 +23,13 @@
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>';
   const REPAINT_EVENT = "academia-repaint";
   const RESET_LESSON_MESSAGE = "Progreso de la lección reiniciado.";
+  const SLIDES_MODULE = "lesson-slides";
   const CHEVRON_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
 
   /* ---------- Slug de la página actual ---------- */
+
+  function ignoreMissingSlides() {}
 
   function currentTutorialSlug() {
     const { pathname } = window.location;
@@ -184,6 +187,7 @@
 
     host.appendChild(actions);
     host.appendChild(progress.el);
+    MentorAI.loadModules?.([SLIDES_MODULE]).then(() => MentorAI.LessonSlides.build(actions, slug), ignoreMissingSlides);
 
     doneButton.addEventListener("click", () =>
       progress.setComplete(MentorAI.Progress.has(slug))
