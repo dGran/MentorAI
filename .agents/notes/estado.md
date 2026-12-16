@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: **2026-12-13**.
+Última actualización: **2026-12-16**.
 
 Este fichero se lee al empezar cada sesión y está pensado para leerse **entero**.
 Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
@@ -10,14 +10,14 @@ Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 **470 tutoriales · 44 cursos · 9 rutas · 957 preguntas de examen · 1187 checks ·
 133 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v121**.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v122**.
 
 **El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3),
 MEN-102 (datos raros de `localStorage` en el inicio, P3) y la **épica MEN-111** (P2, «Ofrecer en vídeo y
 presentación los cursos elegidos»). Sus decisiones (2026-12-16): el vídeo **acompaña** a la lección, no la
 sustituye; uno por lección; la presentación se ve en la página (también sin red) y se descarga en .pptx; qué
-cursos llevan cada formato lo declara un campo `media` en `courses.js`. Issues: MEN-104 (piloto de vídeo de
-`gk-behat-primeros-pasos`, que enseña la lección **entera**), MEN-108 (piloto de presentación de la misma
+cursos llevan cada formato lo declara un campo `media` en `courses.js`. Issues: MEN-104 (piloto de vídeo,
+**cerrado**, ver abajo), MEN-108 (piloto de presentación de la misma
 lección), MEN-109 (campo `media` y avisos de formato que falta o desfasado sin navegador) y MEN-110 (producción
 por curso, tras los pilotos). Medios en Releases; si el volumen crece, se replantea el alojamiento. La voz «Marta» es una voz
 clonada de una persona real: fuera hasta que conste su consentimiento.
@@ -47,6 +47,18 @@ lo comparten el narrador y el generador), `recorded-audio.js` y `tutorial-audio.
 huella del texto; `--desfasados` lista lo que ya no corresponde. Falta la valoración del usuario tras escuchar y
 probar en iPhone el respaldo (WebKit puede ignorar un `speak()` fuera del clic). Hasta MEN-109, editar una
 lección grabada deja sonando el MP3 viejo: ejecutar `--desfasados` y regenerar.
+
+**Vídeo de lección (2026-12-16, MEN-104, v122).** `gk-behat-primeros-pasos` lleva encima de la prosa su vídeo
+(14 min 14 s, la lección entera), alojado en la Release `video-gherkin-bdd`. `tutorials/videos.js`
+(`MENTORAI_LESSON_VIDEOS`, bajo demanda) lo registra con su huella del guion; `lesson-video.js` lo pinta con
+`<video>` nativo y subtítulos de `tutorials/subtitulos/<slug>.js`, añadidos con `TextTrack` (la Release no da
+CORS). Sin red, con un 404 o sin entrada, no hay bloque y la lección queda como antes. El narrador no lee el
+bloque. `scripts/generar-video.js` (local, sobre la skill `video-demo` en modo externo) prepara el guion de la
+lección, graba sus escenas sin cursor y sin el vídeo ya publicado, y al registrar recodifica para la web
+(`WEB_ENCODING`: H.264 CRF 34 `stillimage`, AAC 64k mono, 4,4 MB/min; el máster CRF 20 pesaba 396 MB, la web
+63 MB). Producción del piloto: voz 1 min, 12 escenas unos 13 min, montaje 6 min, recodificar 2 min. Falta la
+valoración del usuario y probarlo en iPhone: GitHub sirve el MP4 como `application/octet-stream` y no se ha
+medido en WebKit. Hasta MEN-109, `validar.js` no comprueba `videos.js` ni los subtítulos.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
@@ -502,7 +514,10 @@ Cada una costó una depuración; están aquí para no repetirlas.
   `206` con rangos y `application/octet-stream`). `<audio>` y `<video>` las reproducen, pero un `<track>` no
   puede cargar subtítulos de ahí, y por `file://` tampoco de local: van como `.js` del repo con `TextTrack`.
 - **`python3 -m http.server` no admite rangos**: saltar en un `<audio>` servido en local no funciona. El salto se
-  mide contra la Release.
+  mide contra la Release. Con muchas peticiones en paralelo además corta conexiones (`ERR_CONNECTION_RESET`): un
+  módulo o dato que «a veces no carga» en QA local se comprueba antes en la red de la página que en el código.
+- **Sin red solo se sirven las lecciones guardadas para viajar.** Un QA de «sin conexión» que recarga una lección
+  sin guardarla ve la página «Sin conexión» y no la lección: antes, `SAVE_COURSE` al SW con su URL (MEN-104).
 - **El service worker y la caché HTTP de un puerto ya usado sirven el módulo viejo** aunque se desregistre el
   SW, se borren las cachés y se pida con `cache: "reload"` (MEN-107, en 8000). El QA de un cambio de módulo va
   en un puerto sin uso previo; se comprueba con `MentorAI.X.toString().includes(...)` qué código corre.
