@@ -10,14 +10,16 @@ Lo cerrado vive en `archivo/`; si algo de aquí crece demasiado, se archiva.
 **470 tutoriales · 44 cursos · 9 rutas · 957 preguntas de examen · 1187 checks ·
 133 retos de práctica.** `node scripts/validar.js` sale sin errores **y sin
 avisos**: el sesgo de las opciones (#25), el ancla de cada `h2` (#112) y la
-sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v120**.
+sección «Cuándo aplicarlo» en todo tutorial (#114) son ERROR. Producción en **v121**.
 
 **El tablero es Nexo (`MEN-N`).** Backlog abierto: MEN-101 (partir `catalog-filters.js`, P3),
-MEN-102 (datos raros de `localStorage` en el inicio, P3),
-**MEN-106** (piloto de audio pregenerado con voces locales en el curso de Gherkin, alojado en Releases; para en
-la elección de voz entre Piper «Sharvard F» y Qwen3 «Anuncio cercana», P2) y **MEN-104** (piloto de una lección
-en vídeo, `gk-behat-primeros-pasos`: el vídeo enseña la lección **entera** de otra forma, no la resume; alojado
-en Releases, P3). Si el volumen de audio o vídeo crece, se replantea el alojamiento. La voz «Marta» es una voz
+MEN-102 (datos raros de `localStorage` en el inicio, P3) y la **épica MEN-111** (P2, «Ofrecer en vídeo y
+presentación los cursos elegidos»). Sus decisiones (2026-12-16): el vídeo **acompaña** a la lección, no la
+sustituye; uno por lección; la presentación se ve en la página (también sin red) y se descarga en .pptx; qué
+cursos llevan cada formato lo declara un campo `media` en `courses.js`. Issues: MEN-104 (piloto de vídeo de
+`gk-behat-primeros-pasos`, que enseña la lección **entera**), MEN-108 (piloto de presentación de la misma
+lección), MEN-109 (campo `media` y avisos de formato que falta o desfasado sin navegador) y MEN-110 (producción
+por curso, tras los pilotos). Medios en Releases; si el volumen crece, se replantea el alojamiento. La voz «Marta» es una voz
 clonada de una persona real: fuera hasta que conste su consentimiento.
 
 **Narrador de lecciones (2026-12-15, MEN-103 y MEN-107, v120).** «Escuchar» lee con `speechSynthesis` frase a frase:
@@ -32,7 +34,19 @@ dicen tras cualquier nombre de fichero (`cupones.feature` → «cupones punto f�
 el resto de golpe para que el navegador no lo corte (diseño mixto elegido por el usuario: al volver, sigue sin
 pausas hasta un salto o reinicio). Tras un `cancel()` que corta una frase sonando, el narrador espera 150 ms
 antes del siguiente `speak()` (MEN-107: saltar, cerrar y volver a escuchar, pasar a segundo plano). Si falta
-`MentorAI.Pronunciation` lee el texto tal cual. `tutorial-audio.js` está en 395 líneas.
+`MentorAI.Pronunciation` lee el texto tal cual. Las preguntas de repaso (`.check`) y el examen (`.quiz`) se
+anuncian («Preguntas de repaso.», «Examen del curso.») y no se leen: sus opciones se barajan en cada carga.
+
+**Audio pregenerado (2026-12-16, MEN-106, v121).** Con red, «Escuchar» reproduce el MP3 de la lección si
+`tutorials/audios.js` (`MENTORAI_RECORDED_AUDIO`, bajo demanda) lo registra, con la misma barra. Sin red, o si
+falla, no arranca en 8 s o se atasca, lee la voz del sistema desde el mismo punto (en pausa si lo estaba). El
+curso `gherkin-bdd` está grabado con Piper «Sharvard F» en la Release `audio-gherkin-bdd` (12 MP3, 149 min,
+51 MB, 352 KB/min). Módulos: `audio-panel.js` (la barra), `narration-text.js` (qué se lee y con qué pausas;
+lo comparten el narrador y el generador), `recorded-audio.js` y `tutorial-audio.js` (379 líneas).
+`scripts/generar-audio.js --curso <slug>` (local, Playwright + Piper + ffmpeg) graba lo desfasado y guarda la
+huella del texto; `--desfasados` lista lo que ya no corresponde. Falta la valoración del usuario tras escuchar y
+probar en iPhone el respaldo (WebKit puede ignorar un `speak()` fuera del clic). Hasta MEN-109, editar una
+lección grabada deja sonando el MP3 viejo: ejecutar `--desfasados` y regenerar.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.
@@ -481,8 +495,14 @@ Cada una costó una depuración; están aquí para no repetirlas.
   un `cancel()` en reposo no pasa, y en pausa `speaking` sigue en `true`. Resuelto en MEN-107 con la espera.
 - **Una lección guardada para viajar conserva su HTML de cuando se guardó** (`academia-content` no lleva
   versión) y se sirve sin red con el JS del shell nuevo. Un módulo nuevo que las lecciones cargan con `<script>`
-  no estará en ese HTML: el código que lo usa lo trata como opcional (`MentorAI.X?.`), o el botón muere sin red
-  hasta volver a abrir la lección con conexión (lo cazó la review de MEN-107).
+  no estará en ese HTML: el código que lo usa lo trata como opcional (`MentorAI.X?.`), o lo pide con
+  `MentorAI.loadModules` (`data-loader.js`, que el shell sirve sin red), o el botón muere sin red hasta volver a
+  abrir la lección con conexión (lo cazaron las reviews de MEN-107 y MEN-106).
+- **Las descargas de una Release de GitHub no llevan CORS** (`302` a `release-assets.githubusercontent.com`,
+  `206` con rangos y `application/octet-stream`). `<audio>` y `<video>` las reproducen, pero un `<track>` no
+  puede cargar subtítulos de ahí, y por `file://` tampoco de local: van como `.js` del repo con `TextTrack`.
+- **`python3 -m http.server` no admite rangos**: saltar en un `<audio>` servido en local no funciona. El salto se
+  mide contra la Release.
 - **El service worker y la caché HTTP de un puerto ya usado sirven el módulo viejo** aunque se desregistre el
   SW, se borren las cachés y se pida con `cache: "reload"` (MEN-107, en 8000). El QA de un cambio de módulo va
   en un puerto sin uso previo; se comprueba con `MentorAI.X.toString().includes(...)` qué código corre.
@@ -524,7 +544,7 @@ el resto del catálogo (SQL, OOP, Linux…) envejece a décadas, no a meses.
 | `node scripts/verificar-offline.js` | Comprueba el offline con el servidor apagado y el scroll horizontal a 320/375 px. Corre en CI |
 | `node --test 'scripts/tests/**/*.test.js'` | Tests de la lógica pura (`node:test` + `vm`, sin dependencias). Corre en CI |
 
-Al tocar `sw.js` o el shell (módulos, CSS, `quizzes.js`, `checks.js`, `manifest.js`), **subir `VERSION`** (va por `v120`). La
+Al tocar `sw.js` o el shell (módulos, CSS, `quizzes.js`, `checks.js`, `manifest.js`), **subir `VERSION`** (va por `v121`). La
 caché de contenido guardado (`academia-content`) ya no lleva versión: un
 despliegue no borra lo que el lector guardó para viajar.
 
