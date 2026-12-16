@@ -8,6 +8,7 @@
     checks: "MENTORAI_CHECKS",
     pronunciacion: "MENTORAI_PRONUNCIATION",
     audios: "MENTORAI_RECORDED_AUDIO",
+    videos: "MENTORAI_LESSON_VIDEOS",
   };
 
   const MODULE_GLOBALS = {
@@ -55,6 +56,7 @@
 
   MentorAI.loadData = (names) => Promise.all(names.map(loadDataFile));
   MentorAI.loadModules = (names) => Promise.all(names.map(loadModule));
+  MentorAI.loadScript = (relativePath) => injectOnce(`${MentorAI.basePath()}${relativePath}`);
 
   MentorAI.examSummary = (courseSlug) => {
     const quiz = window.MENTORAI_QUIZZES?.[courseSlug];

@@ -90,3 +90,11 @@ test("a module already in the page is not injected again", async () => {
   assert.deepEqual(injected, []);
 });
 
+
+test("a lesson's own script, such as its subtitles, is injected once from the site", async () => {
+  const { MentorAI, injected } = loadLoader();
+
+  await Promise.all([MentorAI.loadScript("tutorials/subtitulos/gk-leccion.js"), MentorAI.loadScript("tutorials/subtitulos/gk-leccion.js")]);
+
+  assert.deepEqual(injected, ["tutorials/subtitulos/gk-leccion.js"]);
+});
