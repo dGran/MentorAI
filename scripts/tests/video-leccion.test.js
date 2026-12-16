@@ -46,7 +46,7 @@ test("the narration comes from the recorded files, so it is the site's voice and
   assert.deepEqual(buildVideoJson(GUION).narration, { engine: "files", lang: "es-ES" });
 });
 
-test("the recording script hides the cursor and holds every scene for as long as its sentence lasts", async () => {
+test("the recording script hides the cursor and the lesson's own video, and holds every scene for as long as its sentence lasts", async () => {
   const source = buildRecordModule(GUION, "https://example.test/gk-leccion.html", { 2: 3.5, 3: 4.25, 4: 2 });
   const events = [];
   const rec = {
@@ -65,7 +65,7 @@ test("the recording script hides the cursor and holds every scene for as long as
 
   assert.deepEqual(events, [
     ["goto", "https://example.test/gk-leccion.html"],
-    ["style", ".vd-cursor { display: none !important; }"],
+    ["style", ".vd-cursor, .lesson-video { display: none !important; }"],
     ["start"],
     ["moment", "e2"],
     ["highlight", { css: ".tutorial-hero__title", hasText: undefined }, 3.5],

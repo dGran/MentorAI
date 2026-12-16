@@ -13,7 +13,7 @@ const SELECTORS_BY_KIND = Object.freeze({
 });
 const HERO_SELECTORS = Object.freeze({ "hero:title": ".tutorial-hero__title", "hero:lead": ".tutorial-hero__lead" });
 const CLIP_END_MOMENT = "fin";
-const HIDDEN_CURSOR_STYLE = ".vd-cursor { display: none !important; }";
+const HIDDEN_FROM_RECORDING_STYLE = ".vd-cursor, .lesson-video { display: none !important; }";
 const SRT_TIME = /(\d+):(\d+):(\d+),(\d+)/;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
@@ -72,7 +72,7 @@ function buildRecordModule(guion, lessonUrl, secondsByNumber) {
 
   return `const LESSON_URL = ${JSON.stringify(lessonUrl)};
 const CLIPS = ${JSON.stringify(clips, null, 2)};
-const HIDDEN_CURSOR_STYLE = ${JSON.stringify(HIDDEN_CURSOR_STYLE)};
+const HIDDEN_FROM_RECORDING_STYLE = ${JSON.stringify(HIDDEN_FROM_RECORDING_STYLE)};
 
 function locate(rec, target) {
   const locator = rec.page.locator(target.css);
@@ -84,7 +84,7 @@ function clip(scenes) {
   return {
     async run(rec) {
       await rec.goto(LESSON_URL);
-      await rec.page.addStyleTag({ content: HIDDEN_CURSOR_STYLE });
+      await rec.page.addStyleTag({ content: HIDDEN_FROM_RECORDING_STYLE });
       rec.markStart();
 
       for (const [moment, target, seconds] of scenes) {
