@@ -200,6 +200,7 @@
     const slug = currentTutorialSlug();
 
     injectTutorialActions(slug, prose);
+    MentorAI.LessonVideo?.build(prose, slug);
     MentorAI.TutorialNav?.injectCourseCrumb(slug);
     MentorAI.TutorialNav?.injectRouteNav(slug, prose);
     initTocToggle();
