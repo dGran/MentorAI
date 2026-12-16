@@ -28,7 +28,6 @@ const VIDEO_DEMO = path.join(os.homedir(), ".agent-flow", "scripts", "video-demo
 const EXTERNAL_ROOT = process.env.VIDEO_DEMO_EXTERNAL_ROOT ?? path.join(os.homedir(), "Videos", "video-demo");
 const SITE_URL = "https://dgran.github.io/MentorAI/tutorials";
 const RELEASES_URL = "https://github.com/dGran/MentorAI/releases/download";
-const ENTRY_SECTION = Object.freeze({ id: "entrada", title: "Entrada" });
 const HOLD_AFTER_SENTENCE_SECONDS = 0.4;
 const FLAGS = Object.freeze({ lesson: "--leccion", prepare: "--preparar", register: "--registrar", release: "--release", stale: "--desfasados" });
 const STALE_EXIT_CODE = 1;
@@ -62,17 +61,13 @@ async function checkAgainstLesson(guion) {
     const page = await browser.newPage();
     await page.goto(pathToFileURL(path.join(TUTORIALS_DIRECTORY, `${guion.lesson}.html`)).href);
 
-    const headings = await page.$$eval("article.prose h2[id]", (nodes) =>
-      nodes.map((node) => ({ id: node.id, title: node.textContent.replace(/#\s*$/, "").trim() })),
-    );
+    const headingIds = await page.$$eval("article.prose h2[id]", (nodes) => nodes.map((node) => node.id));
     const problems = await focusProblems(page, guion);
     const covered = new Set(guion.sections.map((section) => section.id));
 
-    headings.filter(({ id }) => !covered.has(id)).forEach(({ id }) => problems.push(`la sección #${id} no tiene guion`));
+    headingIds.filter((id) => !covered.has(id)).forEach((id) => problems.push(`la sección #${id} no tiene guion`));
 
     if (problems.length > 0) throw new Error(`el guion no cuadra con la lección:\n${problems.join("\n")}`);
-
-    return Object.fromEntries([ENTRY_SECTION, ...headings].map(({ id, title }) => [id, title]));
   } finally {
     await browser.close();
   }
@@ -119,7 +114,7 @@ function ensureVideoProject(slug) {
 
 async function prepare(slug) {
   const guion = JSON.parse(fs.readFileSync(guionFile(slug), "utf8"));
-  const sectionTitles = await checkAgainstLesson(guion);
+  await checkAgainstLesson(guion);
   const directory = videoDirectory(slug);
 
   ensureVideoProject(slug);
@@ -127,7 +122,7 @@ async function prepare(slug) {
   const secondsByNumber = recordSentences(guion, path.join(directory, "voz"));
   const totalSeconds = Object.values(secondsByNumber).reduce((sum, seconds) => sum + seconds, 0);
 
-  fs.writeFileSync(path.join(directory, "video.json"), `${JSON.stringify(buildVideoJson(guion, sectionTitles), null, 2)}\n`);
+  fs.writeFileSync(path.join(directory, "video.json"), `${JSON.stringify(buildVideoJson(guion), null, 2)}\n`);
   fs.writeFileSync(path.join(directory, "record.mjs"), buildRecordModule(guion, `${SITE_URL}/${slug}.html`, secondsByNumber));
 
   console.log(`${Object.keys(secondsByNumber).length} frases, ${(totalSeconds / 60).toFixed(1)} min de voz, en ${directory}`);

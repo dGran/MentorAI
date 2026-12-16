@@ -13,6 +13,7 @@ const SELECTORS_BY_KIND = Object.freeze({
 });
 const HERO_SELECTORS = Object.freeze({ "hero:title": ".tutorial-hero__title", "hero:lead": ".tutorial-hero__lead" });
 const CLIP_END_MOMENT = "fin";
+const HIDDEN_CURSOR_STYLE = ".vd-cursor { display: none !important; }";
 const SRT_TIME = /(\d+):(\d+):(\d+),(\d+)/;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_MINUTE = 60;
@@ -40,12 +41,11 @@ function numberedScenes(guion) {
   }));
 }
 
-function buildVideoJson(guion, sectionTitles) {
+function buildVideoJson(guion) {
   const sections = numberedScenes(guion);
-  const scenes = sections.flatMap((section, sectionIndex) =>
+  const scenes = sections.flatMap((section) =>
     section.scenes.map((scene, sceneIndex) => ({
       clip: section.id,
-      step: sectionIndex + 1,
       from: scene.moment,
       to: section.scenes[sceneIndex + 1]?.moment ?? CLIP_END_MOMENT,
       say: scene.say,
@@ -58,7 +58,6 @@ function buildVideoJson(guion, sectionTitles) {
     style: "tutorial",
     music: false,
     narration: { engine: "files", lang: "es-ES" },
-    steps: sections.map((section) => ({ label: sectionTitles[section.id] })),
     scenes: [{ cover: guion.cover }, ...scenes, { ending: guion.ending }],
   };
 }
@@ -73,6 +72,7 @@ function buildRecordModule(guion, lessonUrl, secondsByNumber) {
 
   return `const LESSON_URL = ${JSON.stringify(lessonUrl)};
 const CLIPS = ${JSON.stringify(clips, null, 2)};
+const HIDDEN_CURSOR_STYLE = ${JSON.stringify(HIDDEN_CURSOR_STYLE)};
 
 function locate(rec, target) {
   const locator = rec.page.locator(target.css);
@@ -84,6 +84,7 @@ function clip(scenes) {
   return {
     async run(rec) {
       await rec.goto(LESSON_URL);
+      await rec.page.addStyleTag({ content: HIDDEN_CURSOR_STYLE });
       rec.markStart();
 
       for (const [moment, target, seconds] of scenes) {

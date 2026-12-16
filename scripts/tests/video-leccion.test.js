@@ -14,7 +14,6 @@ const GUION = {
     { id: "instalar", scenes: [{ focus: "#instalar", say: "Tres." }] },
   ],
 };
-const TITLES = { entrada: "Entrada", instalar: "Instalar Behat" };
 
 test("each kind of focus points at its element of the lesson", () => {
   assert.deepEqual(focusTarget("hero:title"), { css: ".tutorial-hero__title" });
@@ -26,32 +25,35 @@ test("each kind of focus points at its element of the lesson", () => {
 });
 
 test("the video starts with the cover, narrates every scene in order and ends with the closing card", () => {
-  const video = buildVideoJson(GUION, TITLES);
+  const video = buildVideoJson(GUION);
 
   assert.deepEqual(video.scenes[0], { cover: GUION.cover });
   assert.deepEqual(video.scenes.slice(1, -1).map((scene) => scene.say), ["Uno.", "Dos.", "Tres."]);
   assert.deepEqual(video.scenes.at(-1), { ending: GUION.ending });
 });
 
-test("each scene shows its stretch of its section's clip, and the section is the active step", () => {
-  const video = buildVideoJson(GUION, TITLES);
+test("each scene shows its stretch of its section's clip, without a step bar that twelve sections would not fit", () => {
+  const video = buildVideoJson(GUION);
 
-  assert.deepEqual(video.steps, [{ label: "Entrada" }, { label: "Instalar Behat" }]);
+  assert.equal(video.steps, undefined);
   assert.deepEqual(
-    video.scenes.slice(1, -1).map(({ clip, step, from, to }) => [clip, step, from, to]),
-    [["entrada", 1, "e2", "e3"], ["entrada", 1, "e3", "fin"], ["instalar", 2, "e4", "fin"]],
+    video.scenes.slice(1, -1).map(({ clip, from, to }) => [clip, from, to]),
+    [["entrada", "e2", "e3"], ["entrada", "e3", "fin"], ["instalar", "e4", "fin"]],
   );
 });
 
 test("the narration comes from the recorded files, so it is the site's voice and dictionary", () => {
-  assert.deepEqual(buildVideoJson(GUION, TITLES).narration, { engine: "files", lang: "es-ES" });
+  assert.deepEqual(buildVideoJson(GUION).narration, { engine: "files", lang: "es-ES" });
 });
 
-test("the recording script holds every scene for as long as its sentence lasts", async () => {
+test("the recording script hides the cursor and holds every scene for as long as its sentence lasts", async () => {
   const source = buildRecordModule(GUION, "https://example.test/gk-leccion.html", { 2: 3.5, 3: 4.25, 4: 2 });
   const events = [];
   const rec = {
-    page: { locator: (css) => ({ css, filter: ({ hasText }) => ({ css, hasText }) }) },
+    page: {
+      locator: (css) => ({ css, filter: ({ hasText }) => ({ css, hasText }) }),
+      addStyleTag: async ({ content }) => events.push(["style", content]),
+    },
     goto: async (url) => events.push(["goto", url]),
     markStart: () => events.push(["start"]),
     moment: (name) => events.push(["moment", name]),
@@ -63,6 +65,7 @@ test("the recording script holds every scene for as long as its sentence lasts",
 
   assert.deepEqual(events, [
     ["goto", "https://example.test/gk-leccion.html"],
+    ["style", ".vd-cursor { display: none !important; }"],
     ["start"],
     ["moment", "e2"],
     ["highlight", { css: ".tutorial-hero__title", hasText: undefined }, 3.5],
