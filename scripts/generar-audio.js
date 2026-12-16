@@ -1,23 +1,19 @@
 #!/usr/bin/env node
 "use strict";
 
-const { spawnSync, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 const { textFingerprint, staleLessons, renderDataFile, readDataFile } = require("./audio-grabado.js");
+const { VOICE, run, synthesizeSentence, durationSeconds, loadPlaywright } = require("./voz-local.js");
 
 const TUTORIALS_DIRECTORY = path.join(process.cwd(), "tutorials");
 const DATA_FILE = path.join(TUTORIALS_DIRECTORY, "audios.js");
 const COURSES_FILE = path.join(TUTORIALS_DIRECTORY, "courses.js");
 const FLAGS = Object.freeze({ course: "--curso", output: "--salida", release: "--release", force: "--forzar", stale: "--desfasados" });
-const ERROR_TAIL_CHARACTERS = 800;
 const RELEASES_URL = "https://github.com/dGran/MentorAI/releases/download";
-const VOICE = { id: "es_ES-sharvard-medium:F", model: "es_ES-sharvard-medium", speaker: "1" };
-const PIPER_VOICES_DIRECTORY = path.join(os.homedir(), ".local", "share", "agent-flow", "piper-voices");
-const PIPER_SENTENCE_SILENCE_SECONDS = "0.25";
 const DEFAULT_OUTPUT_DIRECTORY = path.join(os.homedir(), ".cache", "mentorai-audio");
 const SAMPLE_RATE = "22050";
 const MP3_BITRATE = "48k";
@@ -40,12 +36,6 @@ function option(name) {
   const index = process.argv.indexOf(name);
 
   return index === -1 ? null : process.argv[index + 1];
-}
-
-function loadPlaywright() {
-  const globalModules = execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim();
-
-  return require(require.resolve("playwright", { paths: [globalModules] }));
 }
 
 function lessonsOfCourse(courseSlug) {
@@ -94,21 +84,6 @@ async function withNarrations(slugs, onLesson) {
   }
 }
 
-function run(command, args, input) {
-  const result = spawnSync(command, args, { input, encoding: "utf8" });
-
-  if (result.status === 0) return;
-
-  throw new Error(`${command} falló:\n${(result.stderr || result.error?.message || "").slice(-ERROR_TAIL_CHARACTERS)}`);
-}
-
-function synthesizeSentence(text, wavFile) {
-  run("piper", [
-    "--model", VOICE.model, "--data-dir", PIPER_VOICES_DIRECTORY, "--speaker", VOICE.speaker,
-    "--sentence-silence", PIPER_SENTENCE_SILENCE_SECONDS, "--output-file", wavFile,
-  ], `${text}\n`);
-}
-
 function joinWithPauses(sentences, fingerprint, mp3File) {
   const inputs = sentences.flatMap(({ wavFile }) => ["-i", wavFile]);
   const padded = sentences.map(({ pauseAfterMs }, index) => {
@@ -122,15 +97,6 @@ function joinWithPauses(sentences, fingerprint, mp3File) {
     "-y", "-loglevel", "error", ...inputs, "-filter_complex", [...padded, joined].join(";"), "-map", "[out]",
     "-c:a", "libmp3lame", "-b:a", MP3_BITRATE, "-metadata", `comment=textSha256:${fingerprint}`, mp3File,
   ]);
-}
-
-function durationSeconds(file) {
-  const result = spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], { encoding: "utf8" });
-  const seconds = Number(result.stdout);
-
-  if (result.status !== 0 || !(seconds > 0)) throw new Error(`ffprobe no pudo medir ${file}:\n${result.stderr ?? ""}`);
-
-  return Number(seconds.toFixed(1));
 }
 
 function recordLesson(chunks, mp3File) {
