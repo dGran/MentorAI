@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { synthesizeSentence, durationSeconds, loadPlaywright, sitePronouncer } = require("./voz-local.js");
+const { run, synthesizeSentence, durationSeconds, loadPlaywright, sitePronouncer } = require("./voz-local.js");
 const {
   focusTarget,
   numberedScenes,
@@ -29,6 +29,10 @@ const EXTERNAL_ROOT = process.env.VIDEO_DEMO_EXTERNAL_ROOT ?? path.join(os.homed
 const SITE_URL = "https://dgran.github.io/MentorAI/tutorials";
 const RELEASES_URL = "https://github.com/dGran/MentorAI/releases/download";
 const HOLD_AFTER_SENTENCE_SECONDS = 0.4;
+const WEB_ENCODING = Object.freeze([
+  "-c:v", "libx264", "-preset", "slow", "-crf", "34", "-tune", "stillimage", "-pix_fmt", "yuv420p",
+  "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-sn", "-movflags", "+faststart",
+]);
 const FLAGS = Object.freeze({ lesson: "--leccion", prepare: "--preparar", register: "--registrar", release: "--release", stale: "--desfasados" });
 const STALE_EXIT_CODE = 1;
 const FAILURE_EXIT_CODE = 2;
@@ -136,11 +140,12 @@ function register(slug) {
   if (!release) throw new Error(`falta ${FLAGS.release} <etiqueta>`);
 
   const finalDirectory = path.join(videoDirectory(slug), "final");
-  const mp4File = path.join(finalDirectory, `${slug}.mp4`);
+  const mp4File = path.join(finalDirectory, `${slug}-web.mp4`);
   const subtitlesPath = `${SUBTITLES_DIRECTORY}/${slug}.js`;
   const cues = parseSrt(fs.readFileSync(path.join(finalDirectory, `${slug}.srt`), "utf8"));
   const data = readVideosFile(VIDEOS_FILE);
 
+  run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(finalDirectory, `${slug}.mp4`), ...WEB_ENCODING, mp4File]);
   fs.mkdirSync(path.join(ROOT, SUBTITLES_DIRECTORY), { recursive: true });
   fs.writeFileSync(path.join(ROOT, subtitlesPath), renderSubtitlesFile(slug, cues));
   data.lessons[slug] = {
@@ -152,7 +157,7 @@ function register(slug) {
   };
   fs.writeFileSync(VIDEOS_FILE, renderVideosFile(data));
 
-  console.log(`${slug}: ${data.lessons[slug].seconds} s, ${cues.length} subtítulos. Sube ${mp4File} a la Release ${release}.`);
+  console.log(`${slug}: ${data.lessons[slug].seconds} s, ${cues.length} subtítulos. Sube ${mp4File} a la Release ${release} como ${slug}.mp4.`);
 }
 
 function listStale() {
