@@ -1,5 +1,6 @@
 "use strict";
 
+const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
 
 const LAYOUT = Object.freeze({ name: "LAYOUT_WIDE", width: 13.333, height: 7.5 });
@@ -19,12 +20,14 @@ const COLORS = Object.freeze({
   rule: "E4E8F2",
   headerFill: "F4F6FB",
 });
-const SIZES = Object.freeze({ cover: 40, subtitle: 20, title: 28, points: 20, columns: 17, table: 14, maxCode: 14, minCode: 9, slideNumber: 10 });
+const SIZES = Object.freeze({ cover: 40, subtitle: 20, title: 28, points: 20, columns: 17, table: 16, maxCode: 20, minCode: 9, slideNumber: 10 });
 const CODE_MARK = "`";
 const POINTS_PER_INCH = 72;
 const MONOSPACE_WIDTH_EM = 0.6;
 const LINE_HEIGHT = 1.2;
 const CONTENT_MASTER = "CONTENIDO";
+const CODE_PADDING = 12 / POINTS_PER_INCH;
+const CODE_SLACK = 0.2;
 
 function runsOf(text, options = {}) {
   return text
@@ -52,6 +55,12 @@ function codeFontSize(lineCount, columnCount) {
   return Math.max(SIZES.minCode, Math.min(SIZES.maxCode, Math.floor(Math.min(byHeight, byWidth))));
 }
 
+function codePanelHeight(lineCount, fontSize) {
+  const textHeight = (lineCount * fontSize * LINE_HEIGHT) / POINTS_PER_INCH;
+
+  return Math.min(CONTENT_HEIGHT, textHeight + 2 * CODE_PADDING + CODE_SLACK);
+}
+
 function codeRuns(blocks) {
   const lines = blocks.flatMap((block, index) => [
     ...(index > 0 ? [{ text: " ", color: COLORS.codeText }] : []),
@@ -66,10 +75,10 @@ function addCode(presentation, slide, data) {
   const runs = codeRuns(data.blocks);
   const columns = Math.max(...runs.map((run) => run.text.length));
   const fontSize = codeFontSize(runs.length, columns);
-  const area = { x: MARGIN, y: CONTENT_TOP, w: CONTENT_WIDTH, h: CONTENT_HEIGHT };
+  const area = { x: MARGIN, y: CONTENT_TOP, w: CONTENT_WIDTH, h: codePanelHeight(runs.length, fontSize) };
 
   slide.addShape(presentation.ShapeType.rect, { ...area, fill: { color: COLORS.codeBackground }, line: { color: COLORS.codeBackground } });
-  slide.addText(runs, { ...area, fontFace: FONTS.code, fontSize, valign: "top", margin: 12, lineSpacingMultiple: 1 });
+  slide.addText(runs, { ...area, fontFace: FONTS.code, fontSize, valign: "top", margin: CODE_PADDING * POINTS_PER_INCH, lineSpacingMultiple: 1 });
 }
 
 function addColumns(slide, columns) {
@@ -138,14 +147,25 @@ function buildDeck(PptxGenJS, slides) {
   return presentation;
 }
 
-function loadPptxGenJS() {
+function pptxGenJSPath() {
   const globalModules = execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim();
 
-  return require(require.resolve("pptxgenjs", { paths: [globalModules] }));
+  return require.resolve("pptxgenjs", { paths: [globalModules] });
+}
+
+async function withoutFolderEntries(JSZip, buffer) {
+  const archive = await JSZip.loadAsync(buffer);
+  const folders = Object.keys(archive.files).filter((name) => archive.files[name].dir);
+  folders.forEach((name) => delete archive.files[name]);
+
+  return archive.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
 async function writeDeck(slides, file) {
-  await buildDeck(loadPptxGenJS(), slides).writeFile({ fileName: file });
+  const libraryPath = pptxGenJSPath();
+  const JSZip = require(require.resolve("jszip", { paths: [libraryPath] }));
+  const buffer = await buildDeck(require(libraryPath), slides).write({ outputType: "nodebuffer" });
+  fs.writeFileSync(file, await withoutFolderEntries(JSZip, buffer));
 }
 
-module.exports = { buildDeck, codeFontSize, writeDeck };
+module.exports = { buildDeck, codeFontSize, withoutFolderEntries, writeDeck };

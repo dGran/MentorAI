@@ -167,7 +167,7 @@ function listStale() {
   const stale = staleLessons(registry, fingerprints);
 
   if (stale.length === 0) {
-    console.log(`Las ${Object.keys(registry.lessons).length} presentaciones están al día con su lección.`);
+    console.log(`Presentaciones al día con su lección: ${Object.keys(registry.lessons).length}.`);
     return;
   }
 

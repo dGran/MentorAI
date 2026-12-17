@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { buildDeck, codeFontSize } = require("../presentacion-pptx.js");
+const { buildDeck, codeFontSize, withoutFolderEntries } = require("../presentacion-pptx.js");
 
 class FakeSlide {
   constructor(options) {
@@ -95,7 +95,29 @@ test("a table keeps its header and its cells, with code spans", () => {
 });
 
 test("the code font shrinks to fit long or wide blocks without going below a readable size", () => {
-  assert.equal(codeFontSize(5, 40), 14);
+  assert.equal(codeFontSize(5, 40), 20);
   assert.ok(codeFontSize(25, 106) <= 12);
   assert.equal(codeFontSize(200, 400), 9);
+});
+
+test("a short code block gets a panel its size, a long one never passes the content area", () => {
+  const shortCode = { kind: "code", title: "Corto", blocks: [{ label: "bash", lines: ["vendor/bin/behat"] }] };
+  const longCode = { kind: "code", title: "Largo", blocks: [{ label: "php", lines: Array.from({ length: 24 }, (_, index) => `linea ${index}`) }] };
+  const [, short, long] = buildDeck(FakePresentation, [SLIDES[0], shortCode, longCode]).slides;
+  const shortPanel = short.shapes[0].options;
+  const longPanel = long.shapes[0].options;
+
+  assert.ok(shortPanel.h < 1.5, `panel de ${shortPanel.h} pulgadas para dos líneas`);
+  assert.equal(longPanel.h, 7.5 - 1.45 - 0.7);
+  assert.equal(short.texts.at(-1).options.h, shortPanel.h);
+});
+
+test("the written pptx drops the folder entries that cloud viewers refuse", async () => {
+  const files = { "ppt/": { dir: true }, "ppt/slides/": { dir: true }, "ppt/slides/slide1.xml": { dir: false } };
+  const FakeZip = { loadAsync: async () => ({ files, generateAsync: async (options) => ({ names: Object.keys(files), options }) }) };
+
+  const written = await withoutFolderEntries(FakeZip, Buffer.from(""));
+
+  assert.deepEqual(written.names, ["ppt/slides/slide1.xml"]);
+  assert.equal(written.options.compression, "DEFLATE");
 });
