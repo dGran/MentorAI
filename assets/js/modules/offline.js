@@ -79,23 +79,29 @@
   function savedCourseSlugs() {
     const courses = window.MENTORAI_COURSES ?? [];
 
-    return Promise.all(courses.map((course) => isFullyCached(urlsForCourse(course.slug)))).then(
+    return Promise.all(courses.map((course) => isFullyCached(lessonUrlsForCourse(course.slug)))).then(
       (cached) => courses.filter((course, index) => cached[index]).map((course) => course.slug)
     );
   }
 
   /* ---------- URLs ---------- */
 
-  function urlsForCourse(slug) {
+  function lessonsOfCourse(slug) {
     const course = (window.MENTORAI_COURSES ?? []).find((c) => c.slug === slug);
 
     if (!course) return [];
 
-    const lessons = Array.isArray(course.modules)
+    return Array.isArray(course.modules)
       ? course.modules.flatMap((module) => module.lessons ?? [])
       : course.lessons ?? [];
+  }
 
-    return lessons.flatMap((lesson) => [`tutorials/${lesson}.html`, ...slideDataOf([lesson])]).map(absolute);
+  function lessonUrlsForCourse(slug) {
+    return lessonsOfCourse(slug).map((lesson) => absolute(`tutorials/${lesson}.html`));
+  }
+
+  function urlsForCourse(slug) {
+    return lessonsOfCourse(slug).flatMap((lesson) => [`tutorials/${lesson}.html`, ...slideDataOf([lesson])]).map(absolute);
   }
 
   function slideDataOf(lessons) {
@@ -465,6 +471,7 @@
 
   MentorAI.Offline = {
     urlsForCourse,
+    savedCourseSlugs,
     urlsForEverything,
     init() {
       injectNavLink();

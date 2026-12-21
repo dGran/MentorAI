@@ -11,12 +11,19 @@ const BASE = "https://example.test/MentorAI/";
 const COURSE = { slug: "gherkin-bdd", modules: [{ lessons: ["gk-con-presentacion", "gk-sin-presentacion"] }] };
 const REGISTRY = { lessons: { "gk-con-presentacion": { data: "tutorials/presentaciones/gk-con-presentacion.js" } } };
 
-function offlineWith(registry) {
+function cachesHolding(urls) {
+  const cache = { match: async (url) => (urls.includes(url) ? {} : undefined) };
+
+  return { has: async () => true, open: async () => cache };
+}
+
+function offlineWith(registry, cachedUrls = []) {
   const window = { MENTORAI_COURSES: [COURSE], ACADEMIA_TUTORIALS: [{ slug: "gk-con-presentacion" }], MENTORAI_LESSON_SLIDES: registry };
 
   window.window = window;
+  window.caches = cachesHolding(cachedUrls);
   window.MentorAI = { basePath: () => "" };
-  vm.runInNewContext(OFFLINE_SOURCE, { window, location: { href: `${BASE}cursos.html` }, URL });
+  vm.runInNewContext(OFFLINE_SOURCE, { window, location: { href: `${BASE}cursos.html` }, URL, caches: window.caches });
 
   return window.MentorAI.Offline;
 }
@@ -38,4 +45,14 @@ test("without presentations a course saves its lessons, as before", () => {
 
 test("downloading everything includes every presentation", () => {
   assert.ok(offlineWith(REGISTRY).urlsForEverything().includes(`${BASE}tutorials/presentaciones/gk-con-presentacion.js`));
+});
+
+test("a course saved before its lessons had slides is still listed as saved, so it can be removed", async () => {
+  const savedBeforeSlides = [`${BASE}tutorials/gk-con-presentacion.html`, `${BASE}tutorials/gk-sin-presentacion.html`];
+
+  assert.deepEqual(await offlineWith(REGISTRY, savedBeforeSlides).savedCourseSlugs(), ["gherkin-bdd"]);
+});
+
+test("a course missing one of its lessons is not listed as saved", async () => {
+  assert.deepEqual(await offlineWith(REGISTRY, [`${BASE}tutorials/gk-con-presentacion.html`]).savedCourseSlugs(), []);
 });
