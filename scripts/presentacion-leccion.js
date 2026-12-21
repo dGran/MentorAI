@@ -15,6 +15,7 @@ const PROSE_START = '<article class="prose"';
 const PROSE_END = "</article>";
 const BLOCK_KINDS = Object.freeze(["code", "table", "compare", "keypoints"]);
 const CONTENT_KEYS = Object.freeze(["points", ...BLOCK_KINDS]);
+const MULTI_BLOCK_KIND = "code";
 
 function proseOf(lessonHtml) {
   const start = lessonHtml.indexOf(PROSE_START);
@@ -65,6 +66,11 @@ function deckProblems(deck, lesson) {
 
     if (key === "points") {
       problems.push(...pointProblems(slide.points, where));
+      return;
+    }
+
+    if (key !== MULTI_BLOCK_KIND && Array.isArray(slide[key])) {
+      problems.push(`${where}: ${key} lleva un solo índice; solo ${MULTI_BLOCK_KIND} admite varios`);
       return;
     }
 

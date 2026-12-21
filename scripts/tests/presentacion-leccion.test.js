@@ -118,6 +118,16 @@ test("it refuses slides out of the lesson's order or pointing at what is not the
   assert.throws(() => buildSlides(missing, lessonWith(), COURSE), /no hay code 7 en la lección/);
 });
 
+test("only code slides take several blocks; a table, comparison or summary takes one", () => {
+  const lesson = lessonWith({ blocks: { ...lessonWith().blocks, keypoints: [lessonWith().blocks.keypoints[0], { heading: "Otro", items: ["Más."] }] } });
+  const twoSummaries = deckWith([
+    { section: "instalar", code: [0, 1] },
+    { section: "resumen", keypoints: [0, 1] },
+  ]);
+
+  assert.throws(() => buildSlides(twoSummaries, lesson, COURSE), /diapositiva 2: keypoints lleva un solo índice/);
+});
+
 test("it refuses a slide crowded with points", () => {
   const crowded = deckWith([
     { section: "instalar", points: Array.from({ length: 7 }, (_, point) => `Punto ${point}`) },
