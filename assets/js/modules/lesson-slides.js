@@ -7,6 +7,8 @@
   const VIEWER_MODULES = ["slide-render", "slides-viewer"];
   const BYTES_PER_MEGABYTE = 1024 * 1024;
   const UNAVAILABLE_CLASS = "is-unavailable";
+  const BUSY_ATTRIBUTE = "aria-busy";
+  const OPEN_LABEL = "Ver presentación";
   const ICONS = {
     slides: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
@@ -37,13 +39,27 @@
   function markUnavailable(button) {
     button.disabled = true;
     button.classList.add(UNAVAILABLE_CLASS);
-    label(button, ICONS.slides, "Presentación no disponible sin conexión");
+    label(button, ICONS.slides, window.navigator.onLine ? "Presentación no disponible" : "Presentación no disponible sin conexión");
+  }
+
+  function markAvailable(button) {
+    button.disabled = false;
+    button.classList.remove(UNAVAILABLE_CLASS);
+    label(button, ICONS.slides, OPEN_LABEL);
   }
 
   function openViewer(slug, entry, button) {
+    if (button.getAttribute(BUSY_ATTRIBUTE) === "true") return;
+
+    button.setAttribute(BUSY_ATTRIBUTE, "true");
     Promise.all([MentorAI.loadModules(VIEWER_MODULES), MentorAI.loadScript(entry.data)])
       .then(() => MentorAI.SlidesViewer.open({ slides: window.MENTORAI_SLIDES[slug], lessonTitle: lessonTitle(), opener: button }))
-      .catch(() => markUnavailable(button));
+      .catch(() => markUnavailable(button))
+      .finally(() => button.removeAttribute(BUSY_ATTRIBUTE));
+  }
+
+  function retryWhenOnline(button) {
+    if (button.classList.contains(UNAVAILABLE_CLASS)) markAvailable(button);
   }
 
   function buildOpenButton(slug, entry) {
@@ -52,8 +68,9 @@
     button.type = "button";
     button.className = "tutorial-action";
     button.setAttribute("aria-haspopup", "dialog");
-    label(button, ICONS.slides, "Ver presentación");
+    markAvailable(button);
     button.addEventListener("click", () => openViewer(slug, entry, button));
+    window.addEventListener("online", () => retryWhenOnline(button));
 
     return button;
   }

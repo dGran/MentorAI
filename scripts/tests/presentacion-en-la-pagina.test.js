@@ -141,8 +141,9 @@ test("closing the viewer removes it and gives focus back to the button that open
   assert.equal(document.activeElement, open);
 });
 
-test("if the slides cannot be loaded the button says so instead of doing nothing", async () => {
-  const { actions } = pageWith({ canLoadSlides: false });
+test("if the slides cannot be loaded offline the button says so, and works again when the connection is back", async () => {
+  const page = pageWith({ canLoadSlides: false, isOnline: false });
+  const { actions, window, MentorAI, document } = page;
 
   await flush();
 
@@ -153,6 +154,54 @@ test("if the slides cannot be loaded the button says so instead of doing nothing
 
   assert.equal(open.disabled, true);
   assert.equal(labelOf(open), "Presentación no disponible sin conexión");
+
+  MentorAI.loadScript = () => {
+    window.MENTORAI_SLIDES = { [SLUG]: SLIDES };
+    return Promise.resolve();
+  };
+  window.navigator.onLine = true;
+  window.emit("online");
+
+  assert.equal(open.disabled, false);
+  assert.equal(labelOf(open), "Ver presentación");
+
+  open.click();
+  await flush();
+
+  assert.equal(document.body.byClass("slides-viewer").open, true);
+});
+
+test("a failure with a connection does not blame the connection", async () => {
+  const { actions } = pageWith({ canLoadSlides: false, isOnline: true });
+
+  await flush();
+  actions.children[0].click();
+  await flush();
+
+  assert.equal(labelOf(actions.children[0]), "Presentación no disponible");
+});
+
+test("clicking again while the slides are still loading opens a single viewer", async () => {
+  const { actions, window, MentorAI, document } = pageWith();
+  let finishLoading;
+  const loading = new Promise((resolve) => {
+    finishLoading = () => {
+      window.MENTORAI_SLIDES = { [SLUG]: SLIDES };
+      resolve();
+    };
+  });
+
+  MentorAI.loadScript = () => loading;
+  await flush();
+
+  const open = actions.children[0];
+
+  open.click();
+  open.click();
+  finishLoading();
+  await flush();
+
+  assert.equal(document.body.findAll((element) => element.classes.has("slides-viewer")).length, 1);
 });
 
 test("slide text is set as text, so markup in the lesson's words is never parsed", () => {
