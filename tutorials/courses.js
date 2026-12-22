@@ -15,6 +15,12 @@
    piezas del manifest que no aparecen en ningún curso son
    "artículos" sueltos.
 
+   "media" (opcional) declara los formatos que acompañan a cada
+   lección publicada del curso: una lista con "audio", "video" y
+   "slides". Sin el campo, el curso no declara ninguno. validar.js
+   avisa de la lección que no tiene su entrada en tutorials/audios.js,
+   videos.js o presentaciones.js, y cursos.html lo indica en la ficha.
+
    Mismo patrón que el manifest: un .js que asigna a un global,
    incluido con <script> antes de los módulos de assets/js/modules/
    (funciona en file://).
@@ -1150,6 +1156,7 @@ window.MENTORAI_COURSES = [
       "BDD de principio a fin con Gherkin: qué problema resuelve, cómo se descubren los ejemplos con Example Mapping, la sintaxis y los datos de un .feature, escribir escenarios que se leen y los antipatrones que los estropean, automatizarlos con Behat 4 contra la capa adecuada, llevar el mismo .feature a Cucumber-JS y pytest-bdd, correr la suite en CI como documentación viva y usar Gherkin como criterio de aceptación en el equipo.",
     level: "Principiante",
     icon: "code",
+    media: ["audio"],
     modules: [
       {
         title: "Por qué BDD",

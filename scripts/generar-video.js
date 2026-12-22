@@ -7,6 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { run, synthesizeSentence, durationSeconds, loadPlaywright, sitePronouncer } = require("./voz-local.js");
+const { fingerprintOfLesson } = require("./huella-de-leccion.js");
 const {
   focusTarget,
   numberedScenes,
@@ -153,6 +154,7 @@ function register(slug) {
     seconds: durationSeconds(mp4File),
     bytes: fs.statSync(mp4File).size,
     guionSha256: guionFingerprint(fs.readFileSync(guionFile(slug), "utf8")),
+    sourceSha256: fingerprintOfLesson(path.join(ROOT, "tutorials"), slug),
     subtitles: subtitlesPath,
   };
   fs.writeFileSync(VIDEOS_FILE, renderVideosFile(data));

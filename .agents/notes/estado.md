@@ -45,8 +45,9 @@ curso `gherkin-bdd` está grabado con Piper «Sharvard F» en la Release `audio-
 lo comparten el narrador y el generador), `recorded-audio.js` y `tutorial-audio.js` (379 líneas).
 `scripts/generar-audio.js --curso <slug>` (local, Playwright + Piper + ffmpeg) graba lo desfasado y guarda la
 huella del texto; `--desfasados` lista lo que ya no corresponde. Falta la valoración del usuario tras escuchar y
-probar en iPhone el respaldo (WebKit puede ignorar un `speak()` fuera del clic). Hasta MEN-109, editar una
-lección grabada deja sonando el MP3 viejo: ejecutar `--desfasados` y regenerar.
+probar en iPhone el respaldo (WebKit puede ignorar un `speak()` fuera del clic). Desde MEN-109, `validar.js`
+avisa sin navegador de la lección grabada que cambió (huella `sourceSha256`: el `article`, la pronunciación y
+sus preguntas de repaso); `--desfasados` sigue siendo la comprobación exacta antes de regenerar.
 
 **Vídeo de lección (2026-12-16, MEN-104, v122).** `gk-behat-primeros-pasos` lleva encima de la prosa su vídeo
 (14 min 14 s, la lección entera), alojado en la Release `video-gherkin-bdd`. `tutorials/videos.js`
@@ -58,7 +59,7 @@ lección, graba sus escenas sin cursor y sin el vídeo ya publicado, y al regist
 (`WEB_ENCODING`: H.264 CRF 34 `stillimage`, AAC 64k mono, 4,4 MB/min; el máster CRF 20 pesaba 396 MB, la web
 63 MB). Producción del piloto: voz 1 min, 12 escenas unos 13 min, montaje 6 min, recodificar 2 min. Falta la
 valoración del usuario y probarlo en iPhone: GitHub sirve el MP4 como `application/octet-stream` y no se ha
-medido en WebKit. Hasta MEN-109, `validar.js` no comprueba `videos.js` ni los subtítulos.
+medido en WebKit. Desde MEN-109, `validar.js` comprueba `videos.js`, los subtítulos y la huella de la lección.
 
 **Catálogo para Nexo (2026-12-13, MEN-105):** `tutorials/catalog.json`, generado por `scripts/generar-catalogo.js`
 y comprobado por `validar.js`, es lo que lee el módulo de Formación de Nexo desde Pages. Ninguna página lo carga.

@@ -8,6 +8,7 @@ const { pathToFileURL } = require("node:url");
 const vm = require("node:vm");
 const { textFingerprint, staleLessons, renderDataFile, readDataFile } = require("./audio-grabado.js");
 const { VOICE, run, synthesizeSentence, durationSeconds, loadPlaywright } = require("./voz-local.js");
+const { fingerprintOfLesson } = require("./huella-de-leccion.js");
 
 const TUTORIALS_DIRECTORY = path.join(process.cwd(), "tutorials");
 const DATA_FILE = path.join(TUTORIALS_DIRECTORY, "audios.js");
@@ -163,7 +164,14 @@ async function generateCourse(courseSlug) {
     const measure = recordAndMeasure(chunks, mp3File);
     const { seconds, bytes } = measure;
 
-    data.lessons[slug] = { url: `${RELEASES_URL}/${release}/${slug}.mp3`, voice: VOICE.id, textSha256: fingerprint, seconds, bytes };
+    data.lessons[slug] = {
+      url: `${RELEASES_URL}/${release}/${slug}.mp3`,
+      voice: VOICE.id,
+      textSha256: fingerprint,
+      sourceSha256: fingerprintOfLesson(TUTORIALS_DIRECTORY, slug),
+      seconds,
+      bytes,
+    };
     fs.writeFileSync(DATA_FILE, renderDataFile(data));
     addMeasure(totals, measure);
     console.log(lessonReport(slug, chunks.length, measure));
