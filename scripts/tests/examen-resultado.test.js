@@ -8,14 +8,11 @@ const vm = require("node:vm");
 
 const MODULES = path.join(__dirname, "..", "..", "assets", "js", "modules");
 const MODULES_IN_PAGE_ORDER = ["storage.js", "quiz.js"];
-const COURSE = "gherkin-bdd";
-const KEY = `academia-quiz-${COURSE}`;
 
-function storedResultOf(raw) {
-  const entries = new Map([[KEY, raw]]);
+function quizModule() {
   const sandbox = {
     console,
-    localStorage: { getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => entries.set(key, value), removeItem: (key) => entries.delete(key) },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     document: { readyState: "loading", addEventListener() {}, querySelector: () => null, getElementById: () => null },
   };
   sandbox.window = sandbox;
@@ -25,15 +22,21 @@ function storedResultOf(raw) {
     vm.runInContext(fs.readFileSync(path.join(MODULES, file), "utf8"), sandbox, { filename: file });
   }
 
-  return JSON.parse(JSON.stringify(sandbox.MentorAI.Quiz.resultOf(COURSE)));
+  return sandbox.MentorAI.Quiz;
 }
 
-test("a stored exam result with a numeric best score is read as it is", () => {
-  assert.deepEqual(storedResultOf('{"passed":true,"bestScore":9,"attempts":2}'), { passed: true, bestScore: 9, attempts: 2 });
+const mergedResult = (previous, passed, score) => JSON.parse(JSON.stringify(quizModule().mergedResult(previous, passed, score)));
+
+test("the first attempt starts from nothing", () => {
+  assert.deepEqual(mergedResult(null, false, 4), { passed: false, bestScore: 4, attempts: 1 });
 });
 
-test("a stored exam result without a numeric best score reads as no result, so a new attempt starts clean", () => {
-  assert.equal(storedResultOf('{"passed":false,"attempts":2}'), null);
-  assert.equal(storedResultOf('{"passed":true,"bestScore":null,"attempts":3}'), null);
-  assert.equal(storedResultOf('{"passed":true,"bestScore":"9","attempts":3}'), null);
+test("a later attempt keeps the best score, the pass and counts the attempt", () => {
+  assert.deepEqual(mergedResult({ passed: true, bestScore: 9, attempts: 2 }, false, 3), { passed: true, bestScore: 9, attempts: 3 });
+});
+
+test("a stored result without a numeric best score keeps its pass and attempts, and never saves a broken score", () => {
+  assert.deepEqual(mergedResult({ passed: true, attempts: 3 }, false, 3), { passed: true, bestScore: 3, attempts: 4 });
+  assert.deepEqual(mergedResult({ passed: false, bestScore: null, attempts: 2 }, true, 8), { passed: true, bestScore: 8, attempts: 3 });
+  assert.deepEqual(mergedResult({ passed: "yes", bestScore: "9" }, false, 5), { passed: false, bestScore: 5, attempts: 1 });
 });
