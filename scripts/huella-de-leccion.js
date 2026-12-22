@@ -15,8 +15,10 @@ function heroOf(lessonHtml) {
   return HERO_PATTERNS.map((pattern) => lessonHtml.match(pattern)?.[0] ?? "").join("\n");
 }
 
-function pronunciationUsedIn(text, pronunciation) {
-  return Object.fromEntries(Object.entries(pronunciation).filter(([term]) => text.includes(term)));
+function pronunciationUsedIn(html, pronunciation) {
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  return Object.fromEntries(Object.entries(pronunciation).filter(([term]) => html.includes(term) || text.includes(term)));
 }
 
 function lessonSourceFingerprint(lessonHtml, pronunciation, checks) {

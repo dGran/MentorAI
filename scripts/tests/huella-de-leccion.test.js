@@ -31,6 +31,13 @@ test("no cambia por un término de pronunciación que la lección no usa", () =>
   assert.equal(lessonSourceFingerprint(lesson("Texto"), { ...PRONUNCIATION, Zzyzx: "sisics" }, CHECKS), BASE);
 });
 
+test("cuenta un término de varias palabras aunque lo partan una etiqueta o un salto de línea", () => {
+  const split = lesson("Usa <code>GROUP</code>\n  BY aquí");
+  const withTerm = (pronunciation) => lessonSourceFingerprint(split, { ...PRONUNCIATION, "GROUP BY": pronunciation }, CHECKS);
+
+  assert.notEqual(withTerm("grup bai"), withTerm("grup bái"));
+});
+
 test("no cambia por lo que hay fuera del hero y del artículo", () => {
   assert.equal(lessonSourceFingerprint(lesson("Texto", { outside: "<nav>Menú</nav>" }), PRONUNCIATION, CHECKS), BASE);
 });
