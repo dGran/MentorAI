@@ -73,6 +73,11 @@ function checkSubtitles({ registries, subtitleFiles, exists }, report) {
   for (const [slug, video] of Object.entries(registries.video)) {
     if (video.subtitles === undefined) continue;
 
+    if (typeof video.subtitles !== "string") {
+      report.errors.push(`${MEDIA_KINDS.video}: los subtítulos de «${slug}» no son una ruta`);
+      continue;
+    }
+
     used.add(video.subtitles);
 
     if (!exists(video.subtitles)) report.errors.push(`${MEDIA_KINDS.video}: los subtítulos de «${slug}» apuntan a ${video.subtitles}, que no existe`);
@@ -95,6 +100,11 @@ function checkSubtitles({ registries, subtitleFiles, exists }, report) {
 
 function checkSlidesData({ registries, exists }, report) {
   for (const [slug, slides] of Object.entries(registries.slides)) {
+    if (typeof slides.data !== "string") {
+      report.errors.push(`${MEDIA_KINDS.slides}: «${slug}» no dice dónde están sus datos (data)`);
+      continue;
+    }
+
     if (!exists(slides.data)) report.errors.push(`${MEDIA_KINDS.slides}: los datos de «${slug}» apuntan a ${slides.data}, que no existe`);
   }
 }

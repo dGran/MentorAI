@@ -34,6 +34,7 @@ const WEB_ENCODING = Object.freeze([
   "-c:v", "libx264", "-preset", "slow", "-crf", "34", "-tune", "stillimage", "-pix_fmt", "yuv420p",
   "-c:a", "aac", "-b:a", "64k", "-ac", "1", "-sn", "-movflags", "+faststart",
 ]);
+const SOURCE_FINGERPRINT_FILE = "lesson.sha256";
 const FLAGS = Object.freeze({ lesson: "--leccion", prepare: "--preparar", register: "--registrar", release: "--release", stale: "--desfasados" });
 const STALE_EXIT_CODE = 1;
 const FAILURE_EXIT_CODE = 2;
@@ -117,6 +118,18 @@ function ensureVideoProject(slug) {
   execFileSync("node", [VIDEO_DEMO, "new", slug, "--external", `${SITE_URL}/${slug}.html`], { stdio: "inherit" });
 }
 
+function sourceFingerprintFile(slug) {
+  return path.join(videoDirectory(slug), SOURCE_FINGERPRINT_FILE);
+}
+
+function preparedSourceFingerprint(slug) {
+  const file = sourceFingerprintFile(slug);
+
+  if (!fs.existsSync(file)) throw new Error(`falta ${file}: vuelve a ejecutar ${FLAGS.prepare} ${slug}`);
+
+  return fs.readFileSync(file, "utf8").trim();
+}
+
 async function prepare(slug) {
   const guion = JSON.parse(fs.readFileSync(guionFile(slug), "utf8"));
   await checkAgainstLesson(guion);
@@ -128,6 +141,7 @@ async function prepare(slug) {
   const totalSeconds = Object.values(secondsByNumber).reduce((sum, seconds) => sum + seconds, 0);
 
   fs.writeFileSync(path.join(directory, "video.json"), `${JSON.stringify(buildVideoJson(guion), null, 2)}\n`);
+  fs.writeFileSync(sourceFingerprintFile(slug), `${fingerprintOfLesson(path.join(ROOT, "tutorials"), slug)}\n`);
   fs.writeFileSync(path.join(directory, "record.mjs"), buildRecordModule(guion, `${SITE_URL}/${slug}.html`, secondsByNumber));
 
   console.log(`${Object.keys(secondsByNumber).length} frases, ${(totalSeconds / 60).toFixed(1)} min de voz, en ${directory}`);
@@ -154,7 +168,7 @@ function register(slug) {
     seconds: durationSeconds(mp4File),
     bytes: fs.statSync(mp4File).size,
     guionSha256: guionFingerprint(fs.readFileSync(guionFile(slug), "utf8")),
-    sourceSha256: fingerprintOfLesson(path.join(ROOT, "tutorials"), slug),
+    sourceSha256: preparedSourceFingerprint(slug),
     subtitles: subtitlesPath,
   };
   fs.writeFileSync(VIDEOS_FILE, renderVideosFile(data));

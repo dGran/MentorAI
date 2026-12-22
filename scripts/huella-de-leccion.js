@@ -9,9 +9,23 @@ const { proseOf } = require("./presentacion-leccion.js");
 const FINGERPRINT_ALGORITHM = "sha256";
 const PRONUNCIATION_GLOBAL = "MENTORAI_PRONUNCIATION";
 const CHECKS_GLOBAL = "MENTORAI_CHECKS";
+const HERO_PATTERNS = Object.freeze([/<h1 class="tutorial-hero__title"[^>]*>[\s\S]*?<\/h1>/, /<p class="tutorial-hero__lead"[^>]*>[\s\S]*?<\/p>/]);
+
+function heroOf(lessonHtml) {
+  return HERO_PATTERNS.map((pattern) => lessonHtml.match(pattern)?.[0] ?? "").join("\n");
+}
+
+function pronunciationUsedIn(text, pronunciation) {
+  return Object.fromEntries(Object.entries(pronunciation).filter(([term]) => text.includes(term)));
+}
 
 function lessonSourceFingerprint(lessonHtml, pronunciation, checks) {
-  const source = JSON.stringify({ prose: proseOf(lessonHtml), pronunciation, checks: checks ?? [] });
+  const normalized = lessonHtml.replace(/\r\n/g, "\n");
+  const hero = heroOf(normalized);
+  const prose = proseOf(normalized);
+  const questions = checks ?? [];
+  const narrated = [hero, prose, JSON.stringify(questions)].join("\n");
+  const source = JSON.stringify({ hero, prose, pronunciation: pronunciationUsedIn(narrated, pronunciation), checks: questions });
 
   return crypto.createHash(FINGERPRINT_ALGORITHM).update(source).digest("hex");
 }

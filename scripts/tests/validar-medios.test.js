@@ -144,3 +144,20 @@ test("una entrada sin huella da aviso, y una lección que no se puede leer cuent
     "tutorials/audios.js: «leccion-b» cambió después de generar su audio; regenéralo",
   ]);
 });
+
+test("unos subtítulos o unos datos de presentación que no son una ruta son un error, sin romper el validador", () => {
+  const report = mediaProblems(
+    context({
+      registries: {
+        audio: {},
+        video: { "leccion-a": { sourceSha256: FRESH, subtitles: null } },
+        slides: { "leccion-b": { sourceSha256: FRESH } },
+      },
+    })
+  );
+
+  assert.deepEqual(report.errors, [
+    "tutorials/videos.js: los subtítulos de «leccion-a» no son una ruta",
+    "tutorials/presentaciones.js: «leccion-b» no dice dónde están sus datos (data)",
+  ]);
+});

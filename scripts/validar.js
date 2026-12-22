@@ -708,7 +708,15 @@ function validarMedios() {
   const subtitulos = existe(carpetaDeSubtitulos)
     ? fs.readdirSync(path.join(ROOT, carpetaDeSubtitulos)).filter((f) => f.endsWith(".js")).map((f) => `${carpetaDeSubtitulos}/${f}`)
     : [];
-  const fuentes = narrationSources(path.join(ROOT, "tutorials"));
+  let fuentes;
+
+  try {
+    fuentes = narrationSources(path.join(ROOT, "tutorials"));
+  } catch (fallo) {
+    error(`tutorials/pronunciacion.js o tutorials/checks.js no se pueden evaluar para la huella de los medios: ${fallo.message}`);
+    return;
+  }
+
   const resultado = mediaProblems({
     courses: cursos,
     manifest,

@@ -154,7 +154,14 @@ async function generateCourse(courseSlug) {
   await withNarrations(lessonsOfCourse(courseSlug), async (slug, chunks) => {
     const fingerprint = textFingerprint(chunks, VOICE.id);
     const mp3File = path.join(outputDirectory, `${slug}.mp3`);
-    const isCurrent = data.lessons[slug]?.textSha256 === fingerprint && fs.existsSync(mp3File);
+    const isNarrationUnchanged = data.lessons[slug]?.textSha256 === fingerprint;
+
+    if (isNarrationUnchanged) {
+      data.lessons[slug].sourceSha256 = fingerprintOfLesson(TUTORIALS_DIRECTORY, slug);
+      fs.writeFileSync(DATA_FILE, renderDataFile(data));
+    }
+
+    const isCurrent = isNarrationUnchanged && fs.existsSync(mp3File);
 
     if (isCurrent && !isForced) {
       console.log(`${slug}: al día, no se regenera`);
