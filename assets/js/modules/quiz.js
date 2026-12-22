@@ -29,7 +29,9 @@
   }
 
   function loadResult(courseSlug) {
-    return MentorAI.readJson(storageKey(courseSlug), null);
+    const stored = MentorAI.readJson(storageKey(courseSlug), null);
+
+    return Number.isFinite(stored?.bestScore) ? stored : null;
   }
 
   function saveResult(courseSlug, passed, score) {
