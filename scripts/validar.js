@@ -18,6 +18,9 @@ const path = require("path");
 const vm = require("vm");
 const { execFileSync } = require("child_process");
 const reglas = require("./reglas-del-catalogo");
+const { mediaProblems } = require("./validar-medios");
+const { narrationSources, fingerprintOfLesson } = require("./huella-de-leccion");
+const { sourceFingerprint } = require("./presentacion-leccion");
 
 const ROOT = path.join(__dirname, "..");
 const errores = [];
@@ -688,6 +691,50 @@ function validarCatalogoPublico() {
   }
 }
 
+function registroDe(fichero, global) {
+  const sandbox = { window: {} };
+
+  try {
+    vm.runInNewContext(leer(fichero), sandbox);
+  } catch (fallo) {
+    error(`${fichero} no se puede evaluar: ${fallo.message}`);
+  }
+
+  return sandbox.window[global]?.lessons ?? {};
+}
+
+function validarMedios() {
+  const carpetaDeSubtitulos = "tutorials/subtitulos";
+  const subtitulos = existe(carpetaDeSubtitulos)
+    ? fs.readdirSync(path.join(ROOT, carpetaDeSubtitulos)).filter((f) => f.endsWith(".js")).map((f) => `${carpetaDeSubtitulos}/${f}`)
+    : [];
+  let fuentes;
+
+  try {
+    fuentes = narrationSources(path.join(ROOT, "tutorials"));
+  } catch (fallo) {
+    error(`tutorials/pronunciacion.js o tutorials/checks.js no se pueden evaluar para la huella de los medios: ${fallo.message}`);
+    return;
+  }
+
+  const resultado = mediaProblems({
+    courses: cursos,
+    manifest,
+    registries: {
+      audio: registroDe("tutorials/audios.js", "MENTORAI_RECORDED_AUDIO"),
+      video: registroDe("tutorials/videos.js", "MENTORAI_LESSON_VIDEOS"),
+      slides: registroDe("tutorials/presentaciones.js", "MENTORAI_LESSON_SLIDES"),
+    },
+    subtitleFiles: Object.fromEntries(subtitulos.map((fichero) => [fichero, leer(fichero)])),
+    exists: existe,
+    lessonFingerprint: (slug) => fingerprintOfLesson(path.join(ROOT, "tutorials"), slug, fuentes),
+    slidesFingerprint: (slug) => sourceFingerprint(leer(`tutorials/${slug}.html`), leer(`scripts/presentaciones/${slug}.json`)),
+  });
+
+  resultado.errors.forEach(error);
+  resultado.warnings.forEach(aviso);
+}
+
 validarSintaxis();
 validarManifest();
 validarCursosYRutas();
@@ -728,6 +775,7 @@ validarCss();
 validarIndiceDeBusqueda();
 validarResumenDeExamenes();
 validarCatalogoPublico();
+validarMedios();
 
 console.log(`\n  Catálogo: ${manifest.length} tutoriales · ${cursos.length} cursos · ${rutas.length} rutas`);
 console.log(

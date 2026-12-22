@@ -122,6 +122,16 @@
 
   /* ---------- Tarjeta de curso ---------- */
 
+  const MEDIA_LABELS = Object.freeze({ audio: "Con audio", video: "Con vídeo", slides: "Con presentación" });
+
+  function mediaHtml(course) {
+    const labels = (course.media ?? []).map((kind) => MEDIA_LABELS[kind]).filter(Boolean);
+
+    if (labels.length === 0) return "";
+
+    return `<div class="course-card__media">${labels.map((label) => `<span>${MentorAI.escapeHtml(label)}</span>`).join("")}</div>`;
+  }
+
   function courseCardHtml(course, manifest) {
     const { escapeHtml, Icons } = MentorAI;
     const stats = progressOf(course, manifest);
@@ -142,6 +152,7 @@
         <span>${escapeHtml(lessonsLabel)}</span>
         <span>${escapeHtml(course.level ?? "")}</span>
       </div>
+      ${mediaHtml(course)}
       ${MentorAI.Exams?.badgeHtml(course) ?? ""}
     </a>`;
   }

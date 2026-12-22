@@ -64,6 +64,7 @@ function curso(entrada, examenes) {
     title: entrada.title,
     summary: entrada.summary,
     level: entrada.level,
+    media: entrada.media ?? [],
     modules: modulosDe(entrada),
     exam: examenDe(examenes[entrada.slug]),
   };

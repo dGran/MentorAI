@@ -94,6 +94,7 @@ test("un curso con módulos conserva sus módulos y resume su examen", () => {
     title: "PHP a fondo",
     summary: "El motor por dentro.",
     level: "Intermedio",
+    media: [],
     modules: [{ title: "El motor", summary: "Cómo ejecuta.", lessons: ["php-fpm", "opcache"] }],
     exam: { questions: 2, passingScore: 70 },
   });
@@ -104,6 +105,13 @@ test("un curso con lecciones directas sale como un módulo sin título y sin exa
 
   assert.deepEqual(conLecciones.modules, [{ title: null, summary: null, lessons: ["git-commits", "git-ramas"] }]);
   assert.equal(conLecciones.exam, null);
+});
+
+test("un curso lleva los formatos que declara, y una lista vacía si no declara ninguno", () => {
+  const conMedios = { ...CURSO_CON_LECCIONES, media: ["audio", "slides"] };
+  const { courses } = JSON.parse(construir({ tutoriales: [TUTORIAL], cursos: [CURSO_CON_MODULOS, conMedios], rutas: [RUTA], examenes: EXAMENES }));
+
+  assert.deepEqual(courses.map((curso) => curso.media), [[], ["audio", "slides"]]);
 });
 
 test("una ruta conserva el orden y el tipo de sus pasos", () => {

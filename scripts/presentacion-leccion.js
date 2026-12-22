@@ -18,12 +18,13 @@ const CONTENT_KEYS = Object.freeze(["points", ...BLOCK_KINDS]);
 const MULTI_BLOCK_KIND = "code";
 
 function proseOf(lessonHtml) {
-  const start = lessonHtml.indexOf(PROSE_START);
-  const end = lessonHtml.indexOf(PROSE_END, start);
+  const normalized = lessonHtml.replace(/\r\n/g, "\n");
+  const start = normalized.indexOf(PROSE_START);
+  const end = normalized.indexOf(PROSE_END, start);
 
   if (start === -1 || end === -1) throw new Error("la lección no tiene <article class=\"prose\">");
 
-  return lessonHtml.slice(start, end + PROSE_END.length);
+  return normalized.slice(start, end + PROSE_END.length);
 }
 
 function sourceFingerprint(lessonHtml, deckText) {
