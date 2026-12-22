@@ -1,0 +1,210 @@
+{
+  "lesson": "gk-behat-primeros-pasos",
+  "slides": [
+    {
+      "section": "inicio",
+      "title": "De ejemplos escritos a una comprobación que se ejecuta",
+      "points": [
+        "La regla del envío gratis ya está escrita como dos ejemplos frontera: 50,00 € no paga envío y 49,99 € paga 4,95 €.",
+        "En esta lección ese texto revisable se convierte en una comprobación que se ejecuta.",
+        "Instalas Behat, lo conectas con una clase `Carrito` de dominio y recorres los estados de un escenario: indefinido, pendiente, rojo y verde.",
+        "Todo se ejecutó en Docker con `composer:2.7.2` (PHP 8.3) y las salidas son reales. `exit=N` es el código de salida, añadido con `echo \"exit=$?\"`."
+      ]
+    },
+    {
+      "section": "inicio",
+      "title": "Dato que caduca: Behat 4 no es Behat 3",
+      "points": [
+        "Escrito contra Behat 4.1.1 (20 de noviembre de 2026) con behat/gherkin 4.19.0.",
+        "Ya no hay anotaciones en docblock (`@Given`): solo atributos de PHP (`#[Given]`).",
+        "Ya no hay `behat.yml`: la configuración es un fichero `behat.php`.",
+        "Si un ejemplo usa cualquiera de las dos cosas, es de Behat 3."
+      ]
+    },
+    {
+      "section": "instalar",
+      "points": [
+        "Behat es una dependencia de desarrollo, como PHPUnit: va en `require-dev` y no viaja a producción.",
+        "Composer instala también behat/gherkin, el analizador de los `.feature`, y algunos componentes de Symfony.",
+        "El ejecutable queda en `vendor/bin/behat`. Tu código de dominio vive en `src/` con su autoload PSR-4."
+      ]
+    },
+    { "section": "instalar", "code": [0, 1] },
+    { "section": "instalar", "title": "El composer.json completo del laboratorio", "code": 2 },
+    { "section": "init", "code": [3, 4] },
+    {
+      "section": "init",
+      "title": "Tres piezas, cada una con su papel",
+      "points": [
+        "`features/` guarda los `.feature`.",
+        "`features/bootstrap/` guarda los contextos: las clases PHP con el código de cada paso.",
+        "Behat registra esa carpeta en su propio autoload: sus clases no necesitan espacio de nombres ni entrada en `composer.json`.",
+        "`FeatureContext.php` es el contexto inicial, vacío."
+      ]
+    },
+    { "section": "init", "title": "El contexto tal como lo genera --init", "code": 5 },
+    {
+      "section": "init",
+      "title": "Una instancia del contexto por escenario",
+      "points": [
+        "Lo dice el docblock: cada escenario recibe su propia instancia del contexto.",
+        "Es la garantía que hace independientes a los escenarios: lo que guardes en una propiedad no llega al escenario siguiente."
+      ]
+    },
+    {
+      "section": "behat-php",
+      "points": [
+        "`--init` no crea fichero de configuración: sin él, Behat usa una suite por defecto que lee `features/` con `FeatureContext`.",
+        "En cuanto tengas más de un contexto o más de una suite lo necesitarás, así que mejor tenerlo desde el principio.",
+        "Es un fichero PHP que devuelve un objeto `Behat\\Config\\Config`: autocompletado y errores de tipos en el editor."
+      ]
+    },
+    { "section": "behat-php", "code": 6 },
+    { "section": "behat-php", "title": "Las piezas de behat.php", "table": 0 },
+    { "section": "feature", "title": "La primera característica, sin cambios", "code": 7 },
+    {
+      "section": "indefinidos",
+      "points": [
+        "Ejecuta Behat antes de escribir una línea de PHP.",
+        "`--snippets-for` le dice en qué contexto quieres los fragmentos de código; sin esa opción, Behat te lo pregunta por pantalla."
+      ]
+    },
+    { "section": "indefinidos", "title": "Primera ejecución", "code": 8 },
+    { "section": "indefinidos", "title": "Primera ejecución: la salida", "code": 9 },
+    {
+      "section": "indefinidos",
+      "title": "Lo que ha hecho Behat",
+      "points": [
+        "Ha leído los dos escenarios y no ha encontrado código para ninguna frase.",
+        "Propone un snippet por cada frase distinta: tres, no seis, porque los dos escenarios comparten frases.",
+        "Ha generalizado: `50,00` y `4,95` se convierten en `:arg1`, porque detecta los números y los textos entre comillas.",
+        "La última línea dice `exit=0`: con pasos indefinidos, Behat termina con éxito."
+      ]
+    },
+    { "section": "indefinidos", "title": "Que Behat escriba los snippets: --append-snippets", "code": [10, 11] },
+    {
+      "section": "indefinidos",
+      "title": "De indefinido a pendiente",
+      "points": [
+        "Ahora cada paso tiene definición, pero las definiciones lanzan `PendingException`.",
+        "Solo se ejecuta el primer paso de cada escenario: en cuanto uno no pasa, Behat salta los siguientes (los 4 «skipped»).",
+        "No tiene sentido comprobar el resultado de una acción que no se ha hecho."
+      ]
+    },
+    { "section": "indefinidos", "title": "El escenario, pendiente", "code": 12 },
+    {
+      "section": "patrones",
+      "points": [
+        "El texto de `#[Given('...')]` es un patrón con el que Behat casa las frases. Hay dos sintaxis.",
+        "Turnip, la que genera por defecto: texto literal con marcadores `:nombre`.",
+        "Un marcador captura una palabra de letras, números, puntos y comas (`3`, `49,99`, `café`) o un texto entre comillas, sin las comillas."
+      ]
+    },
+    { "section": "patrones", "title": "Turnip: un marcador y dos atajos", "table": 1 },
+    { "section": "patrones", "title": "La otra sintaxis: expresiones regulares", "code": [13, 14] },
+    {
+      "section": "patrones",
+      "title": "Turnip por defecto, regex cuando no basta",
+      "points": [
+        "El snippet de regex ha partido el importe en dos argumentos (euros y céntimos), que no es lo que quieres.",
+        "Con expresiones regulares tienes control total, y también todo el trabajo: anclar con `^` y `$`, escapar, decidir los grupos.",
+        "Pasa a regex solo cuando el argumento no encaje en turnip: una fecha `15/08/2026` tiene barras y turnip no la reconoce."
+      ]
+    },
+    {
+      "section": "rojo-verde",
+      "points": [
+        "La tienda ya cobra envío: `Carrito` guarda el subtotal y, al pasar por caja, devuelve un resumen con el envío estándar de 4,95 €.",
+        "Los importes son céntimos dentro de un objeto `Dinero`, para no arrastrar errores de coma flotante."
+      ]
+    },
+    { "section": "rojo-verde", "title": "El dominio: Dinero", "code": 15 },
+    { "section": "rojo-verde", "title": "El dominio: ResumenDePedido", "code": 16 },
+    { "section": "rojo-verde", "title": "El dominio: Carrito, antes de la regla", "code": 17 },
+    {
+      "section": "rojo-verde",
+      "title": "Definiciones de verdad",
+      "points": [
+        "Sustituye los snippets: cada definición traduce una frase en una llamada al dominio, sin lógica de negocio propia.",
+        "El contexto no calcula el envío: se lo pregunta al carrito."
+      ]
+    },
+    { "section": "rojo-verde", "title": "El contexto con sus definiciones", "code": 18 },
+    {
+      "section": "rojo-verde",
+      "title": "Tres detalles del contexto",
+      "points": [
+        "El método del Entonces se llama `elEnvioCuesta`, sin tilde: PHP la acepta en un identificador, pero es fácil escribirlo mal al buscarlo.",
+        "Las comprobaciones lanzan una excepción cuando no se cumplen: para Behat, un paso falla si lanza una excepción, y nada más.",
+        "Los argumentos llegan como texto: `dinero()` convierte «49,99» en 4.999 céntimos."
+      ]
+    },
+    { "section": "rojo-verde", "title": "Ejecutar", "code": 19 },
+    { "section": "rojo-verde", "title": "Rojo", "code": 20 },
+    {
+      "section": "rojo-verde",
+      "title": "Rojo, y por la razón correcta",
+      "points": [
+        "El escenario de 49,99 € pasa (el envío estándar ya existía) y el de 50,00 € falla con el mensaje que escribiste en el contexto.",
+        "`features/envio.feature:7 (on line 10)`: el escenario empieza en la línea 7 y se rompe en el paso de la línea 10."
+      ]
+    },
+    { "section": "rojo-verde", "title": "La regla, en el dominio", "code": 21 },
+    { "section": "rojo-verde", "title": "Verde", "code": 22 },
+    {
+      "section": "rojo-verde",
+      "title": "El ciclo rojo-verde, un nivel más arriba",
+      "points": [
+        "Junto a cada paso, Behat indica qué método lo ejecutó: la forma más rápida de saber qué código hay detrás de una frase.",
+        "Es el rojo-verde de TDD un nivel más arriba: el escenario define el comportamiento desde fuera y el código de dominio lo cumple.",
+        "Si la regla de `envio()` creciera, la bajarías a tests de PHPUnit de `Carrito`, más rápidos y precisos para los casos límite."
+      ]
+    },
+    {
+      "section": "salida",
+      "points": [
+        "Cada paso termina en uno de cinco estados.",
+        "En el formato `pretty`, el de por defecto, se distinguen por color y por los mensajes.",
+        "En `progress`, que imprime un carácter por paso, se distinguen por la letra."
+      ]
+    },
+    { "section": "salida", "title": "Los cinco estados de un paso", "table": 2 },
+    { "section": "salida", "title": "La ejecución roja, en progress", "code": 23 },
+    { "section": "salida", "title": "Repetir solo un escenario", "code": [24, 25] },
+    { "section": "salida", "title": "Todas las frases que tu suite sabe ejecutar: -dl", "code": 26 },
+    {
+      "section": "dry-run",
+      "points": [
+        "`--dry-run` casa cada frase con su definición, pero no ejecuta nada, ni pasos ni hooks: todos los pasos salen como saltados.",
+        "Comprueba que los `.feature` son Gherkin válido: un error de sintaxis lo para en seco.",
+        "Encuentra frases sin definición sin esperar a que corra la suite entera."
+      ]
+    },
+    { "section": "dry-run", "title": "--dry-run", "code": 27 },
+    { "section": "dry-run", "title": "Lo que devuelve Behat 4.1.1 en cada caso", "table": 3 },
+    {
+      "section": "dry-run",
+      "title": "En CI, --strict",
+      "points": [
+        "El código de salida es lo que mira un pipeline de CI para decidir si la ejecución ha ido bien.",
+        "`--strict` pasa solo si todas las pruebas pasan explícitamente.",
+        "Sin él, un escenario a medias o una frase con una errata que ya no casa con ninguna definición dejan el pipeline en verde.",
+        "Con `--dry-run` tienes una comprobación barata que no ejecuta nada, pero falla si hay frases sin definir."
+      ]
+    },
+    { "section": "dry-run", "title": "--dry-run --strict, con una errata", "code": 28 },
+    {
+      "section": "dry-run",
+      "title": "Errores típicos en los primeros pasos",
+      "points": [
+        "Ejecutar en CI sin `--strict`: indefinidos y pendientes devuelven 0, y la suite «pasa» con escenarios que no comprueban nada.",
+        "Seguir un tutorial de Behat 3: un `behat.yml` o un `@Given` en un comentario no hacen nada en Behat 4.",
+        "Poner lógica en el contexto: el escenario probaría el contexto, no la tienda. El contexto traduce; el dominio decide.",
+        "Dejar el nombre del snippet: un parámetro sin tipo y sin nombre es deuda desde el primer día. Renombra y tipa al pegarlo.",
+        "Escribir `Regla:` en un fichero en español: Behat 4.1.1 no la reconoce. Escribe `Rule:`."
+      ]
+    },
+    { "section": "cuando", "compare": 0 },
+    { "section": "resumen", "keypoints": 0 }
+  ]
+}

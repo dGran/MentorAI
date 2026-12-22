@@ -16,6 +16,7 @@
   const CONTENT_CACHE = "academia-content";
   const SAVE_STALL_TIMEOUT_MS = 45000;
   const STATUS_REGION_ID = "offline-status";
+  const SLIDES_REGISTRY = "presentaciones";
   const SHELL_PAGES = [
     "index.html",
     "cursos.html",
@@ -78,24 +79,41 @@
   function savedCourseSlugs() {
     const courses = window.MENTORAI_COURSES ?? [];
 
-    return Promise.all(courses.map((course) => isFullyCached(urlsForCourse(course.slug)))).then(
+    return Promise.all(courses.map((course) => isFullyCached(lessonUrlsForCourse(course.slug)))).then(
       (cached) => courses.filter((course, index) => cached[index]).map((course) => course.slug)
     );
   }
 
   /* ---------- URLs ---------- */
 
-  function urlsForCourse(slug) {
+  function lessonsOfCourse(slug) {
     const course = (window.MENTORAI_COURSES ?? []).find((c) => c.slug === slug);
 
     if (!course) return [];
 
-    const lessons = Array.isArray(course.modules)
+    return Array.isArray(course.modules)
       ? course.modules.flatMap((module) => module.lessons ?? [])
       : course.lessons ?? [];
-
-    return lessons.map((lesson) => absolute(`tutorials/${lesson}.html`));
   }
+
+  function lessonUrlsForCourse(slug) {
+    return lessonsOfCourse(slug).map((lesson) => absolute(`tutorials/${lesson}.html`));
+  }
+
+  function urlsForCourse(slug) {
+    return lessonsOfCourse(slug).flatMap((lesson) => [`tutorials/${lesson}.html`, ...slideDataOf([lesson])]).map(absolute);
+  }
+
+  function slideDataOf(lessons) {
+    const registered = window.MENTORAI_LESSON_SLIDES?.lessons ?? {};
+
+    return lessons.filter((lesson) => registered[lesson]).map((lesson) => registered[lesson].data);
+  }
+
+  function ignoreMissingSlides() {}
+
+  const afterSlidesRegistry = (start) =>
+    (MentorAI.loadData?.([SLIDES_REGISTRY]) ?? Promise.resolve()).catch(ignoreMissingSlides).then(start);
 
   function urlsForEverything() {
     const tutoriales = (window.ACADEMIA_TUTORIALS ?? [])
@@ -104,7 +122,7 @@
 
     /* El índice de búsqueda pesa ~3 MB y normalmente se carga bajo demanda;
        aquí entra a propósito, para poder buscar dentro del contenido sin red. */
-    return [...SHELL_PAGES, "tutorials/search-index.js", ...tutoriales].map(absolute);
+    return [...SHELL_PAGES, "tutorials/search-index.js", ...tutoriales, ...slideDataOf(Object.keys(window.MENTORAI_LESSON_SLIDES?.lessons ?? {}))].map(absolute);
   }
 
   /* ---------- Diálogo con el service worker ----------
@@ -452,6 +470,8 @@
   /* ---------- API pública ---------- */
 
   MentorAI.Offline = {
+    urlsForCourse,
+    savedCourseSlugs,
     urlsForEverything,
     init() {
       injectNavLink();
@@ -465,11 +485,13 @@
         .catch((error) => console.warn("[MentorAI] SW no registrado:", error));
     },
     initCourseButtons() {
-      if (isSupported()) addCourseButtons();
+      if (isSupported()) afterSlidesRegistry(addCourseButtons);
     },
     initOfflinePage() {
-      initDownloadAll();
-      initOfflinePage();
+      afterSlidesRegistry(() => {
+        initDownloadAll();
+        initOfflinePage();
+      });
     },
   };
 })();

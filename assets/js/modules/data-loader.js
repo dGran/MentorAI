@@ -9,12 +9,16 @@
     pronunciacion: "MENTORAI_PRONUNCIATION",
     audios: "MENTORAI_RECORDED_AUDIO",
     videos: "MENTORAI_LESSON_VIDEOS",
+    presentaciones: "MENTORAI_LESSON_SLIDES",
   };
 
   const MODULE_GLOBALS = {
     "audio-panel": "AudioPanel",
     "narration-text": "NarrationText",
     "recorded-audio": "RecordedAudio",
+    "lesson-slides": "LessonSlides",
+    "slide-render": "SlideRender",
+    "slides-viewer": "SlidesViewer",
   };
 
   const pending = {};
