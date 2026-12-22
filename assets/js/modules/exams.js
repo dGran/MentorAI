@@ -28,7 +28,9 @@
   }
 
   function resultOf(courseSlug) {
-    return MentorAI.Quiz?.resultOf(courseSlug) ?? null;
+    const result = MentorAI.Quiz?.resultOf(courseSlug) ?? null;
+
+    return Number.isFinite(result?.bestScore) ? result : null;
   }
 
   function lessonsOf(course) {

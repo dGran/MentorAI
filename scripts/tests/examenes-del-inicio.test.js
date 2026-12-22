@@ -50,6 +50,7 @@ function renderExamsShelf({ done = [], reading = {}, results = {} } = {}) {
 
   return {
     isHidden: host.hidden,
+    html: host.innerHTML,
     titles: [...host.innerHTML.matchAll(/class="exam-row__title">([^<]+)</g)].map((match) => match[1]),
     seeAllHref: host.innerHTML.match(/<a [^>]*href="([^"]+)"[^>]*>Ver todos</)?.[1] ?? null,
   };
@@ -98,4 +99,14 @@ test("with 4 exams or fewer there is no «Ver todos»", () => {
 
   assert.equal(shelf.titles.length, 4);
   assert.equal(shelf.seeAllHref, null);
+});
+
+test("an exam result without a numeric best score counts as not taken and never shows undefined", () => {
+  const position = 6;
+  const results = { [courseSlug(position)]: { passed: false, attempts: 2 } };
+  const shelf = renderExamsShelf({ done: started(position), results });
+
+  assert.deepEqual(shelf.titles, ["Curso 7"]);
+  assert.doesNotMatch(shelf.html, /undefined/);
+  assert.match(shelf.html, /Examen sin hacer/);
 });
