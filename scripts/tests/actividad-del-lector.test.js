@@ -89,6 +89,10 @@ const STATES = [
   { name: "a reading stored as null", entries: { "academia-reading": "null" }, hasActivity: false },
   { name: "a reading stored as text", entries: { "academia-reading": '"tdd-ciclo"' }, hasActivity: false },
   { name: "a corrupted progress next to a reading", entries: { "academia-progress": "{", "academia-reading": '{"tdd-ciclo":{"percent":40}}' }, hasActivity: true },
+  { name: "a reading stored as a list", entries: { "academia-reading": '["tdd-ciclo"]' }, hasActivity: false },
+  { name: "a reading stored as a list of entries", entries: { "academia-reading": '[{"percent":40,"updatedAt":1}]' }, hasActivity: false },
+  { name: "a reading map with only malformed entries", entries: { "academia-reading": '{"tdd-ciclo":null,"git-ramas":{"updatedAt":1},"sql":{"percent":"40"}}' }, hasActivity: false },
+  { name: "a reading map with one valid entry among malformed ones", entries: { "academia-reading": '{"tdd-ciclo":null,"git-ramas":{"percent":12,"updatedAt":1}}' }, hasActivity: true },
   { name: "other keys only", entries: { "academia-theme": "dark", "academia-bookmarks": '["git-ramas"]' }, hasActivity: false },
 ];
 

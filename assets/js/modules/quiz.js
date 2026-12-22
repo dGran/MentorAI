@@ -32,13 +32,20 @@
     return MentorAI.readJson(storageKey(courseSlug), null);
   }
 
-  function saveResult(courseSlug, passed, score) {
-    const previous = loadResult(courseSlug) ?? { attempts: 0, bestScore: 0, passed: false };
-    const updated = {
-      passed: previous.passed || passed,
-      bestScore: Math.max(previous.bestScore, score),
-      attempts: previous.attempts + 1,
+  const countOrZero = (value) => (Number.isFinite(value) ? value : 0);
+
+  function mergedResult(previous, passed, score) {
+    const stored = previous ?? {};
+
+    return {
+      passed: stored.passed === true || passed,
+      bestScore: Math.max(countOrZero(stored.bestScore), score),
+      attempts: countOrZero(stored.attempts) + 1,
     };
+  }
+
+  function saveResult(courseSlug, passed, score) {
+    const updated = mergedResult(loadResult(courseSlug), passed, score);
 
     MentorAI.writeJson(storageKey(courseSlug), updated);
 
@@ -166,7 +173,7 @@
   }
 
   function historyHtml(saved, total) {
-    if (!saved) return "";
+    if (!Number.isFinite(saved?.bestScore)) return "";
 
     const badge = saved.passed
       ? ' &middot; <span class="quiz__badge-inline">✓ Superado</span>'
@@ -378,5 +385,5 @@
   }
 
   MentorAI.initQuiz = initQuiz;
-  MentorAI.Quiz = { resultOf: loadResult, gateUntilPassed };
+  MentorAI.Quiz = { resultOf: loadResult, mergedResult, gateUntilPassed };
 })();

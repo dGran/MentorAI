@@ -143,8 +143,10 @@
     const read = () => {
       const stored = readJson(KEY, {});
 
-      return stored && typeof stored === "object" ? stored : {};
+      return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
     };
+
+    const isReadingEntry = (entry) => entry !== null && typeof entry === "object" && Number.isFinite(entry.percent);
 
     return {
       save(slug, percent) {
@@ -163,6 +165,7 @@
       get: (slug) => read()[slug] ?? null,
       list() {
         return Object.entries(read())
+          .filter(([, entry]) => isReadingEntry(entry))
           .map(([slug, entry]) => ({ slug, ...entry }))
           .sort((a, b) => b.updatedAt - a.updatedAt);
       },
